@@ -57,7 +57,8 @@ securityContext: {}
   # runAsNonRoot: true
   # runAsUser: 1000
 
-# Internal only: no Ingress / HTTPRoute. The admin panel BFF (dyingstar-admin,
+# The admin API is internal only (`gateway` below exposes its own path, not the
+# admin one). The admin panel BFF (dyingstar-admin,
 # `services.npcUrl`) calls the admin REST API in-cluster at
 # http://<fullname>:<port> (http://service-npc:9400).
 service:
@@ -66,6 +67,59 @@ service:
   # this single value drives the container port and the Service port.
   port: 9400
 
+# NPC gateway: where the clients of remote NPCs connect (npc/docs/NPC_GATEWAY.md
+# in the services repo). Needs an image with the gateway. Each transport is off
+# unless enabled.
+gateway:
+  # WebSocket, through Traefik. A client sends its key on it: use a TLS listener
+  # anywhere but in dev.
+  httpRoute:
+    enabled: false
+    parentRefs: []
+    hostnames: []
+  # WebTransport (HTTP/3 over UDP), terminated by the service.
+  webTransport:
+    enabled: false
+    port: 9443
+    serviceType: NodePort
+    # UDP NodePort to expose on each node — set in env overlay
+    nodePort:
+    # Secret with tls.crt and tls.key. Default: <fullname>-gateway-tls.
+    tlsSecretName: ""
+    # cert-manager Certificate creating that secret.
+    certificate:
+      enabled: true
+      issuerName: letsencrypt
+      issuerKind: ClusterIssuer
+      dnsNames: []
+
+
+# The cluster client: the npc-client the project runs, an NPC client like any
+# other. It declares the NPCs of its roles itself (`population`) and gives them
+# their roles from the shipped templates (npc/docs/MIGRATION_CLIENT_CLUSTER.md
+# in the services repo). The service plays no NPC: without it, none of the
+# project's NPCs is in game.
+clusterClient:
+  enabled: false
+  image:
+    repository: harbor.dyingstar-game.space/dyingstar/npc-client
+    tag: ""
+    pullPolicy: IfNotPresent
+  # Key of its token (npcgw_ then 32+ random characters), set by the service at
+  # start. Prefer existingSecret (key `key`) outside dev.
+  key: ""
+  existingSecret: ""
+  # How many NPCs it keeps for the roles (storekeepers, villagers).
+  population: 40
+  rustLog: "info,npc=info"
+  # Its store (client.sqlite: the NPCs it declared, the roles it gave, their notes).
+  persistence:
+    enabled: true
+    size: 1Gi
+    storageClass: ""
+  # The model the NPCs speak with (LLM_ENABLED, LLM_BASE_URL, LLM_MODEL…).
+  env: []
+  resources: {}
 resources: {}
   # limits:
   #   cpu: 100m

@@ -166,6 +166,7 @@ spec:
                 [svc-chat]="social-api"
                 [svc-universesimulator]="mission-api inventory-api social-api economie-api"
                 [svc-npc]="universesimulator-api"
+                [npc-login]="social-api economie-api inventory-api market-api mission-api"
               )
 
               mpresent=0

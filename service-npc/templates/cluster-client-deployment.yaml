@@ -1,0 +1,82 @@
+{{- if .Values.clusterClient.enabled }}
+# The cluster client: the npc-client the project runs, an NPC client like any
+# other. It declares the NPCs of its roles (population) and gives them their
+# roles from the shipped templates (npc/docs/MIGRATION_CLIENT_CLUSTER.md in the
+# services repo). It keeps what it knows of its NPCs (roles, notes) in its own
+# SQLite file. One replica: its NPCs share the depot election, the garage locks
+# and that file.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "service-npc.fullname" . }}-cluster-client
+  labels:
+    {{- include "service-npc.labels" . | nindent 4 }}
+    app.kubernetes.io/component: cluster-client
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    # Not the service's labels: its Service must not reach these pods.
+    matchLabels:
+      app.kubernetes.io/name: {{ include "service-npc.name" . }}-cluster-client
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ include "service-npc.name" . }}-cluster-client
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: cluster-client
+          image: "{{ .Values.clusterClient.image.repository }}:{{ .Values.clusterClient.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.clusterClient.image.pullPolicy }}
+          # No definition: it keeps `population` NPCs and gives them their roles.
+          args: ["run"]
+          env:
+            # In the cluster, straight to the service (the admin API is not
+            # exposed by this either: the client only speaks the gateway).
+            - name: NPC_GATEWAY_URL
+              value: "ws://{{ include "service-npc.fullname" . }}:{{ .Values.service.port }}/gateway/control"
+            - name: NPC_GATEWAY_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "service-npc.clusterKeySecret" . }}
+                  key: key
+            - name: NPC_ROLES
+              value: config/roles.yaml
+            - name: NPC_SCHEDULES
+              value: config/schedules.yaml
+            - name: NPC_POPULATION
+              value: {{ .Values.clusterClient.population | quote }}
+            # Its store: client.sqlite (roles given, notes).
+            - name: NPC_MEMORY_DIR
+              value: /data
+            - name: RUST_LOG
+              value: {{ .Values.clusterClient.rustLog | quote }}
+            {{- with .Values.clusterClient.env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.clusterClient.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      securityContext:
+        # The image's user owns the volume.
+        fsGroup: 1001
+      volumes:
+        - name: data
+          {{- if .Values.clusterClient.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "service-npc.fullname" . }}-cluster-client
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+{{- end }}

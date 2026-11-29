@@ -60,3 +60,17 @@ Create the name of the service account to use
 {{- default "default" .Values.serviceAccount.name }}
 {{- end }}
 {{- end }}
+
+{{/*
+Secret holding the certificate of the gateway's WebTransport listener.
+*/}}
+{{- define "service-npc.gatewaySecret" -}}
+{{- default (printf "%s-gateway-tls" (include "service-npc.fullname" .)) .Values.gateway.webTransport.tlsSecretName }}
+{{- end }}
+
+{{/*
+Secret holding the cluster client's token key (clusterClient).
+*/}}
+{{- define "service-npc.clusterKeySecret" -}}
+{{- default (printf "%s-cluster-key" (include "service-npc.fullname" .)) .Values.clusterClient.existingSecret }}
+{{- end }}
