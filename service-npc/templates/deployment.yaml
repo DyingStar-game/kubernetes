@@ -135,6 +135,12 @@ spec:
               value: {{ .Values.universesimulator.url | quote }}
             - name: RESOURCES_DYNAMIC_HTTP
               value: {{ .Values.resourcesDynamic.httpUrl | quote }}
+            # The game's services the gateway calls as an NPC (player routes,
+            # within its client token's grants). Empty: that service is not relayed.
+            {{- range $name, $url := .Values.gameServices }}
+            - name: {{ printf "%s_URL" ($name | upper) }}
+              value: {{ $url | quote }}
+            {{- end }}
             - name: PLANET_INTERNAL_NAME
               value: {{ .Values.planetInternalName | quote }}
             {{- if .Values.gateway.webTransport.enabled }}
