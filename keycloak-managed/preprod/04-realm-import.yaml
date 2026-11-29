@@ -83,6 +83,11 @@ spec:
           description: Administration (modération étendue)
         - name: supervisor
           description: Supervision (tous les droits de modération)
+        # Construit dans le bac à sable level design du jeu (LdSandbox ; un admin
+        # y construit aussi). Donné à la main dans la console. Miroir dans `ROLES`
+        # du job de bootstrap.
+        - name: leveldesigner
+          description: Level design (construire dans le bac à sable)
         # Compte bot piloté par le service `npc` (client `svc-npc`). Jamais
         # assigné directement : il vient du groupe `npcs` ci-dessous. Miroir
         # dans `ROLES` du job de bootstrap.

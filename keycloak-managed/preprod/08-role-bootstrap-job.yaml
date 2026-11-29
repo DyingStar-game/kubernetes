@@ -81,6 +81,7 @@ spec:
               ROLES=$(cat <<'EOF'
               admin
               supervisor
+              leveldesigner
               npc
               social:profile:read
               social:profile:write
