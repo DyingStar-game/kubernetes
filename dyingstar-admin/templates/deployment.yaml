@@ -73,6 +73,15 @@ spec:
             - name: NPC_URL
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.services.npcClientUrl }}
+            - name: NPC_CLIENT_URL
+              value: {{ . | quote }}
+            - name: NPC_CLIENT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.npcClient.existingSecret }}
+                  key: {{ $.Values.npcClient.key }}
+            {{- end }}
             {{- with .Values.services.missionUrl }}
             - name: MISSION_URL
               value: {{ . | quote }}
