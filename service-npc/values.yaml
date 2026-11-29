@@ -117,6 +117,17 @@ clusterClient:
     enabled: true
     size: 1Gi
     storageClass: ""
+  # Its API, for the admin panel (shift patterns, workplaces, manual tasks, logs):
+  # a ClusterIP Service, never exposed outside the cluster. Token (16+
+  # characters) in `token`, or in existingSecret (key `token`); the admin panel's
+  # BFF reads the same Secret.
+  api:
+    enabled: true
+    port: 9500
+    token: ""
+    existingSecret: ""
+  # Recent log lines kept per NPC (GET /api/npcs/{id}/logs).
+  logBufferLines: 500
   # The model the NPCs speak with (LLM_ENABLED, LLM_BASE_URL, LLM_MODEL…).
   env: []
   resources: {}

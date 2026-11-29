@@ -74,3 +74,11 @@ Secret holding the cluster client's token key (clusterClient).
 {{- define "service-npc.clusterKeySecret" -}}
 {{- default (printf "%s-cluster-key" (include "service-npc.fullname" .)) .Values.clusterClient.existingSecret }}
 {{- end }}
+
+{{/*
+Secret holding the token of the cluster client's API (key `token`): the admin
+panel's BFF reads it too (chart dyingstar-admin, same namespace).
+*/}}
+{{- define "service-npc.clusterApiSecret" -}}
+{{- default (printf "%s-cluster-client-api" (include "service-npc.fullname" .)) .Values.clusterClient.api.existingSecret }}
+{{- end }}
