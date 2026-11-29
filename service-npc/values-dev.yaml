@@ -66,8 +66,10 @@ passwordKey:
 waitForDatabase:
   enabled: true
 
-# NPC gateway: ws://npc.dyingstar.local/gateway/control (plain, dev only), and
-# https://<minikube ip>:30102/gateway/control (self-signed: NPC_GATEWAY_INSECURE=true).
+# NPC gateway, for a client on the host: https://npc.dyingstar.local:30102/gateway/control
+# (WebTransport over UDP, like Horizon's 30101; self-signed: NPC_GATEWAY_INSECURE=1, or
+# "accept an unverified certificate" in the studio), or ws://npc.dyingstar.local/gateway/control
+# (WebSocket through Traefik, plain, dev only).
 gateway:
   httpRoute:
     enabled: true
