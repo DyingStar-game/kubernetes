@@ -1,0 +1,15 @@
+# k3d (k3s) : les pods résolvent *.dyingstar.local vers Traefik, comme le
+# navigateur de l'hôte (/etc/hosts). Sans cela, l'issuer Keycloak des jetons
+# (http://auth.dyingstar.local/realms/dyingstar) est introuvable depuis les
+# services : leurs JWKS ne se chargent pas et tout jeton de joueur (ou de PNJ)
+# est refusé en 401 « Invalid token ». Minikube résolvait ces noms par le
+# /etc/hosts du nœud ; k3s lit ce ConfigMap (`import …/*.override` du
+# Corefile). Appliqué par scripts_linux/start-dev.sh et scripts_windows/start-dev.ps1.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+  namespace: kube-system
+data:
+  dyingstar.override: |
+    rewrite name regex (.*)\.dyingstar\.local\.? traefik.traefik.svc.cluster.local answer auto

@@ -105,6 +105,11 @@ provisioner: rancher.io/local-path
 volumeBindingMode: WaitForFirstConsumer
 reclaimPolicy: Delete
 EOF
+# Les pods resolvent *.dyingstar.local vers Traefik (issuer Keycloak, cf. le fichier).
+# CoreDNS ne relit pas un import apparu apres son demarrage : on le redemarre si ca change.
+if kubectl apply -f k3d/coredns-custom.yaml | grep -qv unchanged; then
+    kubectl -n kube-system rollout restart deploy coredns > /dev/null
+fi
 
 # Garde-fou : sans API joignable, tout ce qui suit echoue en cascade (helm, kubectl, attente
 # infinie de Traefik). On s'arrete ici avec un message clair.
