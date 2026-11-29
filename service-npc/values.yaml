@@ -277,6 +277,15 @@ universesimulator:
 resourcesDynamic:
   # HTTP API of service-resourcesdynamic (`GET /api/planets`, rotation source).
   httpUrl: "http://service-resourcesdynamic:3001"
+# The game's services the NPCs use through the gateway, without `/api`
+# (SOCIAL_URL…): their player routes, called with the NPC's own token. An empty
+# one is not relayed (its calls answer "service not configured").
+gameServices:
+  social: "http://service-social:3000"
+  economie: "http://service-economie:3000"
+  inventory: "http://service-inventory:3000"
+  market: "http://service-market:3000"
+  mission: "http://service-mission:3000"
 # Planet the NPCs live on (internal name in resourcesDynamic).
 planetInternalName: "tarsis_3"
 
