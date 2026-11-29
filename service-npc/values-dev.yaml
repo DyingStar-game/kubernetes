@@ -65,3 +65,30 @@ passwordKey:
 # Wait for the CloudNativePG database before starting (see values.yaml).
 waitForDatabase:
   enabled: true
+
+# NPC gateway: ws://npc.dyingstar.local/gateway/control (plain, dev only), and
+# https://<minikube ip>:30102/gateway/control (self-signed: NPC_GATEWAY_INSECURE=true).
+gateway:
+  httpRoute:
+    enabled: true
+    parentRefs:
+      - name: traefik-gateway
+        namespace: traefik
+        sectionName: web
+    hostnames:
+      - npc.dyingstar.local
+  webTransport:
+    enabled: true
+    nodePort: 30102
+    certificate:
+      issuerName: local-selfsigned-issuer
+      dnsNames:
+        - npc.dyingstar.local
+
+# The cluster client plays the project's NPCs (dev key, committed).
+clusterClient:
+  enabled: true
+  key: "npcgw_CUstuj1X_d_zkiA2_XdUXC9Fj_ThOO4yOcu9lqs-7wE"
+  env:
+    - name: LLM_ENABLED
+      value: "false"

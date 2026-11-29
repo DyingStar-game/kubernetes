@@ -758,6 +758,44 @@ spec:
               id.token.claim: "true"
               introspection.token.claim: "true"
               userinfo.token.claim: "true"
+          # Un PNJ appelle les API de joueur avec son propre jeton (gateway,
+          # services du jeu) : mêmes audiences qu'un joueur. Répliqué dans
+          # CLIENT_AUD du job de bootstrap (realm déjà présent).
+          - name: social-api-audience
+            protocol: openid-connect
+            protocolMapper: oidc-audience-mapper
+            config:
+              included.custom.audience: social-api
+              access.token.claim: "true"
+              id.token.claim: "false"
+          - name: economie-api-audience
+            protocol: openid-connect
+            protocolMapper: oidc-audience-mapper
+            config:
+              included.custom.audience: economie-api
+              access.token.claim: "true"
+              id.token.claim: "false"
+          - name: inventory-api-audience
+            protocol: openid-connect
+            protocolMapper: oidc-audience-mapper
+            config:
+              included.custom.audience: inventory-api
+              access.token.claim: "true"
+              id.token.claim: "false"
+          - name: market-api-audience
+            protocol: openid-connect
+            protocolMapper: oidc-audience-mapper
+            config:
+              included.custom.audience: market-api
+              access.token.claim: "true"
+              id.token.claim: "false"
+          - name: mission-api-audience
+            protocol: openid-connect
+            protocolMapper: oidc-audience-mapper
+            config:
+              included.custom.audience: mission-api
+              access.token.claim: "true"
+              id.token.claim: "false"
       # Panneau d'admin : client confidentiel du BFF, flow standard + PKCE.
       # Le secret, les redirect URIs et les client roles sont portés par la CR
       # KeycloakOIDCClient `dyingstar-admin` (06-service-clients.yaml) ; ce
