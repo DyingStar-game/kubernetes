@@ -31,10 +31,15 @@ services:
   missionUrl: "http://service-mission:3000"
 
 # Issuer of the dev-local Keycloak (`hostname` in
-# keycloak-managed/dev/03-keycloak.yaml). The pod reaches it by that name, like
-# the services do for their JWKS.
+# keycloak-managed/dev/03-keycloak.yaml). `auth.dyingstar.local` only exists in
+# the machine's /etc/hosts, so the pod cannot resolve it: it reads the discovery
+# document through the in-cluster Service instead (same pattern as service-npc's
+# keycloak.url). The document still advertises the public issuer, which the BFF
+# checks against OIDC_ISSUER, and backchannelDynamic keeps the token/JWKS URLs
+# internal (keycloak-managed/dev/03-keycloak.yaml).
 oidc:
   issuer: "http://auth.dyingstar.local/realms/dyingstar"
+  discoveryUrl: "http://keycloak.keycloak.svc:8080/realms/dyingstar"
   # DEV ONLY: the chart creates dyingstar-admin-oidc-client from this value. It
   # MUST match `dyingstar-admin-client-secret` (key `secret`) in
   # keycloak-managed/dev/06-service-clients.yaml — same Keycloak client.
