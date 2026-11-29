@@ -82,6 +82,7 @@ spec:
               ROLES=$(cat <<'EOF'
               admin
               supervisor
+              leveldesigner
               npc
               social:profile:read
               social:profile:write
@@ -600,6 +601,7 @@ spec:
               dev-reader||Dev|Reader|staff|player|persistence:read
               dev-editor||Dev|Editor|staff|player|persistence:read persistence:write
               dev-moderator||Dev|Moderator|staff|player moderator|
+              dev-leveldesigner||Dev|Leveldesigner|staff|player leveldesigner|
               dev-admin||Dev|Admin|staff|player admin|persistence:read persistence:write persistence:delete social:corporation:write social:politics:write economie:wallet:read economie:politics:read economie:corporation:manage economie:politics:manage economie:wallet:credit economie:wallet:debit economie:money:issue mission:read mission:write inventory:read
               player-kira|4aa97da7-6ae4-44ef-9727-b0c993c268ea|Kira|Vance|players|player|
               player-orin|b91c2854-3ae4-45b8-b465-9d8cbe89c12a|Orin|Takeda|players|player|
