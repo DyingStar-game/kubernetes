@@ -7,7 +7,12 @@ Daily ScyllaDB backup:
   3. the snapshot directories streamed out of the pod as a tar.gz onto the
      TrueNAS dataset:  scylladb/<keyspace>-<UTC timestamp>.tar.gz
   4. the snapshot is cleared again (trap), so it never piles up on the node.
-Only our own tag is touched — Scylla's auto-snapshots are left alone.
+  5. if scylla.clearAutoSnapshots: once the archive is safely on the NAS, ALL
+     snapshots of the keyspace are cleared — i.e. the auto-snapshots Scylla
+     takes on every TRUNCATE/DROP (auto_snapshot: true), which otherwise pile
+     up forever (1039 of them / 390 MB after a few weeks). They still protect
+     against a bad TRUNCATE during the day; tonight's archive replaces them.
+     Skipped when the backup fails, so they are only dropped once covered.
 */}}
 apiVersion: batch/v1
 kind: CronJob
@@ -86,6 +91,13 @@ spec:
                   echo "==> pruning backups older than ${KEEP_DAYS} days"
                   find "${DIR}" -type f \( -name '*.tar.gz' -o -name '*.cql' -o -name '*.part' \) \
                     -mtime "+${KEEP_DAYS}" -print -delete
+                  {{- if .Values.scylla.clearAutoSnapshots }}
+
+                  # Only reached when the archive above is complete (set -e).
+                  n="$(ex nodetool listsnapshots | grep -c " ${KEYSPACE} " || true)"
+                  echo "==> clearing all ${n} snapshot(s) of keyspace ${KEYSPACE} (auto-snapshots included)"
+                  ex nodetool clearsnapshot "${KEYSPACE}"
+                  {{- end }}
                   echo "==> ScyllaDB backup OK"
               volumeMounts:
                 - name: backup
