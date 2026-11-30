@@ -1,0 +1,98 @@
+{{- if .Values.scylla.enabled }}
+{{/*
+Daily ScyllaDB backup:
+  1. `nodetool snapshot` (hard links, instant, consistent per table) under a
+     dedicated tag;
+  2. the keyspace schema (`DESC KEYSPACE`) next to it;
+  3. the snapshot directories streamed out of the pod as a tar.gz onto the
+     TrueNAS dataset:  scylladb/<keyspace>-<UTC timestamp>.tar.gz
+  4. the snapshot is cleared again (trap), so it never piles up on the node.
+Only our own tag is touched — Scylla's auto-snapshots are left alone.
+*/}}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "db-backup.fullname" . }}-scylla
+  labels:
+    {{- include "db-backup.labels" . | nindent 4 }}
+    app.kubernetes.io/component: scylla
+spec:
+  {{- include "db-backup.cronCommon" . | nindent 2 }}
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: {{ .Values.activeDeadlineSeconds }}
+      template:
+        metadata:
+          labels:
+            {{- include "db-backup.selectorLabels" . | nindent 12 }}
+            app.kubernetes.io/component: scylla
+        spec:
+          restartPolicy: Never
+          serviceAccountName: {{ include "db-backup.fullname" . }}-scylla
+          containers:
+            - name: scylla-backup
+              image: "{{ .Values.scylla.image.repository }}:{{ .Values.scylla.image.tag }}"
+              imagePullPolicy: {{ .Values.scylla.image.pullPolicy }}
+              env:
+                - name: KEEP_DAYS
+                  value: {{ .Values.keepDays | quote }}
+                - name: SCYLLA_DEPLOYMENT
+                  value: {{ .Values.scylla.deployment | quote }}
+                - name: SCYLLA_CONTAINER
+                  value: {{ .Values.scylla.container | quote }}
+                - name: KEYSPACE
+                  value: {{ .Values.scylla.keyspace | quote }}
+                - name: DATA_DIR
+                  value: {{ .Values.scylla.dataDir | quote }}
+              command:
+                - /bin/bash
+                - -c
+                - |
+                  set -euo pipefail
+                  TS="$(date -u +%Y%m%dT%H%M%SZ)"
+                  TAG="db-backup-${TS}"
+                  DIR=/backup/scylladb
+                  OUT="${DIR}/${KEYSPACE}-${TS}.tar.gz"
+                  SCHEMA="${DIR}/${KEYSPACE}-schema-${TS}.cql"
+                  mkdir -p "${DIR}"
+
+                  ex() { kubectl exec -i "deploy/${SCYLLA_DEPLOYMENT}" -c "${SCYLLA_CONTAINER}" -- "$@"; }
+                  cleanup() {
+                    echo "==> clearing snapshot ${TAG}"
+                    ex nodetool clearsnapshot -t "${TAG}" "${KEYSPACE}" || true
+                    rm -f "${OUT}.part" "${SCHEMA}.part"
+                  }
+                  trap cleanup EXIT
+
+                  echo "==> nodetool snapshot -t ${TAG} ${KEYSPACE}"
+                  ex nodetool snapshot -t "${TAG}" "${KEYSPACE}"
+
+                  echo "==> schema -> ${SCHEMA}"
+                  # SCYLLA_USER / SCYLLA_PASSWORD are already in the Scylla container env.
+                  ex sh -c 'cqlsh -u "$SCYLLA_USER" -p "$SCYLLA_PASSWORD" -e "DESC KEYSPACE $1"' _ "${KEYSPACE}" \
+                    2>/dev/null > "${SCHEMA}.part"
+                  grep -q "CREATE KEYSPACE" "${SCHEMA}.part"
+                  mv "${SCHEMA}.part" "${SCHEMA}"
+
+                  echo "==> snapshot files -> ${OUT}"
+                  ex sh -c 'cd "$1/$2" && tar -cf - */snapshots/"$3"' _ "${DATA_DIR}" "${KEYSPACE}" "${TAG}" \
+                    | gzip -6 > "${OUT}.part"
+                  files="$(tar -tzf "${OUT}.part" | grep -c 'Data.db$' || true)"
+                  [ "${files}" -gt 0 ] || { echo "no sstable in archive"; exit 1; }
+                  mv "${OUT}.part" "${OUT}"
+                  echo "    ok  $(ls -lh "${OUT}" | awk '{print $5}')  ${files} sstable(s)"
+
+                  echo "==> pruning backups older than ${KEEP_DAYS} days"
+                  find "${DIR}" -type f \( -name '*.tar.gz' -o -name '*.cql' -o -name '*.part' \) \
+                    -mtime "+${KEEP_DAYS}" -print -delete
+                  echo "==> ScyllaDB backup OK"
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+              {{- with .Values.scylla.resources }}
+              resources:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+          {{- include "db-backup.podCommon" . | trim | nindent 10 }}
+{{- end }}

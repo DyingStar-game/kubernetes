@@ -1,0 +1,49 @@
+{{- if .Values.scylla.enabled }}
+{{/*
+The Scylla REST API (used by nodetool) only listens on 127.0.0.1 inside the
+Scylla pod, so the backup Job has to `kubectl exec` into it. This Role grants
+exactly that, in this namespace only.
+*/}}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "db-backup.fullname" . }}-scylla
+  labels:
+    {{- include "db-backup.labels" . | nindent 4 }}
+    app.kubernetes.io/component: scylla
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "db-backup.fullname" . }}-scylla
+  labels:
+    {{- include "db-backup.labels" . | nindent 4 }}
+    app.kubernetes.io/component: scylla
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: [{{ .Values.scylla.deployment | quote }}]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["create", "get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "db-backup.fullname" . }}-scylla
+  labels:
+    {{- include "db-backup.labels" . | nindent 4 }}
+    app.kubernetes.io/component: scylla
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "db-backup.fullname" . }}-scylla
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "db-backup.fullname" . }}-scylla
+    namespace: {{ .Release.Namespace }}
+{{- end }}

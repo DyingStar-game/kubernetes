@@ -1,0 +1,90 @@
+# Default values for db-backup.
+# See README.md for the TrueNAS side (dataset, NFS share, ZFS snapshot tasks).
+
+nameOverride: ""
+fullnameOverride: ""
+
+# ─── Schedule ──────────────────────────────────────────────────────────────────
+# Every backup CronJob of the release runs at this time. Keep it BEFORE the
+# TrueNAS daily snapshot task (20:00), so each snapshot carries the day's dumps.
+schedule: "30 19 * * *"
+# Must match the TrueNAS box's timezone, otherwise `schedule` is interpreted in
+# UTC and the ordering against the snapshot task breaks. Empty = UTC.
+timeZone: "Europe/Paris"
+# Dumps older than this are deleted from the dataset. Longer history lives in
+# the ZFS snapshots (daily 14 d / weekly 8 w / monthly 6 m, see README.md).
+keepDays: 7
+# Hard stop for a stuck Job.
+activeDeadlineSeconds: 3600
+
+# Run the jobs on a LAN node: the NFS mount must not cross the WireGuard tunnel
+# to the remote nodes (dyingstarnode2/3).
+nodeSelector:
+  kubernetes.io/hostname: dyingstarnode1
+tolerations: []
+
+# ─── Destination: static NFS PV on TrueNAS ─────────────────────────────────────
+truenas:
+  server: "192.168.20.68"
+  # One sub-directory per namespace of the db-backups dataset — set per env.
+  path: ""
+  capacity: 20Gi
+  storageClassName: truenas-nfs
+  mountOptions:
+    - nfsvers=4.1
+    - hard
+    - noatime
+    - nodiratime
+    - rsize=1048576
+    - wsize=1048576
+    - timeo=600
+    - retrans=2
+
+# ─── PostgreSQL (pg_dump -Fc) ──────────────────────────────────────────────────
+postgres:
+  image:
+    # The client must be >= the newest server version (pg_dump refuses newer
+    # servers); 18 also dumps the PostgreSQL 16 instances.
+    repository: docker.io/postgres
+    tag: "18-alpine"
+    pullPolicy: IfNotPresent
+  # One entry per database:
+  #   - name:        directory / file prefix on the NAS (unique)
+  #     host:        Service name (CNPG: <cluster>-rw)
+  #     port:        default 5432
+  #     database:    database to dump
+  #     secretName:  Secret holding the credentials (same namespace)
+  #     user:        literal user name, OR
+  #     userKey:     key of the user name in secretName (default "username")
+  #     passwordKey: key of the password in secretName (default "password")
+  #     globals:     also dump roles/tablespaces (pg_dumpall --globals-only,
+  #                  needs a superuser) — default false
+  targets: []
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
+
+# ─── ScyllaDB (nodetool snapshot + tar) ────────────────────────────────────────
+scylla:
+  enabled: false
+  # Deployment running Scylla, and its container (single node).
+  deployment: ""
+  container: scylladb
+  keyspace: ""
+  dataDir: /var/lib/scylla/data
+  image:
+    # kubectl + bash; keep the minor in line with the cluster version.
+    repository: docker.io/alpine/k8s
+    tag: "1.36.6"
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi

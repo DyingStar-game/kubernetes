@@ -1208,6 +1208,13 @@ kubectl --context=dyingstar -n dyingstar-prod create secret generic keycloak-dis
 - **Required Secrets** in `dyingstar-dev-shared`: `nextcloud-admin`, `nextcloud-postgresql`, `nextcloud-redis`, `nextcloud-oidc`
 - Full setup guide: [`nextcloud/README.md`](nextcloud/README.md)
 
+### Database backups (preprod + dev-shared PostGIS)
+- **Chart**: `db-backup/` — CronJobs at **19:30 Europe/Paris** writing to the TrueNAS dataset `storage1/dyingstar/db-backups` (static NFS PV), snapshotted by ZFS at 20:00
+- **Preprod** (ArgoCD `argocd/preprod/infra/db-backup-app.yaml`): `pg_dump -Fc` of the 9 CNPG clusters + `service-resourcesdynamic-postgresql`, and a `nodetool snapshot` tarball of ScyllaDB keyspace `dyingstar`
+- **Dev-shared** (manual Helm, `values-dev-shared.yaml`): PostGIS `planets` + roles
+- No new Secret: reuses the existing database credentials. Adding a CNPG cluster = adding a target in `db-backup/values-preprod.yaml`
+- TrueNAS setup and restore procedures: [`db-backup/README.md`](db-backup/README.md)
+
 ### Keycloak (dev-shared instance)
 - **Values**: `keycloak/values-dev-shared.yaml` — same chart as prod/preprod, but the **upstream** `quay.io/keycloak/keycloak` image (no realm import, no Discord IdP Job) and `start` instead of `start --optimized`
 - **Hostname**: `auth.dev.dyingstar-game.space`, Traefik Gateway listener `keycloakdev`

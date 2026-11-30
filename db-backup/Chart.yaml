@@ -1,0 +1,6 @@
+apiVersion: v2
+name: db-backup
+description: Daily logical backups of PostgreSQL (pg_dump) and ScyllaDB (nodetool snapshot) onto a TrueNAS NFS dataset, snapshotted by ZFS
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
