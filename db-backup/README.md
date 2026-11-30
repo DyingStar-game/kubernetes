@@ -31,6 +31,10 @@ written to a TrueNAS NFS dataset whose ZFS snapshots keep the history.
   without `.part` is a complete dump.
 - The ScyllaDB tarball holds `<table>-<uuid>/snapshots/db-backup-<ts>/*` from
   `nodetool snapshot`. The snapshot is cleared on the node right after.
+- After a successful Scylla backup, **all** snapshots of the keyspace are cleared
+  (`scylla.clearAutoSnapshots`). That includes Scylla's auto-snapshots, taken on
+  every TRUNCATE/DROP and never cleaned up otherwise (1039 / 390 MB had piled
+  up). They still cover a bad TRUNCATE during the day, until 19:30.
 - Files older than `keepDays` (7) are deleted by the jobs. Anything older is
   only in the ZFS snapshots.
 

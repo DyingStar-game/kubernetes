@@ -76,6 +76,10 @@ scylla:
   container: scylladb
   keyspace: ""
   dataDir: /var/lib/scylla/data
+  # After a successful backup, clear EVERY snapshot of the keyspace on the node,
+  # not only ours: Scylla's auto-snapshots (one per TRUNCATE/DROP) are never
+  # cleaned up otherwise. Any snapshot taken by hand is cleared too.
+  clearAutoSnapshots: true
   image:
     # kubectl + bash; keep the minor in line with the cluster version.
     repository: docker.io/alpine/k8s
