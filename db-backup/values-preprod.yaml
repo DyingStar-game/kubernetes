@@ -1,0 +1,61 @@
+# Preprod (namespace dyingstar-preprod) — deployed by ArgoCD:
+#   argocd/preprod/infra/db-backup-app.yaml
+
+truenas:
+  path: "/mnt/storage1/dyingstar/db-backups/preprod"
+
+postgres:
+  # CNPG clusters: owner credentials from the bootstrap secret (keys username /
+  # password), dumped through the -rw Service.
+  targets:
+    - name: economie
+      host: economie-db-rw
+      database: economie
+      secretName: economie-db-auth
+    - name: inventory
+      host: inventory-db-rw
+      database: inventory
+      secretName: inventory-db-auth
+    - name: keycloak
+      host: keycloak-db-rw
+      database: keycloak
+      secretName: keycloak-db-secret
+    - name: market
+      host: market-db-rw
+      database: market
+      secretName: market-db-auth
+    - name: mission
+      host: mission-db-rw
+      database: mission
+      secretName: mission-db-auth
+    # npc-db runs on dyingstarnode2: the dump crosses the WireGuard tunnel
+    # (a few tens of MB), the NFS write stays on the LAN.
+    - name: npc
+      host: npc-db-rw
+      database: npc
+      secretName: npc-db-auth
+    - name: social
+      host: social-db-rw
+      database: social
+      secretName: social-db-auth
+    - name: universesimulator
+      host: universesimulator-db-rw
+      database: universesimulator
+      secretName: universesimulator-db-auth
+    - name: weather
+      host: weather-db-rw
+      database: weather
+      secretName: weather-db-auth
+    # Plain PostgreSQL 16 Deployment bundled with service-resourcesdynamic.
+    - name: resourcesdynamic
+      host: service-resourcesdynamic-postgresql
+      database: resources_dynamic
+      user: resources_dynamic
+      secretName: service-resourcesdynamic-postgresql
+      passwordKey: password
+
+scylla:
+  enabled: true
+  deployment: service-persistence-scylladb
+  container: scylladb
+  keyspace: dyingstar

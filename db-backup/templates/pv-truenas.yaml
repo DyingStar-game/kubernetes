@@ -1,0 +1,54 @@
+{{/*
+Static PersistentVolume pointing at the TrueNAS NFS export that receives the
+dumps. Nothing is provisioned dynamically: the ZFS dataset and its periodic
+snapshot tasks are managed on TrueNAS (see README.md), which is the point —
+snapshots and retention stay a TrueNAS concern.
+
+`claimRef` pre-binds the PV to our PVC so no other claim in the cluster can grab
+it, and `Retain` + `resource-policy: keep` guarantee the export survives an
+uninstall.
+*/}}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ include "db-backup.pvName" . }}
+  labels:
+    {{- include "db-backup.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  capacity:
+    storage: {{ .Values.truenas.capacity }}
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: {{ .Values.truenas.storageClassName }}
+  {{- with .Values.truenas.mountOptions }}
+  mountOptions:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  claimRef:
+    namespace: {{ .Release.Namespace }}
+    name: {{ include "db-backup.pvcName" . }}
+  nfs:
+    server: {{ required "truenas.server is required (IP or FQDN of the TrueNAS box)" .Values.truenas.server | quote }}
+    path: {{ required "truenas.path is required (NFS export path for this namespace)" .Values.truenas.path | quote }}
+    readOnly: false
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "db-backup.pvcName" . }}
+  labels:
+    {{- include "db-backup.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    - ReadWriteMany
+  # Bind to *that* PV, never to a freshly provisioned one.
+  volumeName: {{ include "db-backup.pvName" . }}
+  storageClassName: {{ .Values.truenas.storageClassName }}
+  resources:
+    requests:
+      storage: {{ .Values.truenas.capacity }}

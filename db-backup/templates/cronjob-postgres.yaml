@@ -1,0 +1,116 @@
+{{- if .Values.postgres.targets }}
+{{/*
+Daily pg_dump of every database listed in .Values.postgres.targets, written to
+the TrueNAS dataset as  postgresql/<name>/<name>-<UTC timestamp>.dump
+(custom format: compressed, restored with pg_restore, selective restore OK).
+
+Targets are dumped one after the other; a failing one does not stop the others
+but the Job ends in error so it shows up in `kubectl get jobs` / alerting.
+*/}}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "db-backup.fullname" . }}-postgres
+  labels:
+    {{- include "db-backup.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgres
+spec:
+  {{- include "db-backup.cronCommon" . | nindent 2 }}
+  jobTemplate:
+    spec:
+      # No pod-level retry: a rerun would re-dump every database. A failed Job
+      # keeps its pod and logs around for inspection instead.
+      backoffLimit: 0
+      activeDeadlineSeconds: {{ .Values.activeDeadlineSeconds }}
+      template:
+        metadata:
+          labels:
+            {{- include "db-backup.selectorLabels" . | nindent 12 }}
+            app.kubernetes.io/component: postgres
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: pg-dump
+              image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
+              imagePullPolicy: {{ .Values.postgres.image.pullPolicy }}
+              env:
+                - name: KEEP_DAYS
+                  value: {{ .Values.keepDays | quote }}
+                {{- range $i, $t := .Values.postgres.targets }}
+                - name: PGUSER_{{ $i }}
+                  {{- if $t.user }}
+                  value: {{ $t.user | quote }}
+                  {{- else }}
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ required "postgres.targets[].secretName is required" $t.secretName }}
+                      key: {{ $t.userKey | default "username" }}
+                  {{- end }}
+                - name: PGPASSWORD_{{ $i }}
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ required "postgres.targets[].secretName is required" $t.secretName }}
+                      key: {{ $t.passwordKey | default "password" }}
+                {{- end }}
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -u
+                  TS="$(date -u +%Y%m%dT%H%M%SZ)"
+                  ROOT=/backup/postgresql
+                  failed=""
+
+                  # dump_one <name> <host> <port> <database> <globals> <user> <password>
+                  dump_one() {
+                    name="$1"; host="$2"; port="$3"; db="$4"; globals="$5"
+                    export PGUSER="$6" PGPASSWORD="$7"
+                    dir="${ROOT}/${name}"
+                    out="${dir}/${name}-${TS}.dump"
+                    mkdir -p "${dir}"
+                    echo "==> ${name}: ${PGUSER}@${host}:${port}/${db}"
+                    if pg_dump -h "${host}" -p "${port}" -d "${db}" -Fc -f "${out}.part" \
+                       && pg_restore --list "${out}.part" > /dev/null \
+                       && mv "${out}.part" "${out}"; then
+                      echo "    ok  $(ls -lh "${out}" | awk '{print $5}')  ${out}"
+                    else
+                      echo "    FAILED: ${name}"
+                      rm -f "${out}.part"
+                      failed="${failed} ${name}"
+                      return 0
+                    fi
+                    if [ "${globals}" = "true" ]; then
+                      g="${dir}/${name}-globals-${TS}.sql"
+                      if pg_dumpall -h "${host}" -p "${port}" -l "${db}" --globals-only -f "${g}.part" \
+                         && mv "${g}.part" "${g}"; then
+                        echo "    ok  globals  ${g}"
+                      else
+                        echo "    FAILED: ${name} (globals)"
+                        rm -f "${g}.part"
+                        failed="${failed} ${name}-globals"
+                      fi
+                    fi
+                  }
+
+                  {{- range $i, $t := .Values.postgres.targets }}
+                  dump_one {{ required "postgres.targets[].name is required" $t.name | quote }} {{ required "postgres.targets[].host is required" $t.host | quote }} {{ $t.port | default 5432 | quote }} {{ required "postgres.targets[].database is required" $t.database | quote }} {{ $t.globals | default false | quote }} "${PGUSER_{{ $i }}}" "${PGPASSWORD_{{ $i }}}"
+                  {{- end }}
+
+                  echo "==> pruning dumps older than ${KEEP_DAYS} days"
+                  find "${ROOT}" -type f \( -name '*.dump' -o -name '*.sql' -o -name '*.part' \) \
+                    -mtime "+${KEEP_DAYS}" -print -delete
+
+                  if [ -n "${failed}" ]; then
+                    echo "==> FAILED:${failed}"
+                    exit 1
+                  fi
+                  echo "==> all PostgreSQL dumps OK"
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+              {{- with .Values.postgres.resources }}
+              resources:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+          {{- include "db-backup.podCommon" . | trim | nindent 10 }}
+{{- end }}

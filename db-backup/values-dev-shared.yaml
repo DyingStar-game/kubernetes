@@ -1,0 +1,19 @@
+# Dev Shared (namespace dyingstar-dev-shared) — installed manually:
+#   helm upgrade --install db-backup ./db-backup -n dyingstar-dev-shared \
+#     -f db-backup/values-dev-shared.yaml
+
+truenas:
+  path: "/mnt/storage1/dyingstar/db-backups/dev-shared"
+
+postgres:
+  targets:
+    # PostGIS from dev-services/. The user is the container's POSTGRES_USER,
+    # i.e. a superuser, so roles are dumped too (globals).
+    - name: postgis
+      host: dev-services-postgis
+      database: planets
+      secretName: postgis-auth
+      globals: true
+
+scylla:
+  enabled: false
