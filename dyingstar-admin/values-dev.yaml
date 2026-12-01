@@ -27,7 +27,7 @@ services:
   economieUrl: "http://service-economie:3000"
   universesimulatorUrl: "http://service-universesimulator:9600"
   npcUrl: "http://service-npc:9400"
-  npcClientUrl: "http://service-npc-cluster-client:9500"
+  npcStudioUrl: "http://npc-studio.dyingstar.local"
   missionUrl: "http://service-mission:3000"
 
 # Issuer of the dev-local Keycloak (`hostname` in

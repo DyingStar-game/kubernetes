@@ -97,18 +97,12 @@ services:
   universesimulatorUrl: ""
   # npc service admin API (chart service-npc, internal only, port 9400).
   npcUrl: ""
-  # The cluster NPC client's API (chart service-npc, Service
-  # <release>-cluster-client, port 9500): shift patterns, workplaces, manual
-  # tasks, logs of the NPCs it plays. Its token is read from npcClient below.
-  npcClientUrl: ""
+  # The cluster NPC client's studio, its PUBLIC address (chart service-npc,
+  # clusterClient.studioRoute): the panel links to it, where how the NPCs it
+  # plays live is managed (adminpanel ADR 0027). Empty: no links.
+  npcStudioUrl: ""
   # mission service API (chart service-mission, port 3000).
   missionUrl: ""
-
-# Token of the cluster NPC client's API: the Secret the service-npc chart creates
-# (`<release>-cluster-client-api`, key `token`, same namespace).
-npcClient:
-  existingSecret: "service-npc-cluster-client-api"
-  key: token
 
 # Keycloak sign-in: the BFF is the OIDC client `dyingstar-admin`
 # (confidential, standard flow). The BFF does not start without it.

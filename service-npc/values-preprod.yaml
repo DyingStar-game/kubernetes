@@ -80,7 +80,7 @@ passwordKey:
 # places, once: services npc/src/client/legacy.rs). Its key, its API token and its
 # database password are created out of band in `dyingstar-preprod` before sync:
 #   - `service-npc-cluster-key`      key `key`  (npcgw_ then 32+ random characters)
-#   - `service-npc-cluster-client-api` key `token` (16+ characters; the admin panel reads it)
+#   - `service-npc-cluster-client-api` key `token` (16+ characters; for machines: the admin panel no longer calls the client, it links to its studio)
 #   - `npc-db-client-auth`           basic-auth `npc_client` / hex password
 clusterClient:
   enabled: true

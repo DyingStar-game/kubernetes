@@ -108,7 +108,7 @@ clusterClient:
     hostnames:
       - npc-studio.dyingstar.local
   key: "npcgw_CUstuj1X_d_zkiA2_XdUXC9Fj_ThOO4yOcu9lqs-7wE"
-  # DEV ONLY: the admin panel reads it from the same Secret.
+  # DEV ONLY (for machines; the admin panel no longer reads it, ADR 0027 of the panel).
   api:
     token: "npccli_nL2Vzpdqdf9xA-slpIdPT58Wu6yl3Ui7"
   env:
