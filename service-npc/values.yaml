@@ -146,6 +146,9 @@ clusterClient:
   oidc:
     enabled: true
     clientId: npc-studio
+  # The admin panel's public address (NPC_CLIENT_ADMIN_URL): the studio links an
+  # NPC to its moderation there (/npcs/<id>?tab=moderation). Empty: no links.
+  adminUrl: ""
   # Its studio at an address of its own (Traefik), guarded by Keycloak above.
   studioRoute:
     enabled: false

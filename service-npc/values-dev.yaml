@@ -96,6 +96,8 @@ clusterClient:
       enabled: true
   persistence:
     enabled: false
+  # The admin panel (chart dyingstar-admin, publicUrl), linked from the studio.
+  adminUrl: "http://admin.dyingstar.local"
   # Its studio at http://npc-studio.dyingstar.local (staff sign in with Keycloak).
   studioRoute:
     enabled: true

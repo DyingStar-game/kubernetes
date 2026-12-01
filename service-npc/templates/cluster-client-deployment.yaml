@@ -90,6 +90,11 @@ spec:
             - name: NPC_CLIENT_OIDC_CLIENT_ID
               value: {{ .Values.clusterClient.oidc.clientId | quote }}
             {{- end }}
+            {{- with .Values.clusterClient.adminUrl }}
+            # The admin panel: the studio links an NPC to its moderation there.
+            - name: NPC_CLIENT_ADMIN_URL
+              value: {{ . | quote }}
+            {{- end }}
             - name: NPC_LOG_BUFFER_LINES
               value: {{ .Values.clusterClient.logBufferLines | quote }}
             {{- else }}
