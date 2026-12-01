@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: k8s-monitoring
+  namespace: argocd
+spec:
+  project: observability
+  sources:
+    - repoURL: 'https://grafana.github.io/helm-charts'
+      chart: k8s-monitoring
+      # Keep in sync with argocd/preprod/observability/k8s-monitoring-app.yaml.
+      targetRevision: 4.1.6
+      helm:
+        valueFiles:
+          - $values/k8s-monitoring/prod/values.yaml
+    - repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
+      targetRevision: main
+      ref: values
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: k8s-monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+    - CreateNamespace=true
