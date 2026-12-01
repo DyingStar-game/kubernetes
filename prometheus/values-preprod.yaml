@@ -17,6 +17,17 @@ pushgateway:
 # Vous pouvez également réduire le serveur si nécessaire
 server:
   replicaCount: 1
+  extraFlags:
+    # chart default
+    - web.enable-lifecycle
+    # The prod cluster pushes its metrics here (Alloy remote_write through
+    # https://ingest.dyingstar-game.space:4443/api/v1/write, see
+    # k8s-monitoring/preprod/manifests/ingest-prod.yaml).
+    - web.enable-remote-write-receiver
+  tsdb:
+    # Alloy keeps up to 8h of samples in its WAL while the link to the house
+    # is down; accept them when they arrive late instead of dropping them.
+    out_of_order_time_window: 8h
   resources:
     requests:
       cpu: "100m"

@@ -23,6 +23,21 @@ ports:
       respondingTimeouts:
         idleTimeout: 3600s
 
+  # Telemetry ingestion from the prod cluster (cluster-prod/), on its own
+  # entrypoint so the public 443 forward can never reach it. OPNsense forwards
+  # WAN TCP 4443, from the `prod_nodes` alias only, to NodePort 30444.
+  # Only the `ingest` Gateway listener binds here.
+  ingest:
+    port: 4443
+    exposedPort: 4443
+    nodePort: 30444
+    protocol: TCP
+    expose:
+      default: true
+    transport:
+      respondingTimeouts:
+        idleTimeout: 3600s
+
 service:
   enabled: true
   spec:
@@ -118,6 +133,19 @@ gateway:
     # Second Keycloak instance, the one living in dyingstar-dev-shared.
     # Distinct from the "keycloak" listener above, which fronts the preprod
     # player realm at auth-preprod.dyingstar-game.com.
+    # Prod cluster telemetry (Alloy -> Prometheus remote write, Loki push,
+    # Tempo OTLP), see k8s-monitoring/preprod/manifests/ingest-prod.yaml.
+    # Port 4443 = the dedicated `ingest` entrypoint above, not websecure.
+    ingest:
+      port: 4443
+      protocol: HTTPS
+      hostname: "ingest.dyingstar-game.space"
+      namespacePolicy:
+        from: All
+      mode: Terminate
+      certificateRefs:
+        - kind: Secret
+          name: ingest-tls
     keycloakdev:
       port: 443
       protocol: HTTPS
