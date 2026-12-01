@@ -4,7 +4,10 @@
 #
 # Usage (depuis la racine du repo) :
 #   scp -r cluster-prod/hosts root@<ip-publique>:/root/cluster-prod-hosts
-#   ssh root@<ip-publique> bash /root/cluster-prod-hosts/prepare-host.sh <hostname> <iface-publique>
+#   ssh root@<ip-publique> bash /root/cluster-prod-hosts/prepare-host.sh <hostname> <iface-publique> [ports-tcp-publics]
+#
+# ports-tcp-publics : ports ouverts en plus de 22 sur l'interface publique,
+# ex. "80, 443" sur les nodes qui portent Traefik (dyingstarnode3/4), vide sur dyingstarcp1.
 #
 # Prérequis : /etc/wireguard/server.key existe déjà (clé générée sur le serveur,
 # jamais copiée ailleurs) et wireguard/wg0-<hostname>.conf existe dans ce dossier.
@@ -12,6 +15,12 @@ set -euo pipefail
 
 NAME=${1:?hostname}
 IFACE=${2:?interface publique (ex. enp5s0)}
+PUBLIC_TCP=${3:-}
+if [ -n "$PUBLIC_TCP" ]; then
+  PUBLIC_TCP_RULE="tcp dport { $PUBLIC_TCP } accept"
+else
+  PUBLIC_TCP_RULE="# no public TCP service on this node"
+fi
 DIR=$(cd "$(dirname "$0")" && pwd)
 
 K8S_VERSION=1.36.2
@@ -75,13 +84,16 @@ dnf -y -q install --disableexcludes=kubernetes \
   wireguard-tools haproxy nftables conntrack-tools iproute-tc
 
 echo "== containerd (cgroup systemd)"
+# Restart only when the config is (re)written: the script may run on a node
+# that already runs pods.
 if ! grep -q 'SystemdCgroup = true' /etc/containerd/config.toml 2>/dev/null; then
   containerd config default > /etc/containerd/config.toml
   sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml
   grep -q 'SystemdCgroup = true' /etc/containerd/config.toml
+  systemctl enable containerd
+  systemctl restart containerd
 fi
 systemctl enable --now containerd
-systemctl restart containerd
 systemctl enable kubelet
 
 echo "== HAProxy local : k8s-prod-api:8443 -> les 3 apiservers"
@@ -97,7 +109,7 @@ systemctl reload haproxy
 
 echo "== pare-feu public-guard sur $IFACE (jamais nftables.service)"
 install -d /etc/nftables
-sed "s/@IFACE@/$IFACE/g" "$DIR/public-guard.nft" > /etc/nftables/public-guard.nft
+sed -e "s/@IFACE@/$IFACE/g" -e "s/@PUBLIC_TCP_RULE@/$PUBLIC_TCP_RULE/" "$DIR/public-guard.nft" > /etc/nftables/public-guard.nft
 sed "s/@IFACE@/$IFACE/g" "$DIR/public-guard.service" > /etc/systemd/system/public-guard.service
 nft -c -f /etc/nftables/public-guard.nft
 systemctl daemon-reload

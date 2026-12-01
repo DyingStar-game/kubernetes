@@ -30,6 +30,7 @@ table inet public_guard {
     tcp dport 22 ip saddr @ssh_ban4 counter drop
     tcp dport 22 ct state new update @ssh_meter4 { ip saddr limit rate over 10/minute burst 10 packets } add @ssh_ban4 { ip saddr } counter drop
     tcp dport { 22 } accept
+    @PUBLIC_TCP_RULE@
     udp dport 51820 accept
     counter drop
   }
