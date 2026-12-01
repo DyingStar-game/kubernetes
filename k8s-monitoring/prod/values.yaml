@@ -1,0 +1,107 @@
+# Alloy on the dedicated prod cluster (cluster-prod/). Everything is pushed to
+# the home Prometheus/Loki/Tempo over public HTTPS, without the WireGuard
+# tunnel: https://ingest.dyingstar-game.space:4443 (receiving side:
+# k8s-monitoring/preprod/manifests/ingest-prod.yaml). Every series and log
+# line carries cluster="prod".
+#
+# Credentials: Secret k8s-monitoring/ingest-basic-auth (keys username,
+# password), created by hand, never committed; the home side holds the
+# matching htpasswd.
+cluster:
+  name: "prod"
+
+collectors:
+  metrics-collector:
+    presets: [clustered, statefulset]
+  logs-collector:
+    presets: [filesystem-log-reader, daemonset]
+  receiver:
+    presets: [daemonset]
+  events-collector:
+    presets: [singleton]
+
+destinations:
+  prometheus:
+    type: prometheus
+    url: https://ingest.dyingstar-game.space:4443/api/v1/write
+    auth: &auth
+      type: basic
+      usernameKey: username
+      passwordKey: password
+    secret: &secret
+      create: false
+      name: ingest-basic-auth
+      namespace: k8s-monitoring
+    # Samples stay up to 8h in Alloy's WAL while the home link is down; the
+    # home Prometheus accepts them late (out_of_order_time_window: 8h).
+    writeAheadLog:
+      maxKeepaliveTime: 8h
+
+  loki:
+    type: loki
+    url: https://ingest.dyingstar-game.space:4443/loki/api/v1/push
+    auth: *auth
+    secret: *secret
+
+  tempo:
+    type: otlp
+    metrics: { enabled: false }
+    logs:    { enabled: false }
+    traces:  { enabled: true }
+    protocol: http
+    url: https://ingest.dyingstar-game.space:4443/v1/traces
+    auth: *auth
+    secret: *secret
+
+# No Prometheus in this cluster: Alloy scrapes the pods itself. It reads the
+# same `prometheus.io/*` annotations as the home Prometheus `kubernetes-pods`
+# job, so the charts' annotations (service-monitoring, service-weather...)
+# work unchanged.
+annotationAutodiscovery:
+  enabled: true
+  collector: metrics-collector
+  annotations:
+    scrape: prometheus.io/scrape
+    metricsPath: prometheus.io/path
+    metricsPortNumber: prometheus.io/port
+    metricsScheme: prometheus.io/scheme
+
+clusterMetrics:
+  enabled: true
+  collector: metrics-collector
+
+podLogsViaLoki:
+  enabled: true
+  collector: logs-collector
+
+nodeMetrics:
+  enabled: true
+  collector: metrics-collector
+
+nodeLogs:
+  enabled: true
+  collector: logs-collector
+
+clusterEvents:
+  enabled: true
+  collector: events-collector
+
+telemetryServices:
+  kube-state-metrics:
+    deploy: true
+  # Host metrics of the prod nodes (on the home cluster they come from the
+  # observability stack).
+  node-exporter:
+    deploy: true
+
+applicationObservability:
+  enabled: true
+  collector: receiver
+  receivers:
+    otlp:
+      grpc:
+        enabled: true
+        port: 4317
+      http:
+        enabled: true
+        port: 4318
