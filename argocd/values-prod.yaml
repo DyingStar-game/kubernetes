@@ -1,0 +1,23 @@
+# Argo CD of the dedicated prod cluster (cluster-prod/), on top of values.yaml.
+#
+# Not exposed: reach the UI through the API server, over WireGuard.
+#   kubectl --context dyingstar-prod -n argocd port-forward svc/argocd-server 8080:80
+#   initial admin password:
+#   kubectl --context dyingstar-prod -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
+# Keycloak SSO and a public route come later, with the prod Keycloak.
+
+extraObjects:
+- apiVersion: v1
+  kind: Secret
+  metadata:
+    name: kubernetes
+    namespace: argocd
+    labels:
+      argocd.argoproj.io/secret-type: repository
+    annotations:
+      managed-by: argocd.argoproj.io
+  type: Opaque
+  stringData:
+    type: git
+    name: kubernetes
+    url: https://github.com/DyingStar-game/kubernetes.git

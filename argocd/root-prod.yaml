@@ -1,0 +1,22 @@
+# App-of-apps of the dedicated prod cluster (cluster-prod/), applied once by
+# hand on that cluster after the Helm bootstrap of Argo CD:
+#   kubectl --context dyingstar-prod apply -f argocd/root-prod.yaml
+# The home Argo CD never manages the prod cluster.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root-prod
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: 'https://github.com/DyingStar-game/kubernetes.git'
+    targetRevision: main
+    path: argocd/prod/root
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

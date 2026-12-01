@@ -1,0 +1,35 @@
+# metrics-server — serves the metrics.k8s.io API (kubectl top, dashboards
+# showing pod CPU/memory, any future HPA).
+#
+# Same settings as argocd/preprod/infra/metrics-server-app.yaml.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: metrics-server
+  namespace: argocd
+spec:
+  project: infra
+  source:
+    repoURL: 'https://kubernetes-sigs.github.io/metrics-server/'
+    chart: metrics-server
+    targetRevision: 3.14.0
+    helm:
+      valuesObject:
+        args:
+          # kubeadm cluster: the kubelet serving certificates do not carry
+          # the node IPs in their SANs.
+          - --kubelet-insecure-tls
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            memory: 128Mi
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: kube-system
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
