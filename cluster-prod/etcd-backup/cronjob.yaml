@@ -122,6 +122,10 @@ spec:
                   value: /secret/id_ed25519
                 - name: RCLONE_CONFIG_TRUENAS_KNOWN_HOSTS_FILE
                   value: /secret/known_hosts
+                # known_hosts only holds the ed25519 key; without this the Go
+                # SSH client negotiates ecdsa first → "knownhosts: key mismatch".
+                - name: RCLONE_CONFIG_TRUENAS_HOST_KEY_ALGORITHMS
+                  value: ssh-ed25519
                 # SFTP only on the TrueNAS side: no remote shell for hashes.
                 - name: RCLONE_CONFIG_TRUENAS_SHELL_TYPE
                   value: none
