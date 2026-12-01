@@ -11,6 +11,13 @@ spec:
   secretName: {{ include "service-npc.gatewaySecret" . }}
   dnsNames:
     {{- required "gateway.webTransport.certificate.dnsNames is required" .Values.gateway.webTransport.certificate.dnsNames | toYaml | nindent 4 }}
+    {{- if .Values.clusterClient.enabled }}
+    # The cluster client reaches the gateway by its Service, over WebTransport,
+    # trusting this very certificate (NPC_GATEWAY_CA): its names too.
+    - {{ include "service-npc.fullname" . }}-gateway
+    - {{ include "service-npc.fullname" . }}-gateway.{{ .Release.Namespace }}.svc
+    - {{ include "service-npc.fullname" . }}-gateway.{{ .Release.Namespace }}.svc.cluster.local
+    {{- end }}
   issuerRef:
     name: {{ .Values.gateway.webTransport.certificate.issuerName }}
     kind: {{ .Values.gateway.webTransport.certificate.issuerKind }}

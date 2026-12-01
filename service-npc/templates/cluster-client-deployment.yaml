@@ -40,8 +40,19 @@ spec:
           env:
             # In the cluster, straight to the service (the admin API is not
             # exposed by this either: the client only speaks the gateway).
+            # WebTransport first (UDP, positions as datagrams: what players use), by the
+            # gateway's own Service, trusting its certificate; WebSocket after it, for
+            # a network that blocks UDP and for the gateway's HTTP side.
             - name: NPC_GATEWAY_URL
+              {{- if .Values.gateway.webTransport.enabled }}
+              value: "https://{{ include "service-npc.fullname" . }}-gateway:{{ .Values.gateway.webTransport.port }}/gateway/control,ws://{{ include "service-npc.fullname" . }}:{{ .Values.service.port }}/gateway/control"
+            - name: NPC_GATEWAY_CA
+              value: /gateway-tls/tls.crt
+              {{- else }}
               value: "ws://{{ include "service-npc.fullname" . }}:{{ .Values.service.port }}/gateway/control"
+              {{- end }}
+            - name: NPC_GATEWAY_HTTP
+              value: "http://{{ include "service-npc.fullname" . }}:{{ .Values.service.port }}"
             - name: NPC_GATEWAY_KEY
               valueFrom:
                 secretKeyRef:
@@ -122,10 +133,23 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
+            {{- if .Values.gateway.webTransport.enabled }}
+            - name: gateway-tls
+              mountPath: /gateway-tls
+              readOnly: true
+            {{- end }}
       securityContext:
         # The image's user owns the volume.
         fsGroup: 1001
       volumes:
+        {{- if .Values.gateway.webTransport.enabled }}
+        - name: gateway-tls
+          secret:
+            secretName: {{ include "service-npc.gatewaySecret" . }}
+            items:
+              - key: tls.crt
+                path: tls.crt
+        {{- end }}
         - name: data
           {{- if .Values.clusterClient.persistence.enabled }}
           persistentVolumeClaim:
