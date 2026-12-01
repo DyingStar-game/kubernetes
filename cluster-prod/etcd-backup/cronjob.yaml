@@ -1,0 +1,175 @@
+# Daily etcd snapshot of the prod cluster.
+#
+# 1. `snapshot` (etcdctl, from the etcd image already on the nodes): snapshot
+#    of the local member over 127.0.0.1:2379, with the kubeadm
+#    healthcheck-client certificate, into /var/backups/etcd on the node.
+# 2. `verify` (etcdutl): refuses a corrupt snapshot.
+# 3. `ship` (rclone): renames it etcd-<node>-<UTC time>.db.gz, keeps 7 days
+#    on the node, and pushes it over SFTP to TrueNAS through WireGuard
+#    (/mnt/storage1/dyingstar/db-backups/etcd-prod, 30 days there, plus the
+#    dataset's ZFS snapshots at 20:00).
+#
+# No NFS mount on purpose: a hard NFS mount through the tunnel can hang
+# processes on a prod node when the home link drops. Here a cut only fails
+# the upload (timeouts); the local copy is already written.
+#
+# Secret kube-system/etcd-backup-sftp, created by hand, never committed:
+#   id_ed25519   private key of the TrueNAS user `etcd-backup`
+#   known_hosts  `ssh-keyscan -t ed25519 192.168.20.68`
+#
+# TrueNAS setup and restore: README.md in this folder.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: etcd-backup
+  namespace: kube-system
+spec:
+  # Before the TrueNAS daily snapshot task (20:00 Europe/Paris), after
+  # db-backup (19:30).
+  schedule: "45 19 * * *"
+  timeZone: "Europe/Paris"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: etcd-backup
+        spec:
+          restartPolicy: Never
+          # etcd only listens on 127.0.0.1 and the node's wg0 IP.
+          hostNetwork: true
+          nodeSelector:
+            node-role.kubernetes.io/control-plane: ""
+          tolerations:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+              effect: NoSchedule
+          securityContext:
+            # The etcd client key is root-only on the host.
+            runAsUser: 0
+            runAsGroup: 0
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: snapshot
+              # Same image as the static etcd pods (kubeadm 1.36.2).
+              image: registry.k8s.io/etcd:3.6.8-0
+              command:
+                - etcdctl
+                - --endpoints=https://127.0.0.1:2379
+                - --cacert=/etc/kubernetes/pki/etcd/ca.crt
+                - --cert=/etc/kubernetes/pki/etcd/healthcheck-client.crt
+                - --key=/etc/kubernetes/pki/etcd/healthcheck-client.key
+                - --dial-timeout=10s
+                - --command-timeout=120s
+                - snapshot
+                - save
+                - /backup/snapshot.db
+              securityContext: &secctx
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                # root owns the key files and the hostPath: no capability needed
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - name: etcd-pki
+                  mountPath: /etc/kubernetes/pki/etcd
+                  readOnly: true
+                - name: backup
+                  mountPath: /backup
+            - name: verify
+              image: registry.k8s.io/etcd:3.6.8-0
+              command: [etcdutl, snapshot, status, /backup/snapshot.db, -w, table]
+              securityContext: *secctx
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+          containers:
+            - name: ship
+              image: docker.io/rclone/rclone:1.76.0
+              command: [/bin/sh, -c]
+              args:
+                - |
+                  set -eu
+                  name="etcd-${NODE_NAME}-$(date -u +%Y%m%dT%H%M%SZ).db"
+                  mv /backup/snapshot.db "/backup/${name}"
+                  gzip -1 "/backup/${name}"
+                  echo "local: /var/backups/etcd/${name}.gz ($(du -h "/backup/${name}.gz" | cut -f1))"
+                  find /backup -name 'etcd-*.db.gz' -mtime +7 -print -delete
+                  rclone copyto "/backup/${name}.gz" "truenas:${REMOTE_DIR}/${name}.gz"
+                  echo "uploaded: ${REMOTE_DIR}/${name}.gz"
+                  rclone delete "truenas:${REMOTE_DIR}" --min-age 30d --include 'etcd-*.db.gz' -v
+              env:
+                - name: NODE_NAME
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: spec.nodeName
+                - name: REMOTE_DIR
+                  value: /mnt/storage1/dyingstar/db-backups/etcd-prod
+                # rclone remote `truenas`, defined by environment only.
+                - name: RCLONE_CONFIG_TRUENAS_TYPE
+                  value: sftp
+                - name: RCLONE_CONFIG_TRUENAS_HOST
+                  value: "192.168.20.68"
+                - name: RCLONE_CONFIG_TRUENAS_USER
+                  value: etcd-backup
+                - name: RCLONE_CONFIG_TRUENAS_KEY_FILE
+                  value: /secret/id_ed25519
+                - name: RCLONE_CONFIG_TRUENAS_KNOWN_HOSTS_FILE
+                  value: /secret/known_hosts
+                # SFTP only on the TrueNAS side: no remote shell for hashes.
+                - name: RCLONE_CONFIG_TRUENAS_SHELL_TYPE
+                  value: none
+                - name: RCLONE_CONFIG_TRUENAS_DISABLE_HASHCHECK
+                  value: "true"
+                # A cut tunnel must fail fast, not hang the Job.
+                - name: RCLONE_CONTIMEOUT
+                  value: 15s
+                - name: RCLONE_TIMEOUT
+                  value: 60s
+                - name: RCLONE_RETRIES
+                  value: "3"
+                # read-only root filesystem: config and cache under /tmp
+                - name: RCLONE_CONFIG
+                  value: /tmp/rclone.conf
+                - name: HOME
+                  value: /tmp
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                - name: sftp
+                  mountPath: /secret
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+          volumes:
+            - name: etcd-pki
+              hostPath:
+                path: /etc/kubernetes/pki/etcd
+                type: Directory
+            - name: backup
+              hostPath:
+                path: /var/backups/etcd
+                type: DirectoryOrCreate
+            - name: sftp
+              secret:
+                secretName: etcd-backup-sftp
+                defaultMode: 0400
+            - name: tmp
+              emptyDir: {}
