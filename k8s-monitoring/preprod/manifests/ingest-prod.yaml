@@ -1,0 +1,93 @@
+# Telemetry ingestion from the dedicated prod cluster (cluster-prod/), over the
+# public Internet, without the WireGuard tunnel (its Alloy pushes here, see
+# k8s-monitoring/prod/values.yaml).
+#
+#   https://ingest.dyingstar-game.space:4443
+#     /api/v1/write      -> prometheus-server (remote write receiver)
+#     /loki/api/v1/push  -> loki
+#     /v1/traces         -> tempo (OTLP HTTP)
+#
+# Three barriers:
+#   1. OPNsense: WAN TCP 4443 is only forwarded from the `prod_nodes` alias
+#      (the three prod public IPs), to the Traefik NodePort 30444.
+#   2. Traefik: the `ingest` listener lives on its own entrypoint (4443), the
+#      public 443 forward cannot reach it; ipAllowList below on top.
+#   3. Basic auth. The htpasswd Secret `ingest-basic-auth` (key `users`) is
+#      created by hand, never committed:
+#        kubectl -n observability create secret generic ingest-basic-auth \
+#          --from-literal=users="$(htpasswd -nbB prod '<password>')"
+#      The same password is in the prod cluster, Secret
+#      k8s-monitoring/ingest-basic-auth (keys username/password).
+#
+# Traefik sees the real client IP: its Service is externalTrafficPolicy: Local
+# and OPNsense only DNATs (see keycloak-managed/preprod/09-admin-allowlist.yaml).
+# The Middlewares must live in the namespace of the route (ExtensionRef).
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: ingest-prod-allowlist
+  namespace: observability
+spec:
+  ipAllowList:
+    sourceRange:
+      - 109.238.11.20/32   # dyingstarnode3
+      - 213.246.57.140/32  # dyingstarnode4
+      - 178.170.13.187/32  # dyingstarcp1
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: ingest-prod-auth
+  namespace: observability
+spec:
+  basicAuth:
+    secret: ingest-basic-auth
+    removeHeader: true
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ingest-prod
+  namespace: observability
+spec:
+  parentRefs:
+    - name: traefik-gateway
+      namespace: traefik
+      sectionName: ingest
+  hostnames:
+    - ingest.dyingstar-game.space
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /api/v1/write
+      filters: &filters
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: ingest-prod-allowlist
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: ingest-prod-auth
+      backendRefs:
+        - name: prometheus-server
+          port: 80
+    - matches:
+        - path:
+            type: Exact
+            value: /loki/api/v1/push
+      filters: *filters
+      backendRefs:
+        - name: loki
+          port: 3100
+    - matches:
+        - path:
+            type: Exact
+            value: /v1/traces
+      filters: *filters
+      backendRefs:
+        - name: tempo
+          port: 4318
