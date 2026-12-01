@@ -112,7 +112,20 @@ clusterClient:
   # How many NPCs it keeps for the roles (storekeepers, villagers).
   population: 40
   rustLog: "info,npc=info"
-  # Its store (client.sqlite: the NPCs it declared, the roles it gave, their notes).
+  # Its store on Postgres: a database of its own in npc-db (role npc_client,
+  # service-npc/database*/02-client-database.yaml), so its pod keeps nothing.
+  # Off: client.sqlite on its volume (persistence).
+  store:
+    postgres:
+      enabled: false
+      host: npc-db-rw
+      port: 5432
+      name: npc_client
+      user: npc_client
+      # Secret with the `password` key (the role's, CloudNativePG basic-auth).
+      existingSecret: npc-db-client-auth
+  # Its store (client.sqlite: the NPCs it declared, the roles it gave, their notes)
+  # when not on Postgres.
   persistence:
     enabled: true
     size: 1Gi

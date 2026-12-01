@@ -90,6 +90,12 @@ gateway:
 # The cluster client plays the project's NPCs (dev key, committed).
 clusterClient:
   enabled: true
+  # Its own database in npc-db (DEV credentials: database/01-db-secret.yaml).
+  store:
+    postgres:
+      enabled: true
+  persistence:
+    enabled: false
   key: "npcgw_CUstuj1X_d_zkiA2_XdUXC9Fj_ThOO4yOcu9lqs-7wE"
   # DEV ONLY: the admin panel reads it from the same Secret.
   api:
