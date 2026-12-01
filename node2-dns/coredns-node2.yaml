@@ -1,12 +1,11 @@
-# Node-local CoreDNS for the remote datacenter nodes behind the WireGuard
-# tunnel to the home LAN: dyingstarnode2 and dyingstarnode3. The resources keep
-# their historical `coredns-node2` name to avoid a delete/recreate on node2.
+# Node-local CoreDNS for the remote datacenter node behind the WireGuard
+# tunnel to the home LAN: dyingstarnode2. (dyingstarnode3 left this cluster on
+# 2026-12-01 for the dedicated prod cluster, see cluster-prod/.)
 #
 # The cluster CoreDNS runs on the control plane at home. When the tunnel drops,
-# pods on these nodes (Harbor, ARC runners on node2; part of dyingstar-prod on
-# node3) would lose DNS and could no longer reach their database/redis by
-# service name. This instance runs on each node and keeps answering from its
-# informer cache while the API server is unreachable.
+# pods on this node (Harbor, ARC runners) would lose DNS and could no longer
+# reach their database/redis by service name. This instance runs on the node
+# and keeps answering from its informer cache while the API server is unreachable.
 #
 # Wiring on the node (out of git, see the node procedure):
 #   - dummy interface `nodelocaldns` holding 169.254.20.10/32 (NetworkManager)
@@ -99,7 +98,6 @@ spec:
                     operator: In
                     values:
                       - dyingstarnode2
-                      - dyingstarnode3
       # Must survive every taint, including unreachable/not-ready while the
       # tunnel is down: evicting it is exactly what we want to avoid.
       tolerations:
