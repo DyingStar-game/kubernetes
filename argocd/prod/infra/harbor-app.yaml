@@ -1,0 +1,40 @@
+# Harbor on the prod cluster (dyingstarnode4), replacing the install on
+# dyingstarnode2 (argocd/preprod/infra/harbor-app.yaml). Same chart version:
+# the database is copied from there (harbor/MIGRATION.md).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: harbor
+  namespace: argocd
+spec:
+  project: infra
+  sources:
+    - repoURL: 'https://helm.goharbor.io'
+      chart: harbor
+      targetRevision: 1.19.4
+      helm:
+        releaseName: harbor
+        valueFiles:
+          - $values/harbor/values-prod.yaml
+    - repoURL: 'https://github.com/DyingStar-game/kubernetes.git'
+      targetRevision: main
+      ref: values
+    # HTTPRoutes on the prod Traefik Gateway.
+    - repoURL: 'https://github.com/DyingStar-game/kubernetes.git'
+      targetRevision: main
+      path: harbor/manifests-prod
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: harbor
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 5m
