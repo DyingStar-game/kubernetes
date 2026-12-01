@@ -96,6 +96,15 @@ clusterClient:
       enabled: true
   persistence:
     enabled: false
+  # Its studio at http://npc-studio.dyingstar.local (staff sign in with Keycloak).
+  studioRoute:
+    enabled: true
+    parentRefs:
+      - name: traefik-gateway
+        namespace: traefik
+        sectionName: web
+    hostnames:
+      - npc-studio.dyingstar.local
   key: "npcgw_CUstuj1X_d_zkiA2_XdUXC9Fj_ThOO4yOcu9lqs-7wE"
   # DEV ONLY: the admin panel reads it from the same Secret.
   api:

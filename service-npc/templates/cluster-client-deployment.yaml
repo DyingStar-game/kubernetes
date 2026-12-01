@@ -81,6 +81,15 @@ spec:
                   key: token
             - name: NPC_OPEN_BROWSER
               value: "0"
+            {{- if .Values.clusterClient.oidc.enabled }}
+            # Staff sign in to its studio with the game's Keycloak.
+            - name: NPC_CLIENT_OIDC_ISSUER
+              value: {{ required "oidc.issuer (the tokens' iss) for clusterClient.oidc" .Values.oidc.issuer | quote }}
+            - name: NPC_CLIENT_OIDC_JWKS_URL
+              value: {{ default (printf "%s/realms/%s/protocol/openid-connect/certs" .Values.keycloak.url .Values.keycloak.realm) .Values.oidc.jwksUrl | quote }}
+            - name: NPC_CLIENT_OIDC_CLIENT_ID
+              value: {{ .Values.clusterClient.oidc.clientId | quote }}
+            {{- end }}
             - name: NPC_LOG_BUFFER_LINES
               value: {{ .Values.clusterClient.logBufferLines | quote }}
             {{- else }}

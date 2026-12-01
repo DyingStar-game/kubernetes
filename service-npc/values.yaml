@@ -139,6 +139,18 @@ clusterClient:
     port: 9500
     token: ""
     existingSecret: ""
+  # Staff sign in to its studio with the game's Keycloak (oidc.issuer above, keys
+  # from keycloak.url), public client `npc-studio` (keycloak-managed/*/…bootstrap-job,
+  # section 5b): reads with a moderation role, changes with admin / supervisor. The
+  # API token stays for the admin panel's BFF.
+  oidc:
+    enabled: true
+    clientId: npc-studio
+  # Its studio at an address of its own (Traefik), guarded by Keycloak above.
+  studioRoute:
+    enabled: false
+    parentRefs: []
+    hostnames: []
   # Recent log lines kept per NPC (GET /api/npcs/{id}/logs).
   logBufferLines: 500
   # The model the NPCs speak with (LLM_ENABLED, LLM_BASE_URL, LLM_MODEL…).
