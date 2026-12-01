@@ -65,6 +65,23 @@ unmanaged-devices=interface-name:cali*;interface-name:tunl*;interface-name:vxlan
 EOF
 systemctl reload NetworkManager
 
+echo "== journal systemd persistant (/var/log/journal, lu par Alloy nodeLogs)"
+# CentOS Stream 10 garde le journal en RAM (/run/log/journal) tant que
+# /var/log/journal n'existe pas : rien après un reboot, et Alloy ne lit que
+# /var/log (montage varlog du logs-collector).
+mkdir -p /etc/systemd/journald.conf.d
+cat > /etc/systemd/journald.conf.d/00-dyingstar.conf <<'EOF'
+[Journal]
+Storage=persistent
+SystemMaxUse=1G
+EOF
+if [ ! -d /var/log/journal ]; then
+  mkdir -p /var/log/journal
+  systemd-tmpfiles --create --prefix /var/log/journal
+  systemctl restart systemd-journald
+  journalctl --flush
+fi
+
 echo "== dépôts"
 curl -fsSL -o /etc/yum.repos.d/docker-ce.repo https://download.docker.com/linux/centos/docker-ce.repo
 cat > /etc/yum.repos.d/kubernetes.repo <<'EOF'

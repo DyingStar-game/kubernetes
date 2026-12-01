@@ -74,10 +74,15 @@ podLogsViaLoki:
   enabled: true
   collector: logs-collector
 
-nodeMetrics:
+# node-exporter of the prod nodes (job integrations/node_exporter).
+hostMetrics:
   enabled: true
   collector: metrics-collector
+  linuxHosts:
+    enabled: true
 
+# systemd journal of the nodes, from /var/log/journal: persistent journald
+# is set up by cluster-prod/hosts/prepare-host.sh.
 nodeLogs:
   enabled: true
   collector: logs-collector
