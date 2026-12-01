@@ -1,0 +1,44 @@
+# Filtre uniquement l'interface publique @IFACE@ ; wg0, cali*, tunl0 ne sont pas touchés.
+# Tout le trafic entre nodes (etcd, apiserver, kubelet, IPIP Calico) passe par wg0.
+# Les deux premières lignes rendent le chargement idempotent : appliquer avec
+# `nft -f /etc/nftables/public-guard.nft` (atomique), pas `systemctl restart public-guard`.
+table inet public_guard
+delete table inet public_guard
+
+table inet public_guard {
+  # Anti-bruteforce SSH : plus de 10 nouvelles connexions/min depuis une même IP
+  # => IP bannie 1h sur le port 22. Pas de fail2ban (risque pour kube-proxy/Calico).
+  # Débannir : nft delete element inet public_guard ssh_ban4 { <ip> }
+  # Secours : SSH via WireGuard (10.200.0.x) n'est pas concerné.
+  set ssh_meter4 {
+    type ipv4_addr
+    flags dynamic, timeout
+    timeout 1m
+  }
+  set ssh_ban4 {
+    type ipv4_addr
+    flags dynamic, timeout
+    timeout 1h
+  }
+
+  chain input {
+    type filter hook input priority -10; policy accept;
+    iifname != "@IFACE@" accept
+    ct state established,related accept
+    ct state invalid drop
+    meta l4proto { icmp, ipv6-icmp } accept
+    tcp dport 22 ip saddr @ssh_ban4 counter drop
+    tcp dport 22 ct state new update @ssh_meter4 { ip saddr limit rate over 10/minute burst 10 packets } add @ssh_ban4 { ip saddr } counter drop
+    tcp dport { 22 } accept
+    @PUBLIC_TCP_RULE@
+    udp dport 51820 accept
+    counter drop
+  }
+  # Bloque les NodePorts/hostPorts exposés via l'IP publique (DNAT -> pods)
+  chain forward {
+    type filter hook forward priority -10; policy accept;
+    iifname != "@IFACE@" accept
+    ct state established,related accept
+    counter drop
+  }
+}

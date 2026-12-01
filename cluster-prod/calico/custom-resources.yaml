@@ -1,0 +1,42 @@
+# Calico v3.31.3 (tigera-operator v1.40.3), same settings as the home cluster
+# except the pod CIDR. Bootstrap:
+#   kubectl --context dyingstar-prod create -f https://raw.githubusercontent.com/projectcalico/calico/v3.31.3/manifests/tigera-operator.yaml
+#   kubectl --context dyingstar-prod create -f cluster-prod/calico/custom-resources.yaml
+# Node IPs are the wg0 addresses (10.200.0.x, kubelet --node-ip): IPIP runs inside
+# WireGuard, hence MTU 1400 (wg0 1420 - IPIP 20).
+apiVersion: operator.tigera.io/v1
+kind: Installation
+metadata:
+  name: default
+spec:
+  variant: Calico
+  calicoNetwork:
+    bgp: Enabled
+    hostPorts: Enabled
+    linuxDataplane: Iptables
+    mtu: 1400
+    nodeAddressAutodetectionV4:
+      kubernetes: NodeInternalIP
+    ipPools:
+      - name: default-ipv4-ippool
+        cidr: 10.244.0.0/16
+        blockSize: 26
+        encapsulation: IPIP
+        natOutgoing: Enabled
+        nodeSelector: all()
+---
+apiVersion: operator.tigera.io/v1
+kind: APIServer
+metadata:
+  name: default
+spec: {}
+---
+apiVersion: operator.tigera.io/v1
+kind: Goldmane
+metadata:
+  name: default
+---
+apiVersion: operator.tigera.io/v1
+kind: Whisker
+metadata:
+  name: default
