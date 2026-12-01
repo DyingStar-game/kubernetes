@@ -1,0 +1,39 @@
+# local-path-provisioner — default StorageClass `local-path` (node-local
+# hostPath volumes under /opt/local-path-provisioner, on the root LV of
+# dyingstarnode3/4). The chart is not published in a Helm repo: it is taken
+# from the project's git tag.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: local-path-provisioner
+  namespace: argocd
+spec:
+  project: infra
+  source:
+    repoURL: 'https://github.com/rancher/local-path-provisioner.git'
+    targetRevision: v0.0.37
+    path: deploy/chart/local-path-provisioner
+    helm:
+      releaseName: local-path-provisioner
+      valuesObject:
+        storageClass:
+          defaultClass: true
+        # The chart defaults to busybox:latest for the helper pod.
+        helperImage:
+          tag: "1.37.0"
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: local-path-storage
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+    - CreateNamespace=true
