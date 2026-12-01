@@ -1,0 +1,23 @@
+# Control-plane join of dyingstarcp1 (Ikoula VPS, etcd/apiserver only).
+# No `taints` key: kubeadm applies the default node-role.kubernetes.io/control-plane
+# NoSchedule taint, so no workload lands on the VPS.
+# @TOKEN@, @CA_HASH@ and @CERT_KEY@ are filled in at join time, never committed.
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: JoinConfiguration
+discovery:
+  bootstrapToken:
+    apiServerEndpoint: k8s-prod-api:8443
+    token: "@TOKEN@"
+    caCertHashes:
+      - "@CA_HASH@"
+nodeRegistration:
+  name: dyingstarcp1
+  criSocket: unix:///run/containerd/containerd.sock
+  kubeletExtraArgs:
+    - name: node-ip
+      value: 10.200.0.5
+controlPlane:
+  localAPIEndpoint:
+    advertiseAddress: 10.200.0.5
+    bindPort: 6443
+  certificateKey: "@CERT_KEY@"

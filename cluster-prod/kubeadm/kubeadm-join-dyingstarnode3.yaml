@@ -1,0 +1,24 @@
+# Control-plane join of dyingstarnode3 (also runs workloads: no taint).
+# @TOKEN@, @CA_HASH@ and @CERT_KEY@ are filled in at join time, never committed:
+#   kubeadm init phase upload-certs --upload-certs   (on a CP: certificate key)
+#   kubeadm token create --ttl 1h --print-join-command (token + CA hash)
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: JoinConfiguration
+discovery:
+  bootstrapToken:
+    apiServerEndpoint: k8s-prod-api:8443
+    token: "@TOKEN@"
+    caCertHashes:
+      - "@CA_HASH@"
+nodeRegistration:
+  name: dyingstarnode3
+  criSocket: unix:///run/containerd/containerd.sock
+  kubeletExtraArgs:
+    - name: node-ip
+      value: 10.200.0.3
+  taints: []
+controlPlane:
+  localAPIEndpoint:
+    advertiseAddress: 10.200.0.3
+    bindPort: 6443
+  certificateKey: "@CERT_KEY@"
