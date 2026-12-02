@@ -73,6 +73,12 @@ spec:
         # du job de bootstrap.
         - name: leveldesigner
           description: Level design (construire dans le bac à sable)
+        # Créateur de contenu (vidéos, captures) : vole et ouvre la roue d'apparition
+        # du jeu, sans la partie admin (AdminRoles.CREATOR_TOOLS). Dev et préprod
+        # seulement. Donné à la main dans la console. Miroir dans `ROLES` du job de
+        # bootstrap.
+        - name: creator
+          description: Créateur de contenu (vol et roue d'apparition, sans admin)
         # Compte bot piloté par le service `npc` (client `svc-npc`). Jamais
         # assigné directement : il vient du groupe `npcs` ci-dessous. Miroir
         # dans `ROLES` du job de bootstrap.

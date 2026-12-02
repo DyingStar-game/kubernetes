@@ -82,6 +82,7 @@ spec:
               admin
               supervisor
               leveldesigner
+              creator
               npc
               social:profile:read
               social:profile:write
