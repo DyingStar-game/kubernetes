@@ -361,6 +361,13 @@ bugReport:
 # (503 ASSET_REVIEWS_DISABLED).
 assetReviews:
   forumId: ""
+  # Realm of the reviewers' accounts, where the editor signs in (sign-in by code,
+  # client `dyingstar-editor`, realm role `asset-reviewer`): the tools realm of the
+  # dev-shared Keycloak (keycloak/scripts/bootstrap-tools-realm.sh), NEVER the
+  # players' realm, so a token the editor keeps opens nothing of the game. Writing
+  # takes its tokens only; empty = writing off (503 ASSET_REVIEWS_NO_ACCOUNTS),
+  # reading stays open.
+  oidcIssuer: ""
 
 # Shared secret presented by the game server in the X-Internal-Key header.
 # Same pattern as livekit's keys Secret: the chart only creates one when

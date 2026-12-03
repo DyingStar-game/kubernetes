@@ -164,6 +164,10 @@ spec:
             - name: DISCORD_ASSETS_FORUM_ID
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.assetReviews.oidcIssuer }}
+            - name: ASSET_REVIEWS_OIDC_ISSUER
+              value: {{ . | quote }}
+            {{- end }}
             {{- with .Values.env }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

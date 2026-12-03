@@ -83,7 +83,6 @@ spec:
               supervisor
               leveldesigner
               creator
-              asset-reviewer
               npc
               social:profile:read
               social:profile:write
@@ -326,24 +325,23 @@ spec:
               fi
 
               # ------------------------------------------------------------------
-              # 5 bis. Client de l'éditeur (Asset TurnTable) : créé s'il manque
+              # 5 bis. Plus de client de l'éditeur ici : retiré s'il reste
               # ------------------------------------------------------------------
-              # Miroir du client `dyingstar-editor` de 04-realm-import.yaml, pour un
-              # realm importé avant lui (l'import est create-only). Créé seulement
-              # s'il manque ; client public et connexion par code reposés à chaque
-              # sync (rejouable).
+              # L'Asset TurnTable (éditeur Godot) se connecte au realm des outils
+              # (`dyingstar-tools` sur auth.dev.dyingstar-game.space,
+              # keycloak/scripts/bootstrap-tools-realm.sh), jamais à celui des
+              # joueurs : un jeton gardé par l'éditeur n'y ouvre rien du jeu.
+              # Le client `dyingstar-editor` et le rôle `asset-reviewer` posés ici
+              # par une version précédente sont retirés (rejouable).
               eid=$("${KC}" get clients -r "${KC_REALM}" -q "clientId=dyingstar-editor" \
                     | { grep -o '"id" *: *"[^"]*"' || true; } | head -1 | sed 's/.*: *"//; s/"$//')
-              if [ -z "${eid}" ]; then
-                "${KC}" create clients -r "${KC_REALM}" -f - <<'JSON'
-              {"clientId":"dyingstar-editor","name":"DyingStar editor (Asset TurnTable)","enabled":true,"protocol":"openid-connect","publicClient":true,"standardFlowEnabled":false,"implicitFlowEnabled":false,"directAccessGrantsEnabled":false,"serviceAccountsEnabled":false,"attributes":{"oauth2.device.authorization.grant.enabled":"true"}}
-              JSON
-                echo "dyingstar-editor: created"
-              else
-                "${KC}" update "clients/${eid}" -r "${KC_REALM}" \
-                  -s publicClient=true \
-                  -s 'attributes."oauth2.device.authorization.grant.enabled"=true'
-                echo "dyingstar-editor: device login set"
+              if [ -n "${eid}" ]; then
+                "${KC}" delete "clients/${eid}" -r "${KC_REALM}"
+                echo "dyingstar-editor: removed from the players' realm"
+              fi
+              if "${KC}" get "roles/asset-reviewer" -r "${KC_REALM}" >/dev/null 2>&1; then
+                "${KC}" delete "roles/asset-reviewer" -r "${KC_REALM}"
+                echo "asset-reviewer: removed from the players' realm"
               fi
 
               # ------------------------------------------------------------------

@@ -84,3 +84,6 @@ bugReport:
 # the bot needs its rights there (see values.yaml). Empty = off.
 assetReviews:
   forumId: "1577993670463070248"
+  # The tools realm of the dev-shared Keycloak (Discord sign-in, keycloak/scripts/
+  # bootstrap-tools-realm.sh), not this environment's players' realm.
+  oidcIssuer: "https://auth.dev.dyingstar-game.space/realms/dyingstar-tools"

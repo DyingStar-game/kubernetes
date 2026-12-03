@@ -44,7 +44,7 @@ its own, independent from the prod and preprod ones.
 |---|---|
 | Static NFS `PersistentVolume`, not dynamic provisioning | You asked for TrueNAS snapshots. Snapshots belong to a ZFS dataset you manage on TrueNAS; a dynamically provisioned volume would hand that lifecycle to Kubernetes. A static PV keeps TrueNAS in charge and survives `helm uninstall`. |
 | Keycloak in front of GitHub | GitHub is plain OAuth2 — no OIDC discovery, no `id_token` — so Nextcloud's `user_oidc` cannot talk to it directly. Keycloak brokers it, and gives group membership on top, which is what drives write access. |
-| A Keycloak instance *in this namespace*, not the prod one | The namespace stays self-contained: no cross-namespace dependency, and a mistake made wiring up the asset library cannot reach player authentication. It runs the upstream image (`quay.io/keycloak/keycloak`), not the DyingStar one, which would import the `dyingstar` player realm and expect Discord credentials. |
+| A Keycloak instance *in this namespace*, not the prod one | The namespace stays self-contained: no cross-namespace dependency, and a mistake made wiring up the asset library cannot reach player authentication. It runs the DyingStar image for its Discord provider (the tools realm, `keycloak/scripts/bootstrap-tools-realm.sh`), but without `--import-realm`: the `dyingstar` player realm baked in the image is never imported here. |
 | Realm `dyingstar-studio`, not `master` | `master` is the admin realm; applications never belong in it. |
 | Group Folder, not a user's home folder | A `groupfolders` folder belongs to no one, so a modeler leaving does not take the library with them. Per-group ACLs are exactly the read/write split you want. |
 | Our own PostgreSQL + Redis | The upstream chart bundles the Bitnami subcharts, whose images moved to `bitnamilegacy`. These match the pattern already used by `keycloak/` and `livekit/`. |
@@ -260,8 +260,8 @@ Two things worth checking:
 ### 2.2 Deploy Keycloak into `dyingstar-dev-shared`
 
 This namespace gets its own Keycloak, from the repo's existing
-[`keycloak/`](../keycloak) chart with a dedicated overlay — upstream image, no
-realm import, no Discord IdP:
+[`keycloak/`](../keycloak) chart with a dedicated overlay — the DyingStar image
+(for the tools realm's Discord provider), no realm import, no Discord Job:
 
 ```bash
 NS=dyingstar-dev-shared

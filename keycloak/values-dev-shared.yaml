@@ -6,10 +6,15 @@
 # prod/preprod instances. It exists so the dev-shared namespace is self-contained
 # (everything but the TrueNAS box runs inside it).
 #
-# It backs the Nextcloud asset library — see nextcloud/README.md §Authentication.
-# Unlike prod/preprod it runs the UPSTREAM Keycloak image, not the DyingStar one:
-# it must not import the `dyingstar` player realm, and the Discord IdP is not
-# wanted here (contributors log in with GitHub instead).
+# It holds the contributors' realms, never the players' one:
+#   - `dyingstar-studio`: the Nextcloud asset library, GitHub login
+#     (nextcloud/scripts/bootstrap-keycloak.sh, nextcloud/README.md §Authentication);
+#   - `dyingstar-tools`: the Godot editor's tools (the Asset TurnTable's reviews,
+#     written through service-social), Discord login
+#     (keycloak/scripts/bootstrap-tools-realm.sh).
+# It runs the DyingStar image for its Discord provider (the iForged/keycloak-discord
+# SPI, absent from the upstream image), but started WITHOUT `--import-realm`: the
+# `dyingstar` players' realm baked in the image is never imported here.
 #
 # Usage:
 #   helm upgrade --install --kube-context=dyingstar -n dyingstar-dev-shared \
@@ -21,14 +26,19 @@
 #
 # GitHub OAuth App callback URL to register:
 #   https://auth.dev.dyingstar-game.space/realms/dyingstar-studio/broker/github/endpoint
+# Discord application redirect to add (OAuth2 > Redirects):
+#   https://auth.dev.dyingstar-game.space/realms/dyingstar-tools/broker/discord/endpoint
 
 replicaCount: 1
 
-# Upstream image — no baked-in realm import, no bootstrap script.
+# The DyingStar image (../services/keycloak, FROM quay.io/keycloak/keycloak:26.8.2):
+# the upstream one plus the Discord provider and its bootstrap script
+# (/opt/keycloak/scripts/bootstrap-discord-idp.sh), which the tools realm needs.
+# Same image as dev/prod (values-dev.yaml).
 image:
-  repository: quay.io/keycloak/keycloak
+  repository: harbor.dyingstar-game.space/dyingstar/keycloak
   pullPolicy: IfNotPresent
-  tag: "26.8.2"
+  tag: "develop"
 
 service:
   type: ClusterIP
@@ -46,14 +56,17 @@ resources:
 keycloak:
   hostname: auth.dev.dyingstar-game.space
   proxy: edge
-  # `start` and not `start --optimized`: the upstream image is not pre-built, so
-  # Keycloak runs its augmentation step on boot. Costs ~30s of startup, which the
-  # startupProbe below already allows for.
+  # `start`: no `--import-realm` (the image's `dyingstar` players' realm must
+  # never be imported here), and not `--optimized` either, so Keycloak re-runs its
+  # augmentation step with this instance's options on boot. Costs ~30s of
+  # startup, which the startupProbe below already allows for.
   startCommand: "start"
   existingSecret: keycloak-admin
-  # The realms here are created by nextcloud/scripts/bootstrap-keycloak.sh,
-  # not imported from the image.
+  # The realms here are created by nextcloud/scripts/bootstrap-keycloak.sh and
+  # keycloak/scripts/bootstrap-tools-realm.sh, not imported from the image.
   realm: dyingstar-studio
+  # The chart's Discord Job is off: the tools realm's Discord provider is set by
+  # keycloak/scripts/bootstrap-tools-realm.sh, after it created the realm.
   discord:
     enabled: false
 
