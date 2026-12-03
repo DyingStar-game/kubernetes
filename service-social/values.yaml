@@ -352,6 +352,16 @@ bugReport:
     #     -p '{"stringData":{"DISCORD_BUG_BOT_TOKEN":"<token>"}}'
     botTokenKey: "DISCORD_BUG_BOT_TOKEN"
 
+# Asset reviews (GET / POST /api/asset-reviews, see the service's Readme): the Asset
+# TurnTable's decisions kept in a Discord forum, one post per asset, its status the
+# post's tag (🟦 Pending, 🟩 Validated, 🟧 To fix, 🟥 Refused). The forum id is not a
+# secret. The bot is the bug forum's (`bugReport.webhook.botTokenKey` of the same
+# Secret); on this forum it needs View Channel, Read Message History, Create Posts,
+# Send Messages in Threads, Attach Files and Manage Threads. Empty = feature off
+# (503 ASSET_REVIEWS_DISABLED).
+assetReviews:
+  forumId: ""
+
 # Shared secret presented by the game server in the X-Internal-Key header.
 # Same pattern as livekit's keys Secret: the chart only creates one when
 # `create` is true and no `existingSecret` is given, so preprod/prod point at a

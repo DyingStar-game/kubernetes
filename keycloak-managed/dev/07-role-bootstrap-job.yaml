@@ -84,6 +84,7 @@ spec:
               supervisor
               leveldesigner
               creator
+              asset-reviewer
               npc
               social:profile:read
               social:profile:write
@@ -323,6 +324,27 @@ spec:
                 "${KC}" get "clients/${pid}/roles" -r "${KC_REALM}" --fields id,name \
                   | "${KC}" create "clients/${pid}/scope-mappings/clients/${pid}" -r "${KC_REALM}" -f -
                 echo "dyingstar-admin: own client roles in scope"
+              fi
+
+              # ------------------------------------------------------------------
+              # 5 bis. Client de l'éditeur (Asset TurnTable) : créé s'il manque
+              # ------------------------------------------------------------------
+              # Miroir du client `dyingstar-editor` de 04-realm-import.yaml, pour un
+              # realm importé avant lui (l'import est create-only). Créé seulement
+              # s'il manque ; client public et connexion par code reposés à chaque
+              # sync (rejouable).
+              eid=$("${KC}" get clients -r "${KC_REALM}" -q "clientId=dyingstar-editor" \
+                    | { grep -o '"id" *: *"[^"]*"' || true; } | head -1 | sed 's/.*: *"//; s/"$//')
+              if [ -z "${eid}" ]; then
+                "${KC}" create clients -r "${KC_REALM}" -f - <<'JSON'
+              {"clientId":"dyingstar-editor","name":"DyingStar editor (Asset TurnTable)","enabled":true,"protocol":"openid-connect","publicClient":true,"standardFlowEnabled":false,"implicitFlowEnabled":false,"directAccessGrantsEnabled":false,"serviceAccountsEnabled":false,"attributes":{"oauth2.device.authorization.grant.enabled":"true"}}
+              JSON
+                echo "dyingstar-editor: created"
+              else
+                "${KC}" update "clients/${eid}" -r "${KC_REALM}" \
+                  -s publicClient=true \
+                  -s 'attributes."oauth2.device.authorization.grant.enabled"=true'
+                echo "dyingstar-editor: device login set"
               fi
 
               # ------------------------------------------------------------------
@@ -604,6 +626,7 @@ spec:
               dev-moderator||Dev|Moderator|staff|player moderator|
               dev-leveldesigner||Dev|Leveldesigner|staff|player leveldesigner|
               dev-creator||Dev|Creator|staff|player creator|
+              dev-assetreviewer||Dev|Assetreviewer|staff|player asset-reviewer|
               dev-admin||Dev|Admin|staff|player admin|persistence:read persistence:write persistence:delete social:corporation:write social:politics:write economie:wallet:read economie:politics:read economie:corporation:manage economie:politics:manage economie:wallet:credit economie:wallet:debit economie:money:issue mission:read mission:write inventory:read
               player-kira|4aa97da7-6ae4-44ef-9727-b0c993c268ea|Kira|Vance|players|player|
               player-orin|b91c2854-3ae4-45b8-b465-9d8cbe89c12a|Orin|Takeda|players|player|

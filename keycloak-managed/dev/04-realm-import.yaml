@@ -79,6 +79,12 @@ spec:
         # bootstrap.
         - name: creator
           description: Créateur de contenu (vol et roue d'apparition, sans admin)
+        # Relecteur d'assets : écrit les décisions de l'Asset TurnTable (éditeur
+        # Godot) dans le forum Discord des assets, par le service social
+        # (POST /api/asset-reviews). Donné à la main dans la console. Miroir dans
+        # `ROLES` du job de bootstrap.
+        - name: asset-reviewer
+          description: Relecteur d'assets (décisions de l'Asset TurnTable)
         # Compte bot piloté par le service `npc` (client `svc-npc`). Jamais
         # assigné directement : il vient du groupe `npcs` ci-dessous. Miroir
         # dans `ROLES` du job de bootstrap.
@@ -338,6 +344,31 @@ spec:
           # Plusieurs URIs séparées par `##` (format Keycloak 26).
           post.logout.redirect.uris: http://localhost:*##dyingstar://auth/callback
 
+        defaultClientScopes:
+          - openid
+          - profile
+          - email
+          - roles
+          - web-origins
+        optionalClientScopes:
+          - offline_access
+      # Client public de l'éditeur Godot (Asset TurnTable) : connexion « par code »
+      # (OAuth 2.0 device authorization grant) : le navigateur s'ouvre sur la page
+      # de connexion et la personne y confirme le code que l'éditeur affiche. Ni
+      # redirection ni secret : un éditeur ne peut pas en garder un. Miroir, pour un
+      # realm déjà importé, dans la section 5 bis du job de bootstrap.
+      - clientId: dyingstar-editor
+        name: DyingStar editor (Asset TurnTable)
+        description: Client public, connexion par code (device authorization grant).
+        enabled: true
+        protocol: openid-connect
+        publicClient: true
+        standardFlowEnabled: false
+        implicitFlowEnabled: false
+        directAccessGrantsEnabled: false
+        serviceAccountsEnabled: false
+        attributes:
+          oauth2.device.authorization.grant.enabled: "true"
         defaultClientScopes:
           - openid
           - profile
