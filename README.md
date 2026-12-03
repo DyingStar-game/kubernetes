@@ -1213,6 +1213,10 @@ kubectl --context=dyingstar -n dyingstar-prod create secret generic keycloak-dis
 - No new Secret: reuses the existing database credentials. Adding a CNPG cluster = adding a target in `db-backup/values-preprod.yaml`
 - TrueNAS setup and restore procedures: [`db-backup/README.md`](db-backup/README.md)
 
+### Keycloak (preprod) — NetworkPolicies
+- `keycloak-managed/preprod/10-network-policies.yaml`: the server takes HTTP only from Traefik, the Keycloak operator, the bootstrap Jobs (07, 08) and service-npc; its management port only from the operator and `observability`. Its CNPG database takes connections only from Keycloak (server and realm import), db-backup, its own instances and the CNPG operator.
+- **A new component calling `keycloak:8080` in-cluster must be added there**; going through the public URL (`https://auth-preprod.dyingstar-game.com`, via Traefik) needs nothing.
+
 ### Keycloak (dev-shared instance)
 - **Deployed by ArgoCD**: `argocd/preprod/infra/keycloak-dev-shared-app.yaml` (Helm release `keycloak`, no pruning) — no more `helm upgrade` by hand. When it first takes the hand-made release over, delete that release's records: `kubectl --context=dyingstar -n dyingstar-dev-shared delete secret -l owner=helm,name=keycloak`
 - **Values**: `keycloak/values-dev-shared.yaml` — same chart and DyingStar image as prod/preprod (for its Discord provider), but `start` instead of `start --optimized --import-realm`: the `dyingstar` players' realm baked in the image is never imported here, and the chart's Discord Job is off
