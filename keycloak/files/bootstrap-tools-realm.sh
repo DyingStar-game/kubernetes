@@ -132,6 +132,7 @@ CLIENT_ARGS=(
   -s implicitFlowEnabled=false
   -s directAccessGrantsEnabled=false
   -s serviceAccountsEnabled=false
+  -s fullScopeAllowed=false
   -s 'attributes."oauth2.device.authorization.grant.enabled"=true'
 )
 if [ -z "$CID" ]; then
@@ -141,6 +142,20 @@ else
   echo "client $CLIENT_ID: updating ($CID)"
   $KCADM update "clients/$CID" -r "$REALM" "${CLIENT_ARGS[@]}"
 fi
+
+# ── Roles in the editor's tokens ────────────────────────────────────────────
+# No full scope: the editor's tokens carry only the realm roles mapped to its client,
+# the two of the asset reviews, never another role of the realm. Without this mapping
+# `realm_access` is missing from them, and the editor and service-social see a
+# reviewer without any role. Adding a role already mapped changes nothing.
+CID=$(kc_get get clients -r "$REALM" -q "clientId=$CLIENT_ID" --fields id,clientId --format csv --noquotes | csv_id_by_name "$CLIENT_ID")
+for role in "$REVIEWER_ROLE" "$VIEWER_ROLE"; do
+  rid=$($KCADM get "roles/$role" -r "$REALM" --fields id --format csv --noquotes | head -1)
+  $KCADM create "clients/$CID/scope-mappings/realm" -r "$REALM" -f - <<JSON
+[{"id":"$rid","name":"$role"}]
+JSON
+  echo "client $CLIENT_ID: role $role in its tokens"
+done
 
 # ── Discord identity provider ───────────────────────────────────────────────
 # The image's own script, as on the players' realm: provider, no "review profile",
