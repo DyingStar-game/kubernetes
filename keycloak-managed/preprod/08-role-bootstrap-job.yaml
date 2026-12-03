@@ -329,7 +329,7 @@ spec:
               # ------------------------------------------------------------------
               # L'Asset TurnTable (éditeur Godot) se connecte au realm des outils
               # (`dyingstar-tools` sur auth.dev.dyingstar-game.space,
-              # keycloak/scripts/bootstrap-tools-realm.sh), jamais à celui des
+              # keycloak/files/bootstrap-tools-realm.sh), jamais à celui des
               # joueurs : un jeton gardé par l'éditeur n'y ouvre rien du jeu.
               # Le client `dyingstar-editor` et le rôle `asset-reviewer` posés ici
               # par une version précédente sont retirés (rejouable).

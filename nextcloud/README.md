@@ -44,7 +44,7 @@ its own, independent from the prod and preprod ones.
 |---|---|
 | Static NFS `PersistentVolume`, not dynamic provisioning | You asked for TrueNAS snapshots. Snapshots belong to a ZFS dataset you manage on TrueNAS; a dynamically provisioned volume would hand that lifecycle to Kubernetes. A static PV keeps TrueNAS in charge and survives `helm uninstall`. |
 | Keycloak in front of GitHub | GitHub is plain OAuth2 — no OIDC discovery, no `id_token` — so Nextcloud's `user_oidc` cannot talk to it directly. Keycloak brokers it, and gives group membership on top, which is what drives write access. |
-| A Keycloak instance *in this namespace*, not the prod one | The namespace stays self-contained: no cross-namespace dependency, and a mistake made wiring up the asset library cannot reach player authentication. It runs the DyingStar image for its Discord provider (the tools realm, `keycloak/scripts/bootstrap-tools-realm.sh`), but without `--import-realm`: the `dyingstar` player realm baked in the image is never imported here. |
+| A Keycloak instance *in this namespace*, not the prod one | The namespace stays self-contained: no cross-namespace dependency, and a mistake made wiring up the asset library cannot reach player authentication. It runs the DyingStar image for its Discord provider (the tools realm, `keycloak/files/bootstrap-tools-realm.sh`), but without `--import-realm`: the `dyingstar` player realm baked in the image is never imported here. |
 | Realm `dyingstar-studio`, not `master` | `master` is the admin realm; applications never belong in it. |
 | Group Folder, not a user's home folder | A `groupfolders` folder belongs to no one, so a modeler leaving does not take the library with them. Per-group ACLs are exactly the read/write split you want. |
 | Our own PostgreSQL + Redis | The upstream chart bundles the Bitnami subcharts, whose images moved to `bitnamilegacy`. These match the pattern already used by `keycloak/` and `livekit/`. |
@@ -274,9 +274,11 @@ kubectl $KC -n $NS create secret generic keycloak-admin \
 kubectl $KC -n $NS create secret generic keycloak-db \
   --from-literal=password="$(openssl rand -base64 24)"
 
-helm upgrade --install --kube-context=dyingstar -n $NS \
-  keycloak ./keycloak -f keycloak/values-dev-shared.yaml
+# The tools realm's Discord application (the Godot editor's accounts)
+kubectl $KC -n $NS create secret generic keycloak-discord \
+  --from-literal=DISCORD_CLIENT_ID=<id> --from-literal=DISCORD_CLIENT_SECRET=<secret>
 
+# ArgoCD deploys it (argocd/preprod/infra/keycloak-dev-shared-app.yaml); wait for it
 kubectl $KC -n $NS rollout status deploy/keycloak --timeout=10m
 ```
 

@@ -175,6 +175,20 @@ keycloak:
         cpu: 2
         memory: 512Mi
 
+# ─── Tools realm (dev-shared only) ──────────────────────────────────────────────
+# The Godot editor's accounts (files/bootstrap-tools-realm.sh): realm, Discord login,
+# public client of the editor, roles asset-reviewer / asset-viewer, set after each
+# sync by a Job (templates/job-bootstrap-tools-realm.yaml). Needs the DyingStar image
+# (Discord provider). Never on an instance that holds the players' realm.
+toolsRealm:
+  enabled: false
+  realm: dyingstar-tools
+  displayName: DyingStar Tools
+  clientId: dyingstar-editor
+  # Existing Secret with DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET (created out of
+  # band, never committed).
+  discordSecret: ""
+
 # ─── PostgreSQL (bundled, single-pod) ───────────────────────────────────────────
 # Same pattern as service-resourcesdynamic. For HA / managed PG, set
 # postgresql.enabled=false and point keycloak at an external instance via

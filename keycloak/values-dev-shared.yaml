@@ -10,19 +10,19 @@
 #   - `dyingstar-studio`: the Nextcloud asset library, GitHub login
 #     (nextcloud/scripts/bootstrap-keycloak.sh, nextcloud/README.md §Authentication);
 #   - `dyingstar-tools`: the Godot editor's tools (the Asset TurnTable's reviews,
-#     written through service-social), Discord login
-#     (keycloak/scripts/bootstrap-tools-realm.sh).
+#     read and written through service-social), Discord login, set after each
+#     sync by the chart's Job (`toolsRealm`, keycloak/files/bootstrap-tools-realm.sh).
 # It runs the DyingStar image for its Discord provider (the iForged/keycloak-discord
 # SPI, absent from the upstream image), but started WITHOUT `--import-realm`: the
 # `dyingstar` players' realm baked in the image is never imported here.
 #
-# Usage:
-#   helm upgrade --install --kube-context=dyingstar -n dyingstar-dev-shared \
-#     keycloak ./keycloak -f keycloak/values-dev-shared.yaml
+# Deployed by ArgoCD: argocd/preprod/infra/keycloak-dev-shared-app.yaml (Helm
+# release `keycloak`). Change this file and merge; no `helm upgrade` by hand.
 #
 # Required pre-existing Secrets in dyingstar-dev-shared (do NOT commit):
-#   keycloak-admin  keys: KEYCLOAK_ADMIN, KEYCLOAK_ADMIN_PASSWORD
-#   keycloak-db     key:  password
+#   keycloak-admin    keys: KEYCLOAK_ADMIN, KEYCLOAK_ADMIN_PASSWORD
+#   keycloak-db       key:  password
+#   keycloak-discord  keys: DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET (tools realm)
 #
 # GitHub OAuth App callback URL to register:
 #   https://auth.dev.dyingstar-game.space/realms/dyingstar-studio/broker/github/endpoint
@@ -63,12 +63,19 @@ keycloak:
   startCommand: "start"
   existingSecret: keycloak-admin
   # The realms here are created by nextcloud/scripts/bootstrap-keycloak.sh and
-  # keycloak/scripts/bootstrap-tools-realm.sh, not imported from the image.
+  # the tools realm's Job (`toolsRealm` below), not imported from the image.
   realm: dyingstar-studio
-  # The chart's Discord Job is off: the tools realm's Discord provider is set by
-  # keycloak/scripts/bootstrap-tools-realm.sh, after it created the realm.
+  # The chart's Discord Job is off: the tools realm's Job sets its Discord
+  # provider, after it created the realm.
   discord:
     enabled: false
+
+# The tools realm (`dyingstar-tools`): the Godot editor's accounts, Discord login,
+# client `dyingstar-editor`, roles asset-reviewer / asset-viewer. Set after each
+# sync by templates/job-bootstrap-tools-realm.yaml.
+toolsRealm:
+  enabled: true
+  discordSecret: keycloak-discord
 
 # KEYCLOAK_ADMIN / KEYCLOAK_ADMIN_PASSWORD (set by the chart) are deprecated
 # since Keycloak 26; pass the current names from the same Secret.
