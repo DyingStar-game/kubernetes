@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       chart:
-        description: "Chart to restart (godotserver, horizon, service-resourcesdynamic, keycloak, livekit, service-persistence, dyingstar-admin, service-universesimulator, service-npc)"
+        description: "Chart to restart (its Deployment in dyingstar-preprod)"
         required: true
         type: choice
         options:
@@ -19,6 +19,13 @@ on:
           - dyingstar-admin
           - service-universesimulator
           - service-npc
+          - service-social
+          - service-economie
+          - service-inventory
+          - service-market
+          - service-mission
+          - service-monitoring
+          - service-weather
 
 # repository_dispatch payload (sent by service repo after pushing image:develop):
 #   {
@@ -45,7 +52,7 @@ jobs:
       - name: Validate chart name
         run: |
           CHART="${{ steps.inputs.outputs.chart }}"
-          if [[ ! "$CHART" =~ ^(godotserver|horizon|service-resourcesdynamic|keycloak|livekit|service-persistence|dyingstar-admin|service-universesimulator|service-npc)$ ]]; then
+          if [[ ! "$CHART" =~ ^(godotserver|horizon|service-resourcesdynamic|keycloak|livekit|service-persistence|dyingstar-admin|service-universesimulator|service-npc|service-social|service-economie|service-inventory|service-market|service-mission|service-monitoring|service-weather)$ ]]; then
             echo "::error::Invalid chart name: $CHART"
             exit 1
           fi
