@@ -71,7 +71,10 @@ spec:
       ports:
         - protocol: TCP
           port: 9000
-    # Cache distribué (JGroups) entre instances Keycloak, si `instances` > 1.
+    # Cache distribué (JGroups) entre pods Keycloak : 7800, et 57800 pour la
+    # détection de panne (FD_SOCK2). Keycloak forme son cluster par la base
+    # (JDBC_PING) même avec une instance : un nouveau pod doit joindre l'ancien,
+    # sinon la santé du cluster reste DOWN.
     - from:
         - podSelector:
             matchLabels:
@@ -80,6 +83,8 @@ spec:
       ports:
         - protocol: TCP
           port: 7800
+        - protocol: TCP
+          port: 57800
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

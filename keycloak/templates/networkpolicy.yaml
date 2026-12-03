@@ -7,6 +7,10 @@ allow-list of /admin only guards the public URL) and the database port.
 - The server: from the ingress controller's namespaces (the public URL, the
   only way in for browsers and services alike) and from this release's own
   bootstrap Jobs. Kubelet probes come from the node, which Calico lets through.
+  Between its own pods, JGroups (7800, and 57800 for failure detection):
+  Keycloak forms a cluster through the database (JDBC_PING) even with one
+  replica, and a new pod of a rollout must join the old one, or its cluster
+  health stays DOWN and the rollout never ends.
 - The bundled PostgreSQL: from the server, and from the pods listed in
   `networkPolicy.postgresqlClients` (the nightly backup).
 Egress stays open: the server calls Discord / GitHub as identity providers.
@@ -38,6 +42,16 @@ spec:
       ports:
         - protocol: TCP
           port: {{ .Values.service.port }}
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "keycloak.selectorLabels" . | nindent 14 }}
+              app.kubernetes.io/component: server
+      ports:
+        - protocol: TCP
+          port: 7800
+        - protocol: TCP
+          port: 57800
 {{- if .Values.postgresql.enabled }}
 ---
 apiVersion: networking.k8s.io/v1
