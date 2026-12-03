@@ -29,6 +29,17 @@ podLabels: {}
 podSecurityContext: {}
 securityContext: {}
 
+# NetworkPolicies of the server and the bundled PostgreSQL (templates/networkpolicy.yaml):
+# the server only from the ingress controller's namespaces and this release's
+# bootstrap Jobs, the database only from the server and `postgresqlClients`.
+networkPolicy:
+  enabled: false
+  # Namespaces whose pods may reach the server (the ingress controller).
+  ingressNamespaces:
+    - traefik
+  # Pod labels (one map per client, same namespace) also allowed on PostgreSQL.
+  postgresqlClients: []
+
 # Service exposing Keycloak HTTP (8080) and management port (9000) for probes/metrics.
 service:
   type: ClusterIP
@@ -174,6 +185,20 @@ keycloak:
       limits:
         cpu: 2
         memory: 512Mi
+
+# ─── Tools realm (dev-shared only) ──────────────────────────────────────────────
+# The Godot editor's accounts (files/bootstrap-tools-realm.sh): realm, Discord login,
+# public client of the editor, roles asset-reviewer / asset-viewer, set after each
+# sync by a Job (templates/job-bootstrap-tools-realm.yaml). Needs the DyingStar image
+# (Discord provider). Never on an instance that holds the players' realm.
+toolsRealm:
+  enabled: false
+  realm: dyingstar-tools
+  displayName: DyingStar Tools
+  clientId: dyingstar-editor
+  # Existing Secret with DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET (created out of
+  # band, never committed).
+  discordSecret: ""
 
 # ─── PostgreSQL (bundled, single-pod) ───────────────────────────────────────────
 # Same pattern as service-resourcesdynamic. For HA / managed PG, set

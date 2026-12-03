@@ -1,0 +1,37 @@
+# Nightly database backups of the dev-shared namespace (PostGIS, and the
+# contributors' Keycloak: keycloak/values-dev-shared.yaml) to TrueNAS.
+#
+# Same chart as preprod's `db-backup` Application, with db-backup/values-dev-shared.yaml
+# and the release name `db-backup` the hand-made `helm install` used, so ArgoCD takes
+# the existing CronJob, PV and PVC over. Once synced, delete the old release's records:
+#   kubectl --context=dyingstar -n dyingstar-dev-shared delete secret \
+#     -l owner=helm,name=db-backup
+#
+# No pruning: the backup volume is never deleted by a sync.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: db-backup-dev-shared
+  namespace: argocd
+spec:
+  project: infra
+  sources:
+    - repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
+      path: db-backup
+      targetRevision: main
+      helm:
+        releaseName: db-backup
+        valueFiles:
+          - $values/db-backup/values-dev-shared.yaml
+    - repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
+      targetRevision: main
+      ref: values
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: dyingstar-dev-shared
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

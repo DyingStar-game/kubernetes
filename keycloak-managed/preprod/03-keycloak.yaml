@@ -78,6 +78,9 @@ spec:
   ingress:
     enabled: false
 
+  # Celle de l'opérateur reste éteinte : elle ouvre HTTP à tout le cluster. Les
+  # nôtres, plus strictes (Traefik, opérateur, jobs, service-npc), sont dans
+  # 10-network-policies.yaml.
   networkPolicy:
     enabled: false
 
