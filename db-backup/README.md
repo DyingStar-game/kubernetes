@@ -11,7 +11,7 @@ written to a TrueNAS NFS dataset whose ZFS snapshots keep the history.
 | Release | Namespace | Deployed by | Backs up |
 |---|---|---|---|
 | `db-backup` + `values-preprod.yaml` | `dyingstar-preprod` | ArgoCD `argocd/preprod/infra/db-backup-app.yaml` | 9 CNPG clusters, `service-resourcesdynamic-postgresql`, ScyllaDB keyspace `dyingstar` |
-| `db-backup` + `values-dev-shared.yaml` | `dyingstar-dev-shared` | manual Helm | PostGIS `planets` (+ roles) |
+| `db-backup` + `values-dev-shared.yaml` | `dyingstar-dev-shared` | ArgoCD (`argocd/preprod/infra/db-backup-dev-shared-app.yaml`) | PostGIS `planets` (+ roles), Keycloak `keycloak` |
 
 ## Layout on the NAS
 
@@ -91,10 +91,7 @@ to another machine if one is available.
 ## 2. Install / run
 
 ```bash
-# dev-shared (manual)
-helm upgrade --install db-backup ./db-backup -n dyingstar-dev-shared \
-  -f db-backup/values-dev-shared.yaml
-
+# dev-shared: ArgoCD application `db-backup-dev-shared` (project infra), nothing to run.
 # preprod: ArgoCD application `db-backup` (project infra), nothing to run.
 
 # Run a backup now instead of waiting for 19:30

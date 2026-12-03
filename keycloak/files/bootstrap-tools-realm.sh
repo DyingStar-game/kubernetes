@@ -75,7 +75,8 @@ done
 # ── realm ───────────────────────────────────────────────────────────────────
 # Tokens: 5 min access tokens; the refresh token the editor keeps lives as long as the
 # session, 7 days without use and 30 days at most, and is rotated at each use (a stolen
-# one used once makes the next use of either fail).
+# one used once makes the next use of either fail). Events: every login, code and token,
+# and every change made in the console, kept 90 days (Realm settings > Events).
 REALM_ARGS=(
   -s "displayName=$REALM_DISPLAY_NAME"
   -s enabled=true
@@ -88,6 +89,10 @@ REALM_ARGS=(
   -s refreshTokenMaxReuse=0
   -s oauth2DeviceCodeLifespan=600
   -s oauth2DevicePollingInterval=5
+  -s eventsEnabled=true
+  -s eventsExpiration=7776000
+  -s adminEventsEnabled=true
+  -s adminEventsDetailsEnabled=false
 )
 if $KCADM get "realms/$REALM" >/dev/null 2>&1; then
   echo "realm $REALM: updating"
