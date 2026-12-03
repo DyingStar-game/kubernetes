@@ -1,0 +1,71 @@
+{{- if .Values.networkPolicy.enabled -}}
+{{/*
+Who may reach this Keycloak and its database, inside the cluster. Without these,
+any pod of any namespace reaches the admin API on the Service (the Traefik IP
+allow-list of /admin only guards the public URL) and the database port.
+
+- The server: from the ingress controller's namespaces (the public URL, the
+  only way in for browsers and services alike) and from this release's own
+  bootstrap Jobs. Kubelet probes come from the node, which Calico lets through.
+- The bundled PostgreSQL: from the server, and from the pods listed in
+  `networkPolicy.postgresqlClients` (the nightly backup).
+Egress stays open: the server calls Discord / GitHub as identity providers.
+*/}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "keycloak.fullname" . }}-server
+  labels:
+    {{- include "keycloak.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "keycloak.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: server
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        {{- range .Values.networkPolicy.ingressNamespaces }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ . | quote }}
+        {{- end }}
+        - podSelector:
+            matchLabels:
+              {{- include "keycloak.selectorLabels" . | nindent 14 }}
+              app.kubernetes.io/component: bootstrap
+      ports:
+        - protocol: TCP
+          port: {{ .Values.service.port }}
+{{- if .Values.postgresql.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "keycloak.fullname" . }}-postgresql
+  labels:
+    {{- include "keycloak.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "keycloak.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: postgresql
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "keycloak.selectorLabels" . | nindent 14 }}
+              app.kubernetes.io/component: server
+        {{- range .Values.networkPolicy.postgresqlClients }}
+        - podSelector:
+            matchLabels:
+              {{- toYaml . | nindent 14 }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: 5432
+{{- end }}
+{{- end }}

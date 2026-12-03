@@ -31,6 +31,36 @@
 
 replicaCount: 1
 
+# ─── Hardening: as strict as preprod, or stricter ──────────────────────────────
+# This namespace also runs Nextcloud (open to the Internet) and a PostGIS on a
+# NodePort, so this Keycloak must not trust its neighbours:
+#   - NetworkPolicies: the server only from Traefik and its own bootstrap Jobs
+#     (never the Service straight from another pod, which skipped the /admin
+#     IP allow-list), PostgreSQL only from the server and the nightly backup;
+#   - the server runs unprivileged (uid 1000 of the image, no privilege
+#     escalation, no capability, the runtime's seccomp profile);
+#   - its database is in the nightly backup (db-backup/values-dev-shared.yaml).
+networkPolicy:
+  enabled: true
+  ingressNamespaces:
+    - traefik
+  postgresqlClients:
+    - app.kubernetes.io/name: db-backup
+      app.kubernetes.io/component: postgres
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 0
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
 # The DyingStar image (../services/keycloak, FROM quay.io/keycloak/keycloak:26.8.2):
 # the upstream one plus the Discord provider and its bootstrap script
 # (/opt/keycloak/scripts/bootstrap-discord-idp.sh), which the tools realm needs.

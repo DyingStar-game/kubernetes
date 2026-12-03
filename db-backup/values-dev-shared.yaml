@@ -1,6 +1,5 @@
-# Dev Shared (namespace dyingstar-dev-shared) — installed manually:
-#   helm upgrade --install db-backup ./db-backup -n dyingstar-dev-shared \
-#     -f db-backup/values-dev-shared.yaml
+# Dev Shared (namespace dyingstar-dev-shared) — deployed by ArgoCD:
+#   argocd/preprod/infra/db-backup-dev-shared-app.yaml
 
 truenas:
   path: "/mnt/storage1/dyingstar/db-backups/dev-shared"
@@ -14,6 +13,14 @@ postgres:
       database: planets
       secretName: postgis-auth
       globals: true
+    # Keycloak of this namespace (keycloak/values-dev-shared.yaml): the
+    # contributors' realms (Nextcloud, the Godot editor's tools realm) and their
+    # role grants. Its bundled PostgreSQL; the Secret holds the password only.
+    - name: keycloak
+      host: keycloak-postgresql
+      database: keycloak
+      user: keycloak
+      secretName: keycloak-db
 
 scylla:
   enabled: false

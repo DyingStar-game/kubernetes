@@ -29,6 +29,17 @@ podLabels: {}
 podSecurityContext: {}
 securityContext: {}
 
+# NetworkPolicies of the server and the bundled PostgreSQL (templates/networkpolicy.yaml):
+# the server only from the ingress controller's namespaces and this release's
+# bootstrap Jobs, the database only from the server and `postgresqlClients`.
+networkPolicy:
+  enabled: false
+  # Namespaces whose pods may reach the server (the ingress controller).
+  ingressNamespaces:
+    - traefik
+  # Pod labels (one map per client, same namespace) also allowed on PostgreSQL.
+  postgresqlClients: []
+
 # Service exposing Keycloak HTTP (8080) and management port (9000) for probes/metrics.
 service:
   type: ClusterIP

@@ -1209,7 +1209,7 @@ kubectl --context=dyingstar -n dyingstar-prod create secret generic keycloak-dis
 ### Database backups (preprod + dev-shared PostGIS)
 - **Chart**: `db-backup/` — CronJobs at **19:30 Europe/Paris** writing to the TrueNAS dataset `storage1/dyingstar/db-backups` (static NFS PV), snapshotted by ZFS at 20:00
 - **Preprod** (ArgoCD `argocd/preprod/infra/db-backup-app.yaml`): `pg_dump -Fc` of the 9 CNPG clusters + `service-resourcesdynamic-postgresql`, and a `nodetool snapshot` tarball of ScyllaDB keyspace `dyingstar`
-- **Dev-shared** (manual Helm, `values-dev-shared.yaml`): PostGIS `planets` + roles
+- **Dev-shared** (ArgoCD `argocd/preprod/infra/db-backup-dev-shared-app.yaml`, `values-dev-shared.yaml`): PostGIS `planets` + roles, and the dev-shared Keycloak's database
 - No new Secret: reuses the existing database credentials. Adding a CNPG cluster = adding a target in `db-backup/values-preprod.yaml`
 - TrueNAS setup and restore procedures: [`db-backup/README.md`](db-backup/README.md)
 
@@ -1220,6 +1220,7 @@ kubectl --context=dyingstar -n dyingstar-prod create secret generic keycloak-dis
 - **Realms** (contributors only, never players):
   - `dyingstar-studio`, created by `nextcloud/scripts/bootstrap-keycloak.sh` (GitHub IdP, `nextcloud` client, groups `ds-modelers` / `ds-viewers`)
   - `dyingstar-tools`, set after each sync by the chart's Job (`toolsRealm`, `keycloak/files/bootstrap-tools-realm.sh`): Discord IdP, public client `dyingstar-editor` with sign-in by code for the Godot editor's Asset TurnTable, realm roles `asset-reviewer` (read + write) and `asset-viewer` (read) given by hand. service-social takes its tokens on `/api/asset-reviews/history` and `POST /api/asset-reviews` only (`assetReviews.oidcIssuer`); no game service takes them (another issuer). Discord application redirect: `https://auth.dev.dyingstar-game.space/realms/dyingstar-tools/broker/discord/endpoint`
+- **Hardening** (`keycloak/values-dev-shared.yaml`), since Nextcloud and PostGIS share its namespace: NetworkPolicies (server only from the `traefik` namespace and its own bootstrap Jobs, so the in-cluster Service no longer skips the `/admin` IP allow-list; PostgreSQL only from the server and the nightly backup), unprivileged pod (uid 1000, no privilege escalation, no capability, RuntimeDefault seccomp), database in the nightly backup, login and admin events on the tools realm (90 days)
 - **Required Secrets** (out of band): `keycloak-admin` — keys `KEYCLOAK_ADMIN`, `KEYCLOAK_ADMIN_PASSWORD`; `keycloak-db` — key `password`; `keycloak-discord` — keys `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`
 - Entirely independent from the prod/preprod Keycloak instances — different namespace, database, admin account and realms
 
