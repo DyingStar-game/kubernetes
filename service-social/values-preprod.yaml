@@ -79,3 +79,8 @@ bugReport:
   forum: true
   webhook:
     existingSecret: social-bug-report
+
+# Asset reviews: the `cc-assets-verif` forum, with its four status tags (🟦 🟩 🟧 🟥);
+# the bot needs its rights there (see values.yaml). Empty = off.
+assetReviews:
+  forumId: "1577993670463070248"

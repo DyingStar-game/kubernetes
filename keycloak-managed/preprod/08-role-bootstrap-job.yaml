@@ -83,6 +83,7 @@ spec:
               supervisor
               leveldesigner
               creator
+              asset-reviewer
               npc
               social:profile:read
               social:profile:write
@@ -322,6 +323,27 @@ spec:
                 "${KC}" get "clients/${pid}/roles" -r "${KC_REALM}" --fields id,name \
                   | "${KC}" create "clients/${pid}/scope-mappings/clients/${pid}" -r "${KC_REALM}" -f -
                 echo "dyingstar-admin: own client roles in scope"
+              fi
+
+              # ------------------------------------------------------------------
+              # 5 bis. Client de l'éditeur (Asset TurnTable) : créé s'il manque
+              # ------------------------------------------------------------------
+              # Miroir du client `dyingstar-editor` de 04-realm-import.yaml, pour un
+              # realm importé avant lui (l'import est create-only). Créé seulement
+              # s'il manque ; client public et connexion par code reposés à chaque
+              # sync (rejouable).
+              eid=$("${KC}" get clients -r "${KC_REALM}" -q "clientId=dyingstar-editor" \
+                    | { grep -o '"id" *: *"[^"]*"' || true; } | head -1 | sed 's/.*: *"//; s/"$//')
+              if [ -z "${eid}" ]; then
+                "${KC}" create clients -r "${KC_REALM}" -f - <<'JSON'
+              {"clientId":"dyingstar-editor","name":"DyingStar editor (Asset TurnTable)","enabled":true,"protocol":"openid-connect","publicClient":true,"standardFlowEnabled":false,"implicitFlowEnabled":false,"directAccessGrantsEnabled":false,"serviceAccountsEnabled":false,"attributes":{"oauth2.device.authorization.grant.enabled":"true"}}
+              JSON
+                echo "dyingstar-editor: created"
+              else
+                "${KC}" update "clients/${eid}" -r "${KC_REALM}" \
+                  -s publicClient=true \
+                  -s 'attributes."oauth2.device.authorization.grant.enabled"=true'
+                echo "dyingstar-editor: device login set"
               fi
 
               # ------------------------------------------------------------------
