@@ -897,7 +897,7 @@ before the first install — the whole procedure is in
 [`nextcloud/README.md`](nextcloud/README.md). In short:
 
 ```bash
-# 1. Keycloak for this namespace (upstream image, no player realm, no Discord)
+# 1. Keycloak for this namespace (no player realm imported)
 helm upgrade --install --kube-context=dyingstar -n dyingstar-dev-shared \
   keycloak ./keycloak -f keycloak/values-dev-shared.yaml \
   --set postgresql.auth.password=<password>
@@ -1216,10 +1216,12 @@ kubectl --context=dyingstar -n dyingstar-prod create secret generic keycloak-dis
 - TrueNAS setup and restore procedures: [`db-backup/README.md`](db-backup/README.md)
 
 ### Keycloak (dev-shared instance)
-- **Values**: `keycloak/values-dev-shared.yaml` — same chart as prod/preprod, but the **upstream** `quay.io/keycloak/keycloak` image (no realm import, no Discord IdP Job) and `start` instead of `start --optimized`
+- **Values**: `keycloak/values-dev-shared.yaml` — same chart and DyingStar image as prod/preprod (for its Discord provider), but `start` instead of `start --optimized --import-realm`: the `dyingstar` players' realm baked in the image is never imported here, and the chart's Discord Job is off
 - **Hostname**: `auth.dev.dyingstar-game.space`, Traefik Gateway listener `keycloakdev`
-- **Realm**: `dyingstar-studio`, created by `nextcloud/scripts/bootstrap-keycloak.sh` (GitHub IdP, `nextcloud` client, groups `ds-modelers` / `ds-viewers`)
-- **Required Secret**: `keycloak-admin` — keys `KEYCLOAK_ADMIN`, `KEYCLOAK_ADMIN_PASSWORD`
+- **Realms** (contributors only, never players):
+  - `dyingstar-studio`, created by `nextcloud/scripts/bootstrap-keycloak.sh` (GitHub IdP, `nextcloud` client, groups `ds-modelers` / `ds-viewers`)
+  - `dyingstar-tools`, created by `keycloak/scripts/bootstrap-tools-realm.sh` (Discord IdP, public client `dyingstar-editor` with sign-in by code for the Godot editor's Asset TurnTable, realm role `asset-reviewer` given by hand). service-social takes its tokens on `POST /api/asset-reviews` only (`assetReviews.oidcIssuer`); no game service takes them (another issuer)
+- **Required Secret**: `keycloak-admin` — keys `KEYCLOAK_ADMIN`, `KEYCLOAK_ADMIN_PASSWORD`. The Discord application's id and secret are passed to `bootstrap-tools-realm.sh` (`DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`), not kept in the namespace
 - Its database password is passed with `--set postgresql.auth.password` on every upgrade (that chart has no `existingSecret` support for PostgreSQL)
 - Entirely independent from the prod/preprod Keycloak instances — different namespace, database, admin account and realms
 
