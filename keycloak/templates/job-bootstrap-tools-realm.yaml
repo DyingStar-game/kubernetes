@@ -1,0 +1,105 @@
+{{- if .Values.toolsRealm.enabled -}}
+{{/*
+The tools realm (the Godot editor's accounts, files/bootstrap-tools-realm.sh): its
+script as a ConfigMap, run after each sync by a Job (Helm post-install/-upgrade
+hook, which ArgoCD runs as PostSync). It runs in the Keycloak image, which must
+be the DyingStar one: kcadm.sh and the Discord provider's script.
+*/}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "keycloak.fullname" . }}-tools-realm
+  labels:
+    {{- include "keycloak.labels" . | nindent 4 }}
+    app.kubernetes.io/component: bootstrap
+data:
+  bootstrap-tools-realm.sh: |
+{{ .Files.Get "files/bootstrap-tools-realm.sh" | indent 4 }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "keycloak.fullname" . }}-bootstrap-tools-realm
+  labels:
+    {{- include "keycloak.labels" . | nindent 4 }}
+    app.kubernetes.io/component: bootstrap
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "6"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 6
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        {{- include "keycloak.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: bootstrap
+      annotations:
+        # A changed script is a changed Job: run again.
+        checksum/script: {{ .Files.Get "files/bootstrap-tools-realm.sh" | sha256sum }}
+    spec:
+      restartPolicy: OnFailure
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "keycloak.serviceAccountName" . }}
+      containers:
+        - name: bootstrap
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              KC_HOST="{{ include "keycloak.fullname" . }}"
+              KC_PORT="{{ .Values.service.port }}"
+              echo "Waiting for Keycloak at ${KC_HOST}:${KC_PORT}..."
+              until (echo > "/dev/tcp/${KC_HOST}/${KC_PORT}") 2>/dev/null; do
+                echo "waiting for keycloak to accept connections..."
+                sleep 5
+              done
+              exec /bin/bash /scripts/bootstrap-tools-realm.sh
+          env:
+            - name: KC_SERVER_URL
+              value: "http://{{ include "keycloak.fullname" . }}:{{ .Values.service.port }}{{ .Values.keycloak.httpRelativePath }}"
+            - name: REALM
+              value: {{ .Values.toolsRealm.realm | quote }}
+            - name: REALM_DISPLAY_NAME
+              value: {{ .Values.toolsRealm.displayName | quote }}
+            - name: CLIENT_ID
+              value: {{ .Values.toolsRealm.clientId | quote }}
+            - name: KEYCLOAK_ADMIN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "keycloak.adminSecretName" . }}
+                  key: KEYCLOAK_ADMIN
+            - name: KEYCLOAK_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "keycloak.adminSecretName" . }}
+                  key: KEYCLOAK_ADMIN_PASSWORD
+            - name: DISCORD_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "toolsRealm.discordSecret is required" .Values.toolsRealm.discordSecret }}
+                  key: DISCORD_CLIENT_ID
+            - name: DISCORD_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.toolsRealm.discordSecret }}
+                  key: DISCORD_CLIENT_SECRET
+          volumeMounts:
+            - name: script
+              mountPath: /scripts
+              readOnly: true
+          {{- with .Values.keycloak.discord.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        - name: script
+          configMap:
+            name: {{ include "keycloak.fullname" . }}-tools-realm
+{{- end }}

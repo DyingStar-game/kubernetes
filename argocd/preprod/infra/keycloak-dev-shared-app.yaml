@@ -1,0 +1,52 @@
+# Keycloak of the dev-shared namespace (auth.dev.dyingstar-game.space): the
+# contributors' realms, never the players' one — `dyingstar-studio` (Nextcloud,
+# GitHub) and `dyingstar-tools` (the Godot editor, Discord, set after each sync by
+# the chart's tools-realm Job). Same cluster as preprod, hence this ArgoCD.
+#
+# Helm chart `keycloak/` with keycloak/values-dev-shared.yaml, release name
+# `keycloak`: the name the hand-made `helm install` used, so the selector labels
+# (`app.kubernetes.io/instance: keycloak`) of the running Deployments are kept,
+# and ArgoCD takes the existing resources over (it tracks them by annotation,
+# Argo CD 3) instead of creating new ones. Once synced, delete the old Helm
+# release's own records so nobody `helm upgrade`s over it any more:
+#   kubectl --context=dyingstar -n dyingstar-dev-shared delete secret \
+#     -l owner=helm,name=keycloak
+#
+# Secrets keycloak-admin, keycloak-db and keycloak-discord stay out of band (see
+# the header of keycloak/values-dev-shared.yaml).
+#
+# No pruning: the PostgreSQL volume and Deployment of this instance are never
+# deleted by a sync, even if a rendering ever leaves them out.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: keycloak-dev-shared
+  namespace: argocd
+spec:
+  project: infra
+  sources:
+    - repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
+      targetRevision: main
+      path: keycloak
+      helm:
+        releaseName: keycloak
+        valueFiles:
+          - $values/keycloak/values-dev-shared.yaml
+    - repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
+      targetRevision: main
+      ref: values
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: dyingstar-dev-shared
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 5m
