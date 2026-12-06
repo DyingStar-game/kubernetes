@@ -634,7 +634,7 @@
     {
       "id": 12,
       "type": "row",
-      "title": "Ressources par namespace",
+      "title": "Services applicatifs (HTTP, métriques des services)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -647,6 +647,282 @@
     {
       "id": 13,
       "type": "timeseries",
+      "title": "Requêtes par seconde, par service",
+      "description": "Métriques propres aux services (economie, inventory, market, mission, social, resourcesDynamic, persistence, universesimulator).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 8,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "sum by (service) (label_replace(rate(http_server_request_duration_seconds_count{namespace=~\"$namespace\"}[$__rate_interval]), \"service\", \"$1\", \"pod\", \"(.*)-[a-z0-9]+-[a-z0-9]+\"))",
+          "legendFormat": "{{service}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Erreurs 5xx par seconde, par service",
+      "description": "Réponses 5xx vues par le service lui-même (donc aussi celles que Traefik ne voit pas).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 15,
+        "w": 8,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "sum by (service) (label_replace(rate(http_server_request_duration_seconds_count{namespace=~\"$namespace\",status=~\"5..\"}[$__rate_interval]), \"service\", \"$1\", \"pod\", \"(.*)-[a-z0-9]+-[a-z0-9]+\"))",
+          "legendFormat": "{{service}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Latence p95 par service (s)",
+      "description": "95e centile de la durée des requêtes, mesuré dans le service.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 15,
+        "w": 8,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, service) (label_replace(rate(http_server_request_duration_seconds_bucket{namespace=~\"$namespace\"}[$__rate_interval]), \"service\", \"$1\", \"pod\", \"(.*)-[a-z0-9]+-[a-z0-9]+\")))",
+          "legendFormat": "{{service}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "table",
+      "title": "Routes les plus lentes (p95)",
+      "description": "Les 15 routes les plus lentes sur la période, par service. Le modèle de route, jamais l'URL brute.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "service": "Service",
+              "route": "Route",
+              "Value": "p95 (s)"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "topk(15, histogram_quantile(0.95, sum by (le, service, route) (label_replace(rate(http_server_request_duration_seconds_bucket{namespace=~\"$namespace\"}[$__range]), \"service\", \"$1\", \"pod\", \"(.*)-[a-z0-9]+-[a-z0-9]+\"))))",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "table",
+      "title": "Routes avec le plus d'erreurs 5xx",
+      "description": "Routes ayant répondu 5xx sur la période.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 23,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "service": "Service",
+              "route": "Route",
+              "Value": "Erreurs 5xx"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "topk(15, sum by (service, route) (label_replace(increase(http_server_request_duration_seconds_count{namespace=~\"$namespace\",status=~\"5..\"}[$__range]), \"service\", \"$1\", \"pod\", \"(.*)-[a-z0-9]+-[a-z0-9]+\")) > 0)",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "type": "row",
+      "title": "Ressources par namespace",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
       "title": "CPU (cœurs)",
       "description": "Utilisation CPU des conteneurs, par namespace.",
       "datasource": {
@@ -655,7 +931,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 15,
+        "y": 32,
         "w": 8,
         "h": 8
       },
@@ -698,7 +974,7 @@
       ]
     },
     {
-      "id": 14,
+      "id": 20,
       "type": "timeseries",
       "title": "Mémoire (working set)",
       "description": "Mémoire des conteneurs, par namespace.",
@@ -708,7 +984,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 15,
+        "y": 32,
         "w": 8,
         "h": 8
       },
@@ -751,7 +1027,7 @@
       ]
     },
     {
-      "id": 15,
+      "id": 21,
       "type": "timeseries",
       "title": "Pods les plus gourmands en mémoire",
       "description": "Top 10 des pods.",
@@ -761,7 +1037,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 15,
+        "y": 32,
         "w": 8,
         "h": 8
       },
@@ -800,7 +1076,7 @@
       ]
     },
     {
-      "id": 16,
+      "id": 22,
       "type": "table",
       "title": "Redémarrages sur la période",
       "description": "Pods ayant redémarré, du plus instable au moins instable.",
@@ -810,7 +1086,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 23,
+        "y": 40,
         "w": 12,
         "h": 8
       },
@@ -856,7 +1132,7 @@
       ]
     },
     {
-      "id": 17,
+      "id": 23,
       "type": "timeseries",
       "title": "Remplissage des volumes",
       "description": "Part utilisée de chaque volume persistant (Loki, Prometheus, bases...). Loki n'a pas de rétention : à surveiller.",
@@ -866,7 +1142,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 23,
+        "y": 40,
         "w": 12,
         "h": 8
       },
@@ -905,20 +1181,20 @@
       ]
     },
     {
-      "id": 18,
+      "id": 24,
       "type": "row",
       "title": "Bases de données (CloudNativePG)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 48,
         "w": 24,
         "h": 1
       },
       "panels": []
     },
     {
-      "id": 19,
+      "id": 25,
       "type": "stat",
       "title": "Bases en ligne",
       "description": "Instances PostgreSQL qui répondent (cnpg_collector_up).",
@@ -928,7 +1204,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 32,
+        "y": 49,
         "w": 4,
         "h": 4
       },
@@ -980,7 +1256,7 @@
       ]
     },
     {
-      "id": 20,
+      "id": 26,
       "type": "stat",
       "title": "Connexions actives",
       "description": "Connexions ouvertes, toutes bases.",
@@ -990,7 +1266,7 @@
       },
       "gridPos": {
         "x": 4,
-        "y": 32,
+        "y": 49,
         "w": 4,
         "h": 4
       },
@@ -1046,7 +1322,7 @@
       ]
     },
     {
-      "id": 21,
+      "id": 27,
       "type": "stat",
       "title": "Deadlocks (1 h)",
       "description": "Deadlocks détectés sur la dernière heure.",
@@ -1056,7 +1332,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 32,
+        "y": 49,
         "w": 4,
         "h": 4
       },
@@ -1112,7 +1388,7 @@
       ]
     },
     {
-      "id": 22,
+      "id": 28,
       "type": "stat",
       "title": "Cache hit",
       "description": "Part des lectures servies par le cache de PostgreSQL (plus c'est haut mieux c'est).",
@@ -1122,7 +1398,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 32,
+        "y": 49,
         "w": 4,
         "h": 4
       },
@@ -1178,7 +1454,7 @@
       ]
     },
     {
-      "id": 23,
+      "id": 29,
       "type": "stat",
       "title": "Bases sans sauvegarde",
       "description": "Instances sans sauvegarde disponible (timestamp à 0).",
@@ -1188,7 +1464,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 32,
+        "y": 49,
         "w": 4,
         "h": 4
       },
@@ -1240,7 +1516,7 @@
       ]
     },
     {
-      "id": 24,
+      "id": 30,
       "type": "stat",
       "title": "Taille totale",
       "description": "Taille cumulée des bases.",
@@ -1250,7 +1526,7 @@
       },
       "gridPos": {
         "x": 20,
-        "y": 32,
+        "y": 49,
         "w": 4,
         "h": 4
       },
@@ -1298,7 +1574,7 @@
       ]
     },
     {
-      "id": 25,
+      "id": 31,
       "type": "timeseries",
       "title": "Connexions par base",
       "description": "Connexions ouvertes, par instance.",
@@ -1308,7 +1584,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 36,
+        "y": 53,
         "w": 8,
         "h": 8
       },
@@ -1351,7 +1627,7 @@
       ]
     },
     {
-      "id": 26,
+      "id": 32,
       "type": "timeseries",
       "title": "Transactions par seconde",
       "description": "Commits (et rollbacks en pointillés côté légende), par base.",
@@ -1361,7 +1637,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 36,
+        "y": 53,
         "w": 8,
         "h": 8
       },
@@ -1409,7 +1685,7 @@
       ]
     },
     {
-      "id": 27,
+      "id": 33,
       "type": "timeseries",
       "title": "Taille par base",
       "description": "Évolution de la taille des bases.",
@@ -1419,7 +1695,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 36,
+        "y": 53,
         "w": 8,
         "h": 8
       },
@@ -1458,20 +1734,20 @@
       ]
     },
     {
-      "id": 28,
+      "id": 34,
       "type": "row",
       "title": "Keycloak (authentification)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 44,
+        "y": 61,
         "w": 24,
         "h": 1
       },
       "panels": []
     },
     {
-      "id": 29,
+      "id": 35,
       "type": "stat",
       "title": "Échecs de login (1 h)",
       "description": "Tentatives de connexion refusées sur la dernière heure (mauvais mot de passe, utilisateur inconnu...). Limite de Prometheus : le tout premier échec de chaque cause n'est pas compté, une série n'existant pas avant.",
@@ -1481,7 +1757,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 45,
+        "y": 62,
         "w": 4,
         "h": 4
       },
@@ -1537,7 +1813,7 @@
       ]
     },
     {
-      "id": 30,
+      "id": 36,
       "type": "stat",
       "title": "Logins réussis (1 h)",
       "description": "Connexions réussies sur la dernière heure.",
@@ -1547,7 +1823,7 @@
       },
       "gridPos": {
         "x": 4,
-        "y": 45,
+        "y": 62,
         "w": 4,
         "h": 4
       },
@@ -1595,7 +1871,7 @@
       ]
     },
     {
-      "id": 31,
+      "id": 37,
       "type": "stat",
       "title": "Taux d'échec de login",
       "description": "Part des tentatives de la dernière heure qui ont échoué.",
@@ -1605,7 +1881,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 45,
+        "y": 62,
         "w": 4,
         "h": 4
       },
@@ -1661,7 +1937,7 @@
       ]
     },
     {
-      "id": 32,
+      "id": 38,
       "type": "stat",
       "title": "Latence p95",
       "description": "95e centile de la durée des requêtes Keycloak.",
@@ -1671,7 +1947,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 45,
+        "y": 62,
         "w": 4,
         "h": 4
       },
@@ -1727,7 +2003,7 @@
       ]
     },
     {
-      "id": 33,
+      "id": 39,
       "type": "stat",
       "title": "Erreurs 5xx (1 h)",
       "description": "Réponses 5xx de Keycloak sur la dernière heure.",
@@ -1737,7 +2013,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 45,
+        "y": 62,
         "w": 4,
         "h": 4
       },
@@ -1789,7 +2065,7 @@
       ]
     },
     {
-      "id": 34,
+      "id": 40,
       "type": "stat",
       "title": "Mémoire JVM",
       "description": "Mémoire utilisée par la JVM de Keycloak.",
@@ -1799,7 +2075,7 @@
       },
       "gridPos": {
         "x": 20,
-        "y": 45,
+        "y": 62,
         "w": 4,
         "h": 4
       },
@@ -1847,7 +2123,7 @@
       ]
     },
     {
-      "id": 35,
+      "id": 41,
       "type": "timeseries",
       "title": "Logins par résultat (par minute)",
       "description": "Réussis et échoués.",
@@ -1857,7 +2133,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 49,
+        "y": 66,
         "w": 8,
         "h": 8
       },
@@ -1905,7 +2181,7 @@
       ]
     },
     {
-      "id": 36,
+      "id": 42,
       "type": "timeseries",
       "title": "Échecs de login par cause",
       "description": "error = user_not_found, invalid_user_credentials, user_disabled...",
@@ -1915,7 +2191,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 49,
+        "y": 66,
         "w": 8,
         "h": 8
       },
@@ -1958,7 +2234,7 @@
       ]
     },
     {
-      "id": 37,
+      "id": 43,
       "type": "timeseries",
       "title": "Requêtes Keycloak par résultat",
       "description": "Par outcome Micrometer (SUCCESS, CLIENT_ERROR, SERVER_ERROR...).",
@@ -1968,7 +2244,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 49,
+        "y": 66,
         "w": 8,
         "h": 8
       },
@@ -2007,20 +2283,20 @@
       ]
     },
     {
-      "id": 38,
+      "id": 44,
       "type": "row",
       "title": "Jeu (Horizon, via service-monitoring)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 57,
+        "y": 74,
         "w": 24,
         "h": 1
       },
       "panels": []
     },
     {
-      "id": 39,
+      "id": 45,
       "type": "stat",
       "title": "Joueurs connectés",
       "description": "Joueurs connectés à Horizon.",
@@ -2030,7 +2306,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 58,
+        "y": 75,
         "w": 4,
         "h": 4
       },
@@ -2078,7 +2354,7 @@
       ]
     },
     {
-      "id": 40,
+      "id": 46,
       "type": "stat",
       "title": "Serveurs Godot actifs",
       "description": "Serveurs de jeu enregistrés auprès d'Horizon.",
@@ -2088,7 +2364,7 @@
       },
       "gridPos": {
         "x": 4,
-        "y": 58,
+        "y": 75,
         "w": 4,
         "h": 4
       },
@@ -2136,7 +2412,7 @@
       ]
     },
     {
-      "id": 41,
+      "id": 47,
       "type": "stat",
       "title": "Authentifications (1 h)",
       "description": "Authentifications réussies sur la dernière heure.",
@@ -2146,7 +2422,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 58,
+        "y": 75,
         "w": 4,
         "h": 4
       },
@@ -2194,7 +2470,7 @@
       ]
     },
     {
-      "id": 42,
+      "id": 48,
       "type": "stat",
       "title": "Objets créés (1 h)",
       "description": "Objets créés dans Horizon sur la dernière heure.",
@@ -2204,7 +2480,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 58,
+        "y": 75,
         "w": 4,
         "h": 4
       },
@@ -2252,7 +2528,7 @@
       ]
     },
     {
-      "id": 43,
+      "id": 49,
       "type": "timeseries",
       "title": "Joueurs et serveurs actifs",
       "description": "Évolution des joueurs connectés et des serveurs Godot.",
@@ -2262,7 +2538,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 62,
+        "y": 79,
         "w": 12,
         "h": 8
       },
@@ -2310,7 +2586,7 @@
       ]
     },
     {
-      "id": 44,
+      "id": 50,
       "type": "timeseries",
       "title": "Connexions et déconnexions (par minute)",
       "description": "Débit de connexions et de déconnexions de joueurs.",
@@ -2320,7 +2596,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 62,
+        "y": 79,
         "w": 12,
         "h": 8
       },
