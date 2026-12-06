@@ -40,6 +40,9 @@ spec:
       value: "true"
     - name: http-metrics-histograms-enabled
       value: "true"
+    # Compteurs d'événements utilisateur (login, login_error, logout, register...) : les échecs de connexion.
+    - name: event-metrics-user-enabled
+      value: "true"
 
   db:
     vendor: postgres

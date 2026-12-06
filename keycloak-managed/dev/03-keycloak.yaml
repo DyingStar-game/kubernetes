@@ -32,6 +32,9 @@ spec:
       value: "true"
     - name: http-metrics-histograms-enabled
       value: "true"
+    # Compteurs d'événements utilisateur (login, login_error, logout, register...) : les échecs de connexion.
+    - name: event-metrics-user-enabled
+      value: "true"
 
   # image volontairement absente : l'opérateur utilise RELATED_IMAGE_KEYCLOAK
   # (quay.io/keycloak/keycloak:26.8.2), ce qui garantit que le serveur et
