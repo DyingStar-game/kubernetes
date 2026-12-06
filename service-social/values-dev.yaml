@@ -64,6 +64,8 @@ internalApiKey:
 # values.yaml). Persistence off in dev: the cache is disposable, and the PVC
 # would otherwise pin the pod on the same node (RWO) for no benefit.
 valkey:
+  metrics:
+    enabled: true
   enabled: true
   auth:
     password: "dev-valkey-password"

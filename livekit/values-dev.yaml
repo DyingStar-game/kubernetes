@@ -18,6 +18,8 @@ resources:
     memory: 1Gi
 
 livekit:
+  metrics:
+    enabled: true
   apiKey: "devkey"
   apiSecret: "devsecret-replace-me-32-chars-min"
   logLevel: debug
@@ -26,6 +28,8 @@ livekit:
     enabled: false
 
 redis:
+  metrics:
+    enabled: true
   enabled: true
   auth:
     password: "redis-dev-password"
@@ -58,3 +62,7 @@ httpRoute:
         - path:
             type: PathPrefix
             value: /
+
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "6789"
