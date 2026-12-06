@@ -88,3 +88,30 @@ Caveats: behind a load balancer the source address may be the balancer's, so the
 - Horizon's `[mesh] state` is parsed from a log line at query time; it should be real metrics (see `services/monitoring/docs`).
 - Services' traces: none yet; the Godot server emits `server.player_spawn`.
 - Loki's retention has been configured but its first deletions only happen after the compactor's first runs (10 minutes) plus the 2 h delete delay.
+
+## Remaining work (state of 2026-12-06)
+
+Nothing below is pushed: the work sits on local branches (see the end of this section).
+
+**To do first, by whoever builds the game**
+1. Build and run the game: its C# and GDScript were written without a .NET SDK or a Godot runtime and have **never run**. CI (`godot-tests.yml`) runs `dotnet build`, the GUT
+   tests and `gdlint` on the pull request. At the first real run, check: `HorizonLink.get_stats()` keys (a `net_dropped` always at 0 is suspect), that the HTTP requests really
+   carry `traceparent`, the server's `ServerPerf` metrics and the `server.player_spawn` span.
+2. Merge in this order: services `feat/service-metrics` (the `/metrics` of 8 services), then `feat/service-metrics-scrape` (their scrape annotations, which restart the pods),
+   then the rest to `main`. **Preprod follows `main` and was never tested from the dev cluster**: Mosquitto exporter in anonymous mode, the Redis / Valkey / LiveKit exporters,
+   Keycloak's metrics and tracing options on the custom image, Traefik's tracing endpoint (namespace `observability`), and the OTLP rate limit behind the load balancer (`ipStrategy`).
+
+**Next developments**
+3. Traces for the services themselves (Express, then Rust), with the same rule as Traefik and Keycloak: never sample alone (`parentbased_always_off`).
+4. Crash capture at the next launch: a session lock file, the last KB of the previous log, a `client.crash` event, and the player's **consent** before anything is sent.
+5. OTLP endpoint: TLS (`websecure`) and a write-only ingest key (`otelcol.auth.bearer`). Prometheus: `--storage.tsdb.retention.size` (about 6 GB on 8 Gi) and a "series per metric" panel.
+6. Horizon (`services/monitoring/docs/metriques-horizon-a-corriger.md`): NPCs counted as players, the dead `horizon_auth_success_total`, `[mesh] state` as real metrics. Then rewrite
+   the "Joueurs & server meshing" panels of `godot-servers.json` on them, with NPCs apart.
+7. Smaller: a Loki derived field for `trace_id`; a link from the admin panel to the Player dashboard with the account id filled in; the server's load per planet (the `[Stream]` lines
+   as metrics); the NPC service's metrics once its new version lands; make the `helm template` CI job blocking after a first green run; alerts (no, for now; later the five that matter:
+   database down, 5xx rate, Keycloak login-failure spike, Godot TPS under 30, volume full); a written procedure to delete a player's data on request (Loki's delete API is not enabled).
+8. Cleanup: the synthetic test series (`svc-test`, `perf-test`, `*-test-*`, `godotserver-aaa-*`...) stay in dev Prometheus for 15 days and in Loki for 72 h; deleting them needs Prometheus' admin API.
+
+**Local branches (not pushed)**: `DyingStar` `feat/telemetry-hot-toggle`; `kubernetes` `feat/grafana-client-telemetry-dashboard` and `feat/service-metrics-scrape`; `services` `feat/service-metrics`.
+A new legitimate OTLP label or metric prefix must be added to the receiver's allowlist (`k8s-monitoring/dev/values.yaml` and `preprod/values.yaml`), or it is dropped or turned into `other`;
+`tools/ci/check_observability.py` fails when the two files drift apart.
