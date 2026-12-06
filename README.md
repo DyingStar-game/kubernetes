@@ -1267,3 +1267,7 @@ Service repos also need a `KUBERNETES_REPO_TOKEN` (GitHub PAT) to trigger `repos
 5. Add it as an **organization-level secret** named `KUBERNETES_REPO_TOKEN` (Settings → Secrets and variables → Actions → Organization secrets)
 
 The `peter-evans/repository-dispatch` action in build-preprod.yaml uses this token to POST the `deploy-preprod` event to the kubernetes repo's API.
+
+## Observability
+
+See [OBSERVABILITY.md](OBSERVABILITY.md): pipeline, what is scraped, dashboards and the rules (bounded labels, opt-in exporters, dev is frugal).
