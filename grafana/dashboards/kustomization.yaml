@@ -22,3 +22,6 @@ configMapGenerator:
   - name: grafana-dashboard-client-telemetry
     files:
       - client-telemetry.json
+  - name: grafana-dashboard-platform
+    files:
+      - platform.json
