@@ -29,7 +29,14 @@ data:
 
     auth_plugin /mosquitto/go-auth.so
     auth_opt_log_level info
+    {{- if .Values.mosquitto.metrics.enabled }}
+    # jwt first (every player); `files` only knows the metrics exporter, which may read $SYS/# and nothing else.
+    auth_opt_backends jwt,files
+    auth_opt_files_password_path /etc/mosquitto-auth/passwd
+    auth_opt_files_acl_path /etc/mosquitto-auth/acls
+    {{- else }}
     auth_opt_backends jwt
+    {{- end }}
     auth_opt_check_prefix false
     auth_opt_jwt_mode remote
     # Do NOT parse/verify the token in the broker — the chat-auth adapter does it
