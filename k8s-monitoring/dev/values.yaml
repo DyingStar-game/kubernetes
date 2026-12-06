@@ -1,6 +1,6 @@
 # Nom de votre cluster (utile si vous avez plusieurs clusters Kubernetes à l'avenir)
 cluster:
-  name: "minikube"
+  name: "k3d-dyingstar"
 
 collectors:
   metrics-collector:
