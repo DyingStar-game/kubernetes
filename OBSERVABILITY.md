@@ -53,23 +53,27 @@ Edit the JSON in the repository, not in the UI: a change made in Grafana is lost
 
 ## Securing the OTLP endpoint without making it heavy
 
-The endpoint takes data from the internet, so treat everything it receives as untrusted, and protect it **at the edge, with cheap in-memory
-layers**. Never validate a player's token on every telemetry request: a client sends one request per signal every 5 to 15 seconds, so that
-would cost CPU in the collector for no real benefit.
+The endpoint takes data from the internet, so everything it receives is untrusted. Protection is **at the edge, with cheap in-memory layers**; a
+player's token is never validated on each telemetry request (one request per signal every 5 to 15 s: CPU for no real benefit).
 
-1. **TLS** (`websecure` instead of `web`): one handshake per long-lived gRPC connection, negligible.
-2. **A write-only ingest key** (`otelcol.auth.bearer` on the Alloy receiver, sent as a header by the game). It is extractable from a client, so it is a filter against
-   scanners and not authentication; rotate it per build or per environment.
-3. **Rate limit per source IP** at Traefik (`rateLimit` and `inFlightReq` middlewares: an in-memory token bucket, microseconds). Legitimate use is well under 1 request/s.
-4. **An allowlist on the receiver**: keep only the metric names `dyingstar.client.*` / `dyingstar.server.*` and a fixed set of attribute keys
-   (`otelcol.processor.filter` / `transform`). This matters most: a client can send *any* label value, which is a cardinality attack on Prometheus.
-5. **Size and memory guards**: `max_recv_msg_size` on the receiver, `otelcol.processor.memory_limiter`; Loki already has ingestion limits.
+| | Status | Where |
+|---|---|---|
+| **Allowlist** (the most important: a client can send any label value, which is a cardinality attack on Prometheus and Loki) | **applied** (dev, preprod) | `applicationObservability` in `k8s-monitoring/<env>/values.yaml` |
+| **Rate limit per source IP** (20 req/s, burst 100, 64 in flight) | **applied** (dev, preprod) | `k8s-monitoring/<env>/manifests/middleware-otlp-guard.yaml`, `ExtensionRef` on the `GRPCRoute` |
+| **Size and memory guards** (1 MiB per message, memory limiter at 400 MiB) | **applied** (dev, preprod) | same `values.yaml` |
+| TLS (`websecure` instead of `web`) | not applied | the route's `sectionName` |
+| A write-only ingest key (`otelcol.auth.bearer`) | not applied | extractable from a client: a filter against scanners, not authentication |
 
-Check that Traefik's Gateway API support accepts the middleware as a filter of a `GRPCRoute`; if not, put the limits on a dedicated entrypoint.
+What the allowlist does: only `service.name=DyingStar`, metrics `dyingstar.(client|server).*` and spans `(client|server).*` are kept; resource and datapoint attributes
+are limited to a fixed set of keys, and every value outside its known set becomes `other` (`gpu.tier`, `ram.class`, `os.name`, `state`, `result`...). **A new legitimate
+label or metric prefix must be added there too**, or it is silently dropped. Checked on the dev cluster with hostile payloads (other service, other metric name, random
+label values, extra keys such as `session.id`, a 2 MiB message) and with the real client, which is untouched.
+
+Caveats: behind a load balancer the source address may be the balancer's, so the rate limit then needs `ipStrategy`; in dev every client shares the Docker gateway's address.
 
 ## Known gaps
 
-- None of the above is applied yet: the OTLP endpoint is public with **no authentication or rate limit**, and preprod's route is on the plain `web` entrypoint.
+- The OTLP endpoint still has **no TLS** (preprod's route is on the plain `web` entrypoint) and no ingest key; the allowlist, rate limit and size guards are in place.
 - Horizon's `[mesh] state` is parsed from a log line at query time; it should be real metrics (see `services/monitoring/docs`).
 - Services' traces: none yet; the Godot server emits `server.player_spawn`.
 - Loki's retention has been configured but its first deletions only happen after the compactor's first runs (10 minutes) plus the 2 h delete delay.
