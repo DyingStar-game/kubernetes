@@ -25,6 +25,14 @@ spec:
     enabled:
       - client-admin-api:v2
 
+  # Métriques Prometheus sur l'interface de gestion (port 9000, /metrics), avec les histogrammes de durée des requêtes
+  # HTTP : échecs de login, sessions, latence. Collectées par le job `keycloak` de prometheus/values-*.yaml.
+  additionalOptions:
+    - name: metrics-enabled
+      value: "true"
+    - name: http-metrics-histograms-enabled
+      value: "true"
+
   # image volontairement absente : l'opérateur utilise RELATED_IMAGE_KEYCLOAK
   # (quay.io/keycloak/keycloak:26.8.2), ce qui garantit que le serveur et
   # l'opérateur restent sur la même version.

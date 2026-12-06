@@ -33,6 +33,14 @@ spec:
     enabled:
       - client-admin-api:v2
 
+  # Métriques Prometheus sur l'interface de gestion (port 9000, /metrics), avec les histogrammes de durée des requêtes
+  # HTTP : échecs de login, sessions, latence. Collectées par le job `keycloak` de prometheus/values-*.yaml.
+  additionalOptions:
+    - name: metrics-enabled
+      value: "true"
+    - name: http-metrics-histograms-enabled
+      value: "true"
+
   db:
     vendor: postgres
     # Service -rw créé par CloudNativePG (00-cnpg-cluster.yaml).
