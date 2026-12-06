@@ -3819,7 +3819,7 @@
     {
       "id": 72,
       "type": "row",
-      "title": "Jeu (Horizon, via service-monitoring)",
+      "title": "Chat (Mosquitto)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -3832,8 +3832,8 @@
     {
       "id": 73,
       "type": "stat",
-      "title": "Joueurs connectés",
-      "description": "Joueurs connectés à Horizon.",
+      "title": "Clients connectés",
+      "description": "Clients MQTT du chat, hors l'exporter de métriques (qui est lui-même un client).",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds_prom}"
@@ -3881,7 +3881,7 @@
             "type": "prometheus",
             "uid": "${ds_prom}"
           },
-          "expr": "sum(horizon_players_connected)",
+          "expr": "clamp_min(sum(broker_clients_connected) - 1, 0)",
           "legendFormat": "",
           "refId": "A"
         }
@@ -3890,8 +3890,8 @@
     {
       "id": 74,
       "type": "stat",
-      "title": "Serveurs Godot actifs",
-      "description": "Serveurs de jeu enregistrés auprès d'Horizon.",
+      "title": "Abonnements",
+      "description": "Abonnements actifs sur le broker (celui de l'exporter compte pour un).",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds_prom}"
@@ -3939,7 +3939,7 @@
             "type": "prometheus",
             "uid": "${ds_prom}"
           },
-          "expr": "sum(horizon_godot_servers_active)",
+          "expr": "sum(broker_subscriptions_count)",
           "legendFormat": "",
           "refId": "A"
         }
@@ -3947,6 +3947,558 @@
     },
     {
       "id": 75,
+      "type": "stat",
+      "title": "Messages par minute",
+      "description": "Messages reçus par le broker (moyenne sur 1 minute).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 114,
+        "w": 4,
+        "h": 4
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "sum(broker_load_messages_received_1min)",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 76,
+      "type": "stat",
+      "title": "Connexions par minute",
+      "description": "Nouvelles connexions au broker (moyenne sur 1 minute).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 114,
+        "w": 4,
+        "h": 4
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "sum(broker_load_connections_1min)",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 77,
+      "type": "stat",
+      "title": "Publications abandonnées",
+      "description": "Publications abandonnées par le broker sur 5 minutes : doit rester à zéro.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 114,
+        "w": 4,
+        "h": 4
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "sum(broker_load_publish_dropped_5min)",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 78,
+      "type": "stat",
+      "title": "Mémoire du broker",
+      "description": "Mémoire utilisée par le tas du broker.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 114,
+        "w": 4,
+        "h": 4
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "sum(broker_heap_current)",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 79,
+      "type": "timeseries",
+      "title": "Clients connectés",
+      "description": "Clients connectés et maximum atteint (l'exporter compte pour un).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 118,
+        "w": 8,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "sum(broker_clients_connected)",
+          "legendFormat": "connectés",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "sum(broker_clients_maximum)",
+          "legendFormat": "maximum",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 80,
+      "type": "timeseries",
+      "title": "Messages par minute",
+      "description": "Reçus, envoyés, et publications abandonnées (moyennes sur 1 minute).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 118,
+        "w": 8,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "sum(broker_load_messages_received_1min)",
+          "legendFormat": "reçus",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "sum(broker_load_messages_sent_1min)",
+          "legendFormat": "envoyés",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "sum(broker_load_publish_dropped_1min)",
+          "legendFormat": "abandonnés",
+          "refId": "C"
+        }
+      ]
+    },
+    {
+      "id": 81,
+      "type": "timeseries",
+      "title": "Octets par minute",
+      "description": "Trafic du broker (moyennes sur 1 minute).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 118,
+        "w": 8,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "sum(broker_load_bytes_received_1min)",
+          "legendFormat": "reçus",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "sum(broker_load_bytes_sent_1min)",
+          "legendFormat": "envoyés",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 82,
+      "type": "row",
+      "title": "Jeu (Horizon, via service-monitoring)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 126,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 83,
+      "type": "stat",
+      "title": "Joueurs connectés",
+      "description": "Joueurs connectés à Horizon.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 127,
+        "w": 4,
+        "h": 4
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "sum(horizon_players_connected)",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 84,
+      "type": "stat",
+      "title": "Serveurs Godot actifs",
+      "description": "Serveurs de jeu enregistrés auprès d'Horizon.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 127,
+        "w": 4,
+        "h": 4
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "sum(horizon_godot_servers_active)",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 85,
       "type": "stat",
       "title": "Authentifications (1 h)",
       "description": "Authentifications réussies sur la dernière heure.",
@@ -3956,7 +4508,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 114,
+        "y": 127,
         "w": 4,
         "h": 4
       },
@@ -4004,7 +4556,7 @@
       ]
     },
     {
-      "id": 76,
+      "id": 86,
       "type": "stat",
       "title": "Objets créés (1 h)",
       "description": "Objets créés dans Horizon sur la dernière heure.",
@@ -4014,7 +4566,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 114,
+        "y": 127,
         "w": 4,
         "h": 4
       },
@@ -4062,7 +4614,7 @@
       ]
     },
     {
-      "id": 77,
+      "id": 87,
       "type": "timeseries",
       "title": "Joueurs et serveurs actifs",
       "description": "Évolution des joueurs connectés et des serveurs Godot.",
@@ -4072,7 +4624,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 118,
+        "y": 131,
         "w": 12,
         "h": 8
       },
@@ -4120,7 +4672,7 @@
       ]
     },
     {
-      "id": 78,
+      "id": 88,
       "type": "timeseries",
       "title": "Connexions et déconnexions (par minute)",
       "description": "Débit de connexions et de déconnexions de joueurs.",
@@ -4130,7 +4682,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 118,
+        "y": 131,
         "w": 12,
         "h": 8
       },

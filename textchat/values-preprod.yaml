@@ -2,6 +2,9 @@
 # Deployed by CI/CD to the dyingstar-preprod namespace.
 
 mosquitto:
+  # Métriques du broker (clients, messages, octets) par un exporter à côté de lui ; en mode anonyme il n'a besoin d'aucun compte.
+  metrics:
+    enabled: true
   auth:
     mode: anonymous
   service:
