@@ -2224,7 +2224,7 @@
     {
       "id": 36,
       "type": "row",
-      "title": "Tick des serveurs (ligne [ServerPerf], toutes les 10 s)",
+      "title": "Tick des serveurs (métriques envoyées par le serveur, toutes les 10 s)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -2238,10 +2238,10 @@
       "id": 37,
       "type": "timeseries",
       "title": "Temps de frame p95 / p99 (ms)",
-      "description": "95e et 99e centile du temps de frame du serveur, par pod. 16,7 ms = 60 images/s.",
+      "description": "Moyenne, sur chaque fenêtre de 10 s, du 95e et du 99e centile du temps de frame du serveur. 16,7 ms = 60 images/s.",
       "datasource": {
-        "type": "loki",
-        "uid": "${ds_loki}"
+        "type": "prometheus",
+        "uid": "${ds_prom}"
       },
       "gridPos": {
         "x": 0,
@@ -2281,23 +2281,21 @@
       "targets": [
         {
           "datasource": {
-            "type": "loki",
-            "uid": "${ds_loki}"
+            "type": "prometheus",
+            "uid": "${ds_prom}"
           },
-          "expr": "max by (pod) (max_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap frame_p95 [$__auto]))",
-          "legendFormat": "p95 {{pod}}",
-          "refId": "A",
-          "queryType": "range"
+          "expr": "sum by (instance) (rate(dyingstar_server_frame_p95_sum{instance=~\"$pod\"}[$__rate_interval])) / sum by (instance) (rate(dyingstar_server_frame_p95_count{instance=~\"$pod\"}[$__rate_interval]))",
+          "legendFormat": "p95 {{instance}}",
+          "refId": "A"
         },
         {
           "datasource": {
-            "type": "loki",
-            "uid": "${ds_loki}"
+            "type": "prometheus",
+            "uid": "${ds_prom}"
           },
-          "expr": "max by (pod) (max_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap frame_p99 [$__auto]))",
-          "legendFormat": "p99 {{pod}}",
-          "refId": "B",
-          "queryType": "range"
+          "expr": "sum by (instance) (rate(dyingstar_server_frame_p99_sum{instance=~\"$pod\"}[$__rate_interval])) / sum by (instance) (rate(dyingstar_server_frame_p99_count{instance=~\"$pod\"}[$__rate_interval]))",
+          "legendFormat": "p99 {{instance}}",
+          "refId": "B"
         }
       ]
     },
@@ -2305,10 +2303,10 @@
       "id": 38,
       "type": "timeseries",
       "title": "Pire frame et hitchs",
-      "description": "Frame la plus longue de la fenêtre, et nombre de frames de plus de 50 ms (somme sur la fenêtre de 10 s).",
+      "description": "Pire frame observée (99e centile des fenêtres) et nombre de frames de plus de 50 ms.",
       "datasource": {
-        "type": "loki",
-        "uid": "${ds_loki}"
+        "type": "prometheus",
+        "uid": "${ds_prom}"
       },
       "gridPos": {
         "x": 8,
@@ -2348,23 +2346,21 @@
       "targets": [
         {
           "datasource": {
-            "type": "loki",
-            "uid": "${ds_loki}"
+            "type": "prometheus",
+            "uid": "${ds_prom}"
           },
-          "expr": "max by (pod) (max_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap frame_max [$__auto]))",
-          "legendFormat": "pire frame {{pod}}",
-          "refId": "A",
-          "queryType": "range"
+          "expr": "histogram_quantile(0.99, sum by (le, instance) (rate(dyingstar_server_frame_max_bucket{instance=~\"$pod\"}[$__rate_interval])))",
+          "legendFormat": "pire frame {{instance}}",
+          "refId": "A"
         },
         {
           "datasource": {
-            "type": "loki",
-            "uid": "${ds_loki}"
+            "type": "prometheus",
+            "uid": "${ds_prom}"
           },
-          "expr": "sum by (pod) (sum_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap hitches [$__auto]))",
-          "legendFormat": "hitchs {{pod}}",
-          "refId": "B",
-          "queryType": "range"
+          "expr": "sum by (instance) (increase(dyingstar_server_hitches_total{instance=~\"$pod\"}[$__rate_interval]))",
+          "legendFormat": "hitchs {{instance}}",
+          "refId": "B"
         }
       ]
     },
@@ -2372,10 +2368,10 @@
       "id": 39,
       "type": "timeseries",
       "title": "TPS mesuré par le serveur",
-      "description": "Pas de physique par seconde calculés par le serveur lui-même (Horizon rapporte le sien ci-dessus : un écart révèle un retard de remontée).",
+      "description": "Pas de physique par seconde calculés par le serveur lui-même (Horizon rapporte le sien dans la section meshing).",
       "datasource": {
-        "type": "loki",
-        "uid": "${ds_loki}"
+        "type": "prometheus",
+        "uid": "${ds_prom}"
       },
       "gridPos": {
         "x": 16,
@@ -2439,13 +2435,12 @@
       "targets": [
         {
           "datasource": {
-            "type": "loki",
-            "uid": "${ds_loki}"
+            "type": "prometheus",
+            "uid": "${ds_prom}"
           },
-          "expr": "min by (pod) (min_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap tps [$__auto]))",
-          "legendFormat": "{{pod}}",
-          "refId": "A",
-          "queryType": "range"
+          "expr": "max by (instance) (dyingstar_server_tps{instance=~\"$pod\"})",
+          "legendFormat": "{{instance}}",
+          "refId": "A"
         }
       ]
     },
@@ -2453,10 +2448,10 @@
       "id": 40,
       "type": "timeseries",
       "title": "Pire pas de physique (ms)",
-      "description": "Durée du pas de physique le plus lent de la fenêtre.",
+      "description": "Durée du pas de physique le plus lent d'une fenêtre : moyenne et 99e centile.",
       "datasource": {
-        "type": "loki",
-        "uid": "${ds_loki}"
+        "type": "prometheus",
+        "uid": "${ds_prom}"
       },
       "gridPos": {
         "x": 0,
@@ -2496,13 +2491,21 @@
       "targets": [
         {
           "datasource": {
-            "type": "loki",
-            "uid": "${ds_loki}"
+            "type": "prometheus",
+            "uid": "${ds_prom}"
           },
-          "expr": "max by (pod) (max_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap phys_max_ms [$__auto]))",
-          "legendFormat": "{{pod}}",
-          "refId": "A",
-          "queryType": "range"
+          "expr": "sum by (instance) (rate(dyingstar_server_phys_max_ms_sum{instance=~\"$pod\"}[$__rate_interval])) / sum by (instance) (rate(dyingstar_server_phys_max_ms_count{instance=~\"$pod\"}[$__rate_interval]))",
+          "legendFormat": "moyenne {{instance}}",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "histogram_quantile(0.99, sum by (le, instance) (rate(dyingstar_server_phys_max_ms_bucket{instance=~\"$pod\"}[$__rate_interval])))",
+          "legendFormat": "p99 {{instance}}",
+          "refId": "B"
         }
       ]
     },
@@ -2512,8 +2515,8 @@
       "title": "Corps physiques actifs et paires de collision",
       "description": "Charge du moteur physique : objets actifs, paires et îlots.",
       "datasource": {
-        "type": "loki",
-        "uid": "${ds_loki}"
+        "type": "prometheus",
+        "uid": "${ds_prom}"
       },
       "gridPos": {
         "x": 8,
@@ -2553,33 +2556,30 @@
       "targets": [
         {
           "datasource": {
-            "type": "loki",
-            "uid": "${ds_loki}"
+            "type": "prometheus",
+            "uid": "${ds_prom}"
           },
-          "expr": "max by (pod) (max_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap phys_active [$__auto]))",
-          "legendFormat": "actifs {{pod}}",
-          "refId": "A",
-          "queryType": "range"
+          "expr": "max by (instance) (dyingstar_server_phys_active{instance=~\"$pod\"})",
+          "legendFormat": "actifs {{instance}}",
+          "refId": "A"
         },
         {
           "datasource": {
-            "type": "loki",
-            "uid": "${ds_loki}"
+            "type": "prometheus",
+            "uid": "${ds_prom}"
           },
-          "expr": "max by (pod) (max_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap phys_pairs [$__auto]))",
-          "legendFormat": "paires {{pod}}",
-          "refId": "B",
-          "queryType": "range"
+          "expr": "max by (instance) (dyingstar_server_phys_pairs{instance=~\"$pod\"})",
+          "legendFormat": "paires {{instance}}",
+          "refId": "B"
         },
         {
           "datasource": {
-            "type": "loki",
-            "uid": "${ds_loki}"
+            "type": "prometheus",
+            "uid": "${ds_prom}"
           },
-          "expr": "max by (pod) (max_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap phys_islands [$__auto]))",
-          "legendFormat": "îlots {{pod}}",
-          "refId": "C",
-          "queryType": "range"
+          "expr": "max by (instance) (dyingstar_server_phys_islands{instance=~\"$pod\"})",
+          "legendFormat": "îlots {{instance}}",
+          "refId": "C"
         }
       ]
     },
@@ -2589,8 +2589,8 @@
       "title": "Nœuds et nœuds orphelins",
       "description": "Taille de l'arbre de scène et nœuds orphelins (une dérive vers le haut = une fuite).",
       "datasource": {
-        "type": "loki",
-        "uid": "${ds_loki}"
+        "type": "prometheus",
+        "uid": "${ds_prom}"
       },
       "gridPos": {
         "x": 16,
@@ -2630,23 +2630,21 @@
       "targets": [
         {
           "datasource": {
-            "type": "loki",
-            "uid": "${ds_loki}"
+            "type": "prometheus",
+            "uid": "${ds_prom}"
           },
-          "expr": "max by (pod) (max_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap nodes [$__auto]))",
-          "legendFormat": "nœuds {{pod}}",
-          "refId": "A",
-          "queryType": "range"
+          "expr": "max by (instance) (dyingstar_server_nodes{instance=~\"$pod\"})",
+          "legendFormat": "nœuds {{instance}}",
+          "refId": "A"
         },
         {
           "datasource": {
-            "type": "loki",
-            "uid": "${ds_loki}"
+            "type": "prometheus",
+            "uid": "${ds_prom}"
           },
-          "expr": "max by (pod) (max_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap orphans [$__auto]))",
-          "legendFormat": "orphelins {{pod}}",
-          "refId": "B",
-          "queryType": "range"
+          "expr": "max by (instance) (dyingstar_server_orphans{instance=~\"$pod\"})",
+          "legendFormat": "orphelins {{instance}}",
+          "refId": "B"
         }
       ]
     },
@@ -2656,8 +2654,8 @@
       "title": "Mémoire statique du moteur (Mo)",
       "description": "Une dérive sur plusieurs heures indique une fuite.",
       "datasource": {
-        "type": "loki",
-        "uid": "${ds_loki}"
+        "type": "prometheus",
+        "uid": "${ds_prom}"
       },
       "gridPos": {
         "x": 0,
@@ -2697,24 +2695,23 @@
       "targets": [
         {
           "datasource": {
-            "type": "loki",
-            "uid": "${ds_loki}"
+            "type": "prometheus",
+            "uid": "${ds_prom}"
           },
-          "expr": "max by (pod) (max_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap mem_mb [$__auto]))",
-          "legendFormat": "{{pod}}",
-          "refId": "A",
-          "queryType": "range"
+          "expr": "max by (instance) (dyingstar_server_mem_mb{instance=~\"$pod\"})",
+          "legendFormat": "{{instance}}",
+          "refId": "A"
         }
       ]
     },
     {
       "id": 44,
-      "type": "logs",
-      "title": "Dernières lignes [ServerPerf]",
-      "description": "Une ligne par fenêtre de 10 s et par serveur.",
+      "type": "timeseries",
+      "title": "Images par seconde (rendu)",
+      "description": "Fréquence des frames du serveur, à comparer au TPS.",
       "datasource": {
-        "type": "loki",
-        "uid": "${ds_loki}"
+        "type": "prometheus",
+        "uid": "${ds_prom}"
       },
       "gridPos": {
         "x": 12,
@@ -2723,20 +2720,43 @@
         "h": 8
       },
       "options": {
-        "showTime": true,
-        "wrapLogMessage": false,
-        "enableLogDetails": true,
-        "sortOrder": "Descending"
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
       },
       "targets": [
         {
           "datasource": {
-            "type": "loki",
-            "uid": "${ds_loki}"
+            "type": "prometheus",
+            "uid": "${ds_prom}"
           },
-          "expr": "{namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\"",
-          "refId": "A",
-          "queryType": "range"
+          "expr": "max by (instance) (dyingstar_server_fps{instance=~\"$pod\"})",
+          "legendFormat": "{{instance}}",
+          "refId": "A"
         }
       ]
     }
