@@ -21,6 +21,11 @@ server:
   extraFlags:
     - web.enable-lifecycle
     - web.enable-remote-write-receiver
+    # Métriques OTLP des clients et services (Alloy -> /api/v1/otlp/v1/metrics).
+    - web.enable-otlp-receiver
+    # Les clients envoient leurs histogrammes en delta : Prometheus les additionne en séries cumulatives, une
+    # par combinaison de labels bornés (tous les joueurs d'une même classe de machine se cumulent).
+    - enable-feature=otlp-deltatocumulative
   resources:
     requests:
       cpu: "100m"
@@ -28,3 +33,20 @@ server:
     limits:
       cpu: "500m"
       memory: "1Gi"
+
+# Attributs de ressource OTLP promus en labels : UNIQUEMENT des valeurs bornées (voir Obs.machine_attributes
+# côté jeu). Tout le reste (modèle de GPU, pilote, session...) reste dans target_info ou dans les logs.
+serverFiles:
+  prometheus.yml:
+    otlp:
+      promote_resource_attributes:
+        - build.version
+        - os.name
+        - gpu.vendor
+        - gpu.tier
+        - gpu.integrated
+        - render.method
+        - ram.class
+        - cpu.class
+        - screen.class
+        - origin

@@ -25,6 +25,17 @@ destinations:
     # URL de push pour Loki (port 80 de la gateway Loki)
     url: http://loki.loki.svc.cluster.local:3100/loki/api/v1/push
 
+  # Métriques des APPLICATIONS (clients Godot, services) : envoyées en OTLP au récepteur natif de Prometheus,
+  # qui sait additionner les deltas et promouvoir des attributs en labels. Les métriques du cluster restent
+  # sur la destination `prometheus` (remote write).
+  prometheus-otlp:
+    type: otlp
+    metrics: { enabled: true }
+    logs:    { enabled: false }
+    traces:  { enabled: false }
+    protocol: http
+    url: http://prometheus-server.prometheus.svc.cluster.local:80/api/v1/otlp
+
   tempo:
     type: otlp
     metrics: { enabled: false }
@@ -46,6 +57,7 @@ annotationAutodiscovery:
 
 clusterMetrics:
   enabled: true
+  destinations: [prometheus]
   collector: metrics-collector # References the collector defined above
 
 podLogsViaLoki:
@@ -54,6 +66,7 @@ podLogsViaLoki:
 
 nodeMetrics:
   enabled: true
+  destinations: [prometheus]
   collector: metrics-collector
 
 nodeLogs:
@@ -70,6 +83,8 @@ telemetryServices:
     
 applicationObservability:
   enabled: true
+  # Les métriques d'application vont au récepteur OTLP de Prometheus, pas au remote write.
+  destinations: [prometheus-otlp, loki, tempo]
   collector: receiver
   receivers:
     otlp:
