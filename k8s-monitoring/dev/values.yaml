@@ -16,7 +16,9 @@ collectors:
 destinations:
   prometheus:
     type: prometheus
-    url: http://prometheus-server.prometheus.svc.cluster.local:80/api/v1/push
+    # Remote write de Prometheus (récepteur activé par server.extraFlags dans prometheus/values-dev.yaml).
+    # Ce n'était pas /api/v1/push : cette route n'existe pas dans Prometheus (404, données jetées).
+    url: http://prometheus-server.prometheus.svc.cluster.local:80/api/v1/write
 
   loki:
     type: loki
@@ -29,12 +31,13 @@ destinations:
     logs:    { enabled: false }
     traces:  { enabled: true }
     protocol: http
-    url: http://tempo.tempo.svc.cluster.local:4318/v1/traces
+    # URL de BASE : l'exporteur OTLP/HTTP ajoute lui-même /v1/traces (avec /v1/traces ici, la requête
+    # partait sur .../v1/traces/v1/traces : 404, traces jetées).
+    url: http://tempo.tempo.svc.cluster.local:4318
 
 # Activation et configuration de la collecte
 # Collecte des Pods annotés `k8s.grafana.com/scrape` : désactivée. La destination
-# `prometheus` ci-dessus ne reçoit rien (404 : Prometheus n'a pas le récepteur
-# remote write, et l'URL serait /api/v1/write) ; c'est Prometheus qui collecte
+# `prometheus` ci-dessus ne sert qu'aux métriques OTLP des applications (applicationObservability) ; c'est Prometheus qui collecte
 # lui-même les pods annotés `prometheus.io/scrape` (job kubernetes-pods), dont
 # service-monitoring (horizon_*) et service-weather (weather_*).
 annotationAutodiscovery:

@@ -17,6 +17,10 @@ pushgateway:
 # Vous pouvez également réduire le serveur si nécessaire
 server:
   replicaCount: 1
+  # Reçoit l'écriture distante d'Alloy (métriques OTLP des clients et services) sur /api/v1/write.
+  extraFlags:
+    - web.enable-lifecycle
+    - web.enable-remote-write-receiver
   resources:
     requests:
       cpu: "100m"
