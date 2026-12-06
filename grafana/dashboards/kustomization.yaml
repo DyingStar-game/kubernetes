@@ -25,3 +25,6 @@ configMapGenerator:
   - name: grafana-dashboard-platform
     files:
       - platform.json
+  - name: grafana-dashboard-player
+    files:
+      - player.json
