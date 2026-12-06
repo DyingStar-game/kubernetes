@@ -12,6 +12,13 @@ spec:
   hostnames:
     - otlp.dyingstar-game.space
   rules:
-    - backendRefs:
+    - filters:
+        # Limite de débit et de requêtes simultanées par adresse source (middleware-otlp-guard.yaml).
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: otlp-guard
+      backendRefs:
         - name: k8s-monitoring-receiver-ext
           port: 4317
