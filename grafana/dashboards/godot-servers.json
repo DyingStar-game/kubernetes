@@ -2220,6 +2220,525 @@
         "enableLogDetails": true,
         "dedupStrategy": "signature"
       }
+    },
+    {
+      "id": 36,
+      "type": "row",
+      "title": "Tick des serveurs (ligne [ServerPerf], toutes les 10 s)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 85,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 37,
+      "type": "timeseries",
+      "title": "Temps de frame p95 / p99 (ms)",
+      "description": "95e et 99e centile du temps de frame du serveur, par pod. 16,7 ms = 60 images/s.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${ds_loki}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 86,
+        "w": 8,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "expr": "max by (pod) (max_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap frame_p95 [$__auto]))",
+          "legendFormat": "p95 {{pod}}",
+          "refId": "A",
+          "queryType": "range"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "expr": "max by (pod) (max_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap frame_p99 [$__auto]))",
+          "legendFormat": "p99 {{pod}}",
+          "refId": "B",
+          "queryType": "range"
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "type": "timeseries",
+      "title": "Pire frame et hitchs",
+      "description": "Frame la plus longue de la fenêtre, et nombre de frames de plus de 50 ms (somme sur la fenêtre de 10 s).",
+      "datasource": {
+        "type": "loki",
+        "uid": "${ds_loki}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 86,
+        "w": 8,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "expr": "max by (pod) (max_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap frame_max [$__auto]))",
+          "legendFormat": "pire frame {{pod}}",
+          "refId": "A",
+          "queryType": "range"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "expr": "sum by (pod) (sum_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap hitches [$__auto]))",
+          "legendFormat": "hitchs {{pod}}",
+          "refId": "B",
+          "queryType": "range"
+        }
+      ]
+    },
+    {
+      "id": 39,
+      "type": "timeseries",
+      "title": "TPS mesuré par le serveur",
+      "description": "Pas de physique par seconde calculés par le serveur lui-même (Horizon rapporte le sien ci-dessus : un écart révèle un retard de remontée).",
+      "datasource": {
+        "type": "loki",
+        "uid": "${ds_loki}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 86,
+        "w": 8,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 30
+              },
+              {
+                "color": "yellow",
+                "value": 50
+              },
+              {
+                "color": "green",
+                "value": 57
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "expr": "min by (pod) (min_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap tps [$__auto]))",
+          "legendFormat": "{{pod}}",
+          "refId": "A",
+          "queryType": "range"
+        }
+      ]
+    },
+    {
+      "id": 40,
+      "type": "timeseries",
+      "title": "Pire pas de physique (ms)",
+      "description": "Durée du pas de physique le plus lent de la fenêtre.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${ds_loki}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 94,
+        "w": 8,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "expr": "max by (pod) (max_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap phys_max_ms [$__auto]))",
+          "legendFormat": "{{pod}}",
+          "refId": "A",
+          "queryType": "range"
+        }
+      ]
+    },
+    {
+      "id": 41,
+      "type": "timeseries",
+      "title": "Corps physiques actifs et paires de collision",
+      "description": "Charge du moteur physique : objets actifs, paires et îlots.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${ds_loki}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 94,
+        "w": 8,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "expr": "max by (pod) (max_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap phys_active [$__auto]))",
+          "legendFormat": "actifs {{pod}}",
+          "refId": "A",
+          "queryType": "range"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "expr": "max by (pod) (max_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap phys_pairs [$__auto]))",
+          "legendFormat": "paires {{pod}}",
+          "refId": "B",
+          "queryType": "range"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "expr": "max by (pod) (max_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap phys_islands [$__auto]))",
+          "legendFormat": "îlots {{pod}}",
+          "refId": "C",
+          "queryType": "range"
+        }
+      ]
+    },
+    {
+      "id": 42,
+      "type": "timeseries",
+      "title": "Nœuds et nœuds orphelins",
+      "description": "Taille de l'arbre de scène et nœuds orphelins (une dérive vers le haut = une fuite).",
+      "datasource": {
+        "type": "loki",
+        "uid": "${ds_loki}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 94,
+        "w": 8,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "expr": "max by (pod) (max_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap nodes [$__auto]))",
+          "legendFormat": "nœuds {{pod}}",
+          "refId": "A",
+          "queryType": "range"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "expr": "max by (pod) (max_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap orphans [$__auto]))",
+          "legendFormat": "orphelins {{pod}}",
+          "refId": "B",
+          "queryType": "range"
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "type": "timeseries",
+      "title": "Mémoire statique du moteur (Mo)",
+      "description": "Une dérive sur plusieurs heures indique une fuite.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${ds_loki}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 102,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decmbytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "expr": "max by (pod) (max_over_time({namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\" | regexp `\\[ServerPerf\\] (?P<j>\\{.*\\})` | line_format \"{{.j}}\" | json | unwrap mem_mb [$__auto]))",
+          "legendFormat": "{{pod}}",
+          "refId": "A",
+          "queryType": "range"
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "type": "logs",
+      "title": "Dernières lignes [ServerPerf]",
+      "description": "Une ligne par fenêtre de 10 s et par serveur.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${ds_loki}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 102,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": false,
+        "enableLogDetails": true,
+        "sortOrder": "Descending"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${ds_loki}"
+          },
+          "expr": "{namespace=\"$namespace\", container=\"godotserver\", pod=~\"$pod\"} |= \"[ServerPerf]\"",
+          "refId": "A",
+          "queryType": "range"
+        }
+      ]
     }
   ]
 }
