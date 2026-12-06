@@ -1,9 +1,4 @@
 mosquitto:
-  metrics:
-    enabled: true
-    auth:
-      password: "exporter-dev-password"
-      passwordHash: "PBKDF2$sha512$100000$zS55J8SLivjMefqvlz4efg==$CxJ1IrRJG8d5CVaBWAloOi3EIFQhSMB7HvnpbyiikI5ImEtVpm5wbijuiTpIj3WPfuNQJyFmMEV9Mjpi2kh2Vg=="
   auth:
     mode: jwt
   service:

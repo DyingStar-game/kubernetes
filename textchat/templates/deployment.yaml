@@ -20,10 +20,6 @@ spec:
       annotations:
         # Roll the pod when the config changes.
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
-        {{- if .Values.mosquitto.metrics.enabled }}
-        prometheus.io/scrape: "true"
-        prometheus.io/port: "9234"
-        {{- end }}
       labels:
         {{- include "textchat.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: mosquitto
@@ -66,11 +62,6 @@ spec:
               mountPath: {{ $confDir }}
             - name: bin-data
               mountPath: /opt/mosquitto
-            {{- if and $jwt .Values.mosquitto.metrics.enabled }}
-            - name: metrics-auth
-              mountPath: /etc/mosquitto-auth
-              readOnly: true
-            {{- end }}
           {{- with .Values.mosquitto.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
@@ -85,34 +76,6 @@ spec:
               port: websocket
             initialDelaySeconds: 5
             periodSeconds: 5
-        {{- if .Values.mosquitto.metrics.enabled }}
-        # Prometheus exporter: reads the broker's own $SYS topics. In jwt mode it logs in as the one account that may read them.
-        - name: metrics
-          image: "{{ .Values.mosquitto.metrics.image.repository }}:{{ .Values.mosquitto.metrics.image.tag }}"
-          imagePullPolicy: IfNotPresent
-          env:
-            - name: BROKER_ENDPOINT
-              value: "tcp://localhost:{{ .Values.mosquitto.service.mqttPort }}"
-            {{- if $jwt }}
-            - name: MQTT_USER
-              value: {{ .Values.mosquitto.metrics.auth.username | quote }}
-            - name: MQTT_PASS
-              valueFrom:
-                secretKeyRef:
-                  name: {{ default (printf "%s-mosquitto-metrics" (include "textchat.fullname" .)) .Values.mosquitto.metrics.auth.existingSecret }}
-                  key: password
-            {{- end }}
-          ports:
-            - name: metrics
-              containerPort: 9234
-              protocol: TCP
-          resources:
-            requests:
-              cpu: 5m
-              memory: 16Mi
-            limits:
-              memory: 64Mi
-        {{- end }}
       volumes:
         - name: config
           configMap:
@@ -121,14 +84,4 @@ spec:
           emptyDir: {}
         - name: bin-data
           emptyDir: {}
-        {{- if and $jwt .Values.mosquitto.metrics.enabled }}
-        - name: metrics-auth
-          secret:
-            secretName: {{ default (printf "%s-mosquitto-metrics" (include "textchat.fullname" .)) .Values.mosquitto.metrics.auth.existingSecret }}
-            items:
-              - key: passwd
-                path: passwd
-              - key: acls
-                path: acls
-        {{- end }}
 {{- end }}

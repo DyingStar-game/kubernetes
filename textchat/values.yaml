@@ -16,22 +16,6 @@ mosquitto:
     # every ACL check). Only relevant in jwt mode; prod keeps it enabled.
     # Any value but `false` (including unset) disables superuser.
     disableSuperuser: true
-  # Prometheus metrics of the broker (connected clients, messages, bytes, subscriptions, retained...), from its $SYS topics, by an exporter
-  # container next to the broker. Off by default: it is one more container, and in jwt mode it needs one more account.
-  metrics:
-    enabled: false
-    image:
-      repository: docker.io/sapcc/mosquitto-exporter
-      tag: "0.8.0"
-    # jwt mode only. The exporter cannot present a Keycloak token, and the chat adapter allows chat topics only, so the broker
-    # also knows ONE static user (go-auth `files` backend) that may only READ $SYS/#. Players still go through the jwt backend first.
-    # Prefer an `existingSecret` with the keys `password` (plain, for the exporter), `passwd` (`user:hash`) and `acls`; the values
-    # below are for DEV ONLY (passwordHash: PBKDF2$sha512$100000$<salt b64>$<hash b64>).
-    auth:
-      existingSecret: ""
-      username: mosquitto-exporter
-      password: ""
-      passwordHash: ""
   # Image for anonymous mode.
   image:
     repository: eclipse-mosquitto
