@@ -16,7 +16,7 @@ except the switches that say otherwise.
 
 | | Where | Kept |
 |---|---|---|
-| Logs (pods, clients) | Loki (`service_name`, `container`, `namespace`) | no retention yet: **set one** (10 Gi volume) |
+| Logs (pods, clients) | Loki (`service_name`, `container`, `namespace`) | **72 h in dev, 7 days in preprod** (compactor retention, 2 h delete delay), with ingestion limits (8 MB/s, 3 MB/s per stream) |
 | Metrics | Prometheus | 15 days |
 | Traces | Tempo | 48 h |
 
@@ -29,7 +29,9 @@ all the players of one machine class add up). Only the **bounded** resource attr
 Nodes, cadvisor, kube-state-metrics, Traefik, cert-manager, CoreDNS, `service-monitoring` (Horizon events), the nine CNPG databases
 (`cnpg` job, port 9187), Keycloak (`keycloak` job, management port 9000, with user-event metrics), ScyllaDB (`scylladb` job, 9180), LiveKit
 (`prometheus_port`), the Redis of LiveKit and the Valkey of social (a `redis_exporter` container, `metrics.enabled`), and the services
-(`/metrics` on port 9464, never on the API port: branch `feat/service-metrics-scrape`, merge **after** the services release).
+(`/metrics` on port 9464, never on the API port: branch `feat/service-metrics-scrape`, merge **after** the services release), and the Mosquitto
+chat broker (an exporter reading its `$SYS` topics; in `jwt` mode through ONE static account of go-auth's `files` backend that may read `$SYS/#`
+and nothing else, players still go through the `jwt` backend first).
 
 ## Dashboards (`grafana/dashboards`, provisioned by the sidecar)
 
@@ -49,9 +51,25 @@ Edit the JSON in the repository, not in the UI: a change made in Grafana is lost
 - **No alerts for now** (Alertmanager is off). Dashboards only.
 - Test a PromQL/LogQL/TraceQL query on real or synthetic series with the exact names and labels before committing a dashboard.
 
+## Securing the OTLP endpoint without making it heavy
+
+The endpoint takes data from the internet, so treat everything it receives as untrusted, and protect it **at the edge, with cheap in-memory
+layers**. Never validate a player's token on every telemetry request: a client sends one request per signal every 5 to 15 seconds, so that
+would cost CPU in the collector for no real benefit.
+
+1. **TLS** (`websecure` instead of `web`): one handshake per long-lived gRPC connection, negligible.
+2. **A write-only ingest key** (`otelcol.auth.bearer` on the Alloy receiver, sent as a header by the game). It is extractable from a client, so it is a filter against
+   scanners and not authentication; rotate it per build or per environment.
+3. **Rate limit per source IP** at Traefik (`rateLimit` and `inFlightReq` middlewares: an in-memory token bucket, microseconds). Legitimate use is well under 1 request/s.
+4. **An allowlist on the receiver**: keep only the metric names `dyingstar.client.*` / `dyingstar.server.*` and a fixed set of attribute keys
+   (`otelcol.processor.filter` / `transform`). This matters most: a client can send *any* label value, which is a cardinality attack on Prometheus.
+5. **Size and memory guards**: `max_recv_msg_size` on the receiver, `otelcol.processor.memory_limiter`; Loki already has ingestion limits.
+
+Check that Traefik's Gateway API support accepts the middleware as a filter of a `GRPCRoute`; if not, put the limits on a dedicated entrypoint.
+
 ## Known gaps
 
-- The OTLP endpoint is public and has **no authentication or rate limit**; preprod's route is on the plain `web` entrypoint. Fix before opening it widely.
-- Mosquitto has no metrics (in `jwt` mode an exporter cannot read `$SYS`; a failing sidecar would make the pod not Ready).
+- None of the above is applied yet: the OTLP endpoint is public with **no authentication or rate limit**, and preprod's route is on the plain `web` entrypoint.
 - Horizon's `[mesh] state` is parsed from a log line at query time; it should be real metrics (see `services/monitoring/docs`).
 - Services' traces: none yet; the Godot server emits `server.player_spawn`.
+- Loki's retention has been configured but its first deletions only happen after the compactor's first runs (10 minutes) plus the 2 h delete delay.
