@@ -51,6 +51,17 @@ Edit the JSON in the repository, not in the UI: a change made in Grafana is lost
 - **No alerts for now** (Alertmanager is off). Dashboards only.
 - Test a PromQL/LogQL/TraceQL query on real or synthetic series with the exact names and labels before committing a dashboard.
 
+## Traces from the game to Keycloak
+
+The game sends a W3C `traceparent` header on its HTTP calls (the token request, every call to a service) when the span it opened is sampled
+(`traceSampleRatio`). **Traefik** (`tracing.sampleRate: 0`) and **Keycloak** (`tracing-sampler-type: parentbased_always_off`) never sample on their own:
+they record spans only for requests whose header says "sampled", as children of the game's span, and export straight to Tempo (internal traffic, it
+does not go through the public receiver and its allowlist). Result, checked on dev: one trace id holds the Traefik spans and about 80 Keycloak
+spans (the token endpoint, the transactions, the SQL statements, the password hashing). A request marked "not sampled" leaves nothing in Tempo, and
+with no tracing client the cost is nil, even when the observability stack is off.
+
+Services do not take part yet (Express and Rust services have no tracing): the gap in a trace between Traefik and the answer is the service.
+
 ## Securing the OTLP endpoint without making it heavy
 
 The endpoint takes data from the internet, so everything it receives is untrusted. Protection is **at the edge, with cheap in-memory layers**; a

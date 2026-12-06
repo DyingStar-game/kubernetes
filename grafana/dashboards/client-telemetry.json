@@ -2301,7 +2301,7 @@
     {
       "id": 39,
       "type": "row",
-      "title": "Ressources",
+      "title": "Appels aux services (vus par le joueur)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -2313,6 +2313,418 @@
     },
     {
       "id": 40,
+      "type": "stat",
+      "title": "Appels par minute",
+      "description": "Appels du client aux services (social, mission, économie...), tous clients confondus.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 72,
+        "w": 4,
+        "h": 4
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "sum(rate(dyingstar_client_service_seconds_count{build_version=~\"$build_version\",gpu_tier=~\"$gpu_tier\",gpu_vendor=~\"$gpu_vendor\",ram_class=~\"$ram_class\",screen_class=~\"$screen_class\"}[$__rate_interval])) * 60",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 41,
+      "type": "stat",
+      "title": "Latence p95",
+      "description": "95e centile de la durée d'un appel, mesurée côté joueur (réseau, Traefik et service compris).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 72,
+        "w": 4,
+        "h": 4
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.5
+              },
+              {
+                "color": "red",
+                "value": 2
+              }
+            ]
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(dyingstar_client_service_seconds_bucket{build_version=~\"$build_version\",gpu_tier=~\"$gpu_tier\",gpu_vendor=~\"$gpu_vendor\",ram_class=~\"$ram_class\",screen_class=~\"$screen_class\"}[$__rate_interval])))",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 42,
+      "type": "stat",
+      "title": "Échecs d'appel",
+      "description": "Part des appels qui ont échoué (HTTP hors 2xx, ou réseau).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 72,
+        "w": 4,
+        "h": 4
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.02
+              },
+              {
+                "color": "red",
+                "value": 0.1
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "(sum(rate(dyingstar_client_service_seconds_count{build_version=~\"$build_version\",gpu_tier=~\"$gpu_tier\",gpu_vendor=~\"$gpu_vendor\",ram_class=~\"$ram_class\",screen_class=~\"$screen_class\",result=\"failed\"}[$__rate_interval])) or vector(0)) / clamp_min(sum(rate(dyingstar_client_service_seconds_count{build_version=~\"$build_version\",gpu_tier=~\"$gpu_tier\",gpu_vendor=~\"$gpu_vendor\",ram_class=~\"$ram_class\",screen_class=~\"$screen_class\"}[$__rate_interval])), 1e-9)",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "type": "timeseries",
+      "title": "Latence p95 par service (s)",
+      "description": "Du point de vue du joueur : à comparer avec la latence mesurée par Traefik dans le dashboard Plateforme.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 76,
+        "w": 8,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, service) (rate(dyingstar_client_service_seconds_bucket{build_version=~\"$build_version\",gpu_tier=~\"$gpu_tier\",gpu_vendor=~\"$gpu_vendor\",ram_class=~\"$ram_class\",screen_class=~\"$screen_class\"}[$__rate_interval])))",
+          "legendFormat": "{{service}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "type": "timeseries",
+      "title": "Appels par minute et par service",
+      "description": "Charge que les clients font peser sur chaque service.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 76,
+        "w": 8,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "sum by (service) (rate(dyingstar_client_service_seconds_count{build_version=~\"$build_version\",gpu_tier=~\"$gpu_tier\",gpu_vendor=~\"$gpu_vendor\",ram_class=~\"$ram_class\",screen_class=~\"$screen_class\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{service}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "type": "timeseries",
+      "title": "Échecs d'appel par service",
+      "description": "Part des appels en échec, par service.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 76,
+        "w": 8,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "(sum by (service) (rate(dyingstar_client_service_seconds_count{build_version=~\"$build_version\",gpu_tier=~\"$gpu_tier\",gpu_vendor=~\"$gpu_vendor\",ram_class=~\"$ram_class\",screen_class=~\"$screen_class\",result=\"failed\"}[$__rate_interval])) or vector(0)) / clamp_min(sum by (service) (rate(dyingstar_client_service_seconds_count{build_version=~\"$build_version\",gpu_tier=~\"$gpu_tier\",gpu_vendor=~\"$gpu_vendor\",ram_class=~\"$ram_class\",screen_class=~\"$screen_class\"}[$__rate_interval])), 1e-9)",
+          "legendFormat": "{{service}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 46,
+      "type": "table",
+      "title": "Appels lents de bout en bout (traces)",
+      "description": "Appels de plus d'une seconde. En ouvrir un montre le span du client, puis ceux de Traefik et de Keycloak qui en sont les enfants.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "${ds_tempo}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 84,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "tempo",
+            "uid": "${ds_tempo}"
+          },
+          "queryType": "traceql",
+          "query": "{resource.service.name=\"DyingStar\" && (name=\"client.service_call\" || name=\"client.auth_token\") && duration > 1s}",
+          "limit": 20,
+          "tableType": "traces",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 47,
+      "type": "table",
+      "title": "Parcours d'un login (traces)",
+      "description": "Traces du jeton : le client, Traefik et Keycloak (jusqu'aux requêtes SQL) sous un même identifiant de trace.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "${ds_tempo}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 84,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "tempo",
+            "uid": "${ds_tempo}"
+          },
+          "queryType": "traceql",
+          "query": "{resource.service.name=\"DyingStar\" && name=\"client.auth_token\"}",
+          "limit": 20,
+          "tableType": "traces",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 48,
+      "type": "row",
+      "title": "Ressources",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 92,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 49,
       "type": "timeseries",
       "title": "VRAM (MiB)",
       "description": "Mémoire vidéo utilisée : médiane et 95e centile des clients.",
@@ -2322,7 +2734,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 72,
+        "y": 93,
         "w": 8,
         "h": 8
       },
@@ -2370,7 +2782,7 @@
       ]
     },
     {
-      "id": 41,
+      "id": 50,
       "type": "timeseries",
       "title": "Mémoire statique (MiB)",
       "description": "Mémoire du moteur : médiane et 95e centile des clients. Une dérive vers le haut sur une session = une fuite.",
@@ -2380,7 +2792,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 72,
+        "y": 93,
         "w": 8,
         "h": 8
       },
@@ -2428,7 +2840,7 @@
       ]
     },
     {
-      "id": 42,
+      "id": 51,
       "type": "timeseries",
       "title": "Nœuds et nœuds orphelins",
       "description": "Nombre de nœuds dans l'arbre de scène (p95) et nœuds orphelins (p95, doit rester proche de zéro).",
@@ -2438,7 +2850,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 72,
+        "y": 93,
         "w": 8,
         "h": 8
       },
@@ -2486,7 +2898,7 @@
       ]
     },
     {
-      "id": 43,
+      "id": 52,
       "type": "timeseries",
       "title": "Draw calls",
       "description": "Appels de rendu par frame : médiane et 95e centile.",
@@ -2496,7 +2908,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 80,
+        "y": 101,
         "w": 8,
         "h": 8
       },
@@ -2544,7 +2956,7 @@
       ]
     },
     {
-      "id": 44,
+      "id": 53,
       "type": "timeseries",
       "title": "Physique et navigation (ms)",
       "description": "Temps de physique et de navigation par frame, p95 des clients.",
@@ -2554,7 +2966,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 80,
+        "y": 101,
         "w": 8,
         "h": 8
       },
@@ -2602,7 +3014,7 @@
       ]
     },
     {
-      "id": 45,
+      "id": 54,
       "type": "timeseries",
       "title": "Objets physiques actifs",
       "description": "Corps physiques actifs : médiane et 95e centile.",
@@ -2612,7 +3024,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 80,
+        "y": 101,
         "w": 8,
         "h": 8
       },
@@ -2660,20 +3072,20 @@
       ]
     },
     {
-      "id": 46,
+      "id": 55,
       "type": "row",
       "title": "Types de machines",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 88,
+        "y": 109,
         "w": 24,
         "h": 1
       },
       "panels": []
     },
     {
-      "id": 47,
+      "id": 56,
       "type": "bargauge",
       "title": "FPS médian par classe de GPU",
       "description": "Médiane des FPS pour chaque classe de GPU détectée par le jeu (GpuTier).",
@@ -2683,7 +3095,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 89,
+        "y": 110,
         "w": 8,
         "h": 7
       },
@@ -2743,7 +3155,7 @@
       ]
     },
     {
-      "id": 48,
+      "id": 57,
       "type": "bargauge",
       "title": "FPS médian par fabricant",
       "description": "",
@@ -2753,7 +3165,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 89,
+        "y": 110,
         "w": 8,
         "h": 7
       },
@@ -2813,7 +3225,7 @@
       ]
     },
     {
-      "id": 49,
+      "id": 58,
       "type": "bargauge",
       "title": "FPS médian par classe d'écran",
       "description": "",
@@ -2823,7 +3235,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 89,
+        "y": 110,
         "w": 8,
         "h": 7
       },
@@ -2883,7 +3295,7 @@
       ]
     },
     {
-      "id": 50,
+      "id": 59,
       "type": "table",
       "title": "Détail par machine",
       "description": "Une ligne par combinaison classe de GPU / fabricant / RAM / écran, sur la période affichée.",
@@ -2893,7 +3305,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 96,
+        "y": 117,
         "w": 24,
         "h": 9
       },
@@ -2986,20 +3398,20 @@
       ]
     },
     {
-      "id": 51,
+      "id": 60,
       "type": "row",
       "title": "Logs et traces",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 105,
+        "y": 126,
         "w": 24,
         "h": 1
       },
       "panels": []
     },
     {
-      "id": 52,
+      "id": 61,
       "type": "timeseries",
       "title": "Erreurs et warnings du moteur (par minute)",
       "description": "Lignes d'erreur et d'avertissement envoyées par les clients (palier de base, plafonné à 20/s par client).",
@@ -3009,7 +3421,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 106,
+        "y": 127,
         "w": 12,
         "h": 8
       },
@@ -3052,7 +3464,7 @@
       ]
     },
     {
-      "id": 53,
+      "id": 62,
       "type": "logs",
       "title": "Erreurs et warnings récents",
       "description": "Avec fichier, ligne et fonction en attributs. Cliquer une ligne pour voir les détails.",
@@ -3062,7 +3474,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 106,
+        "y": 127,
         "w": 12,
         "h": 8
       },
@@ -3085,7 +3497,7 @@
       ]
     },
     {
-      "id": 54,
+      "id": 63,
       "type": "logs",
       "title": "Fiches machine (client.machine)",
       "description": "Une ligne par activation de la télémétrie : GPU exact, pilote, CPU, RAM, écrans, réglages graphiques. À ouvrir pour le détail que les labels n'ont pas.",
@@ -3095,7 +3507,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 114,
+        "y": 135,
         "w": 12,
         "h": 9
       },
@@ -3118,7 +3530,7 @@
       ]
     },
     {
-      "id": 55,
+      "id": 64,
       "type": "logs",
       "title": "Résumés de performance (client.perf)",
       "description": "Un résumé toutes les 30 s par client : percentiles de frame, hitchs, mémoire.",
@@ -3128,7 +3540,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 114,
+        "y": 135,
         "w": 12,
         "h": 9
       },
@@ -3151,7 +3563,7 @@
       ]
     },
     {
-      "id": 56,
+      "id": 65,
       "type": "table",
       "title": "Traces récentes",
       "description": "Spans échantillonnés des clients (traceSampleRatio). Ouvrir une trace pour voir sa durée et ses attributs.",
@@ -3161,7 +3573,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 123,
+        "y": 144,
         "w": 24,
         "h": 8
       },
