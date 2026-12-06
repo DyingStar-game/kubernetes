@@ -85,6 +85,11 @@ applicationObservability:
   enabled: true
   # Les métriques d'application vont au récepteur OTLP de Prometheus, pas au remote write.
   destinations: [prometheus-otlp, loki, tempo]
+  processors:
+    k8sattributes:
+      # Clients connect from outside the cluster: k8sattributes would stamp their logs and metrics with the namespace and
+      # pod of whatever relayed the connection (Traefik). Pass the signals through untouched.
+      passthrough: true
   collector: receiver
   receivers:
     otlp:

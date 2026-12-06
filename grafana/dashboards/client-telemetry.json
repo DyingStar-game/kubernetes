@@ -1593,7 +1593,7 @@
             "type": "loki",
             "uid": "${ds_loki}"
           },
-          "expr": "sum by (detected_level) (count_over_time({service_name=\"DyingStar\"} | detected_level=~\"error|warn|warning|critical\" [1m]))",
+          "expr": "sum by (detected_level) (count_over_time({service_name=\"GameEngine/DyingStar\"} | detected_level=~\"error|warn|warning|critical\" [1m]))",
           "legendFormat": "{{detected_level}}",
           "refId": "A"
         }
@@ -1626,7 +1626,7 @@
             "type": "loki",
             "uid": "${ds_loki}"
           },
-          "expr": "{service_name=\"DyingStar\"} | detected_level=~\"error|warn|warning|critical\"",
+          "expr": "{service_name=\"GameEngine/DyingStar\"} | detected_level=~\"error|warn|warning|critical\"",
           "legendFormat": "",
           "refId": "A"
         }
@@ -1659,7 +1659,7 @@
             "type": "loki",
             "uid": "${ds_loki}"
           },
-          "expr": "{service_name=\"DyingStar\"} |= \"machine and settings\"",
+          "expr": "{service_name=\"GameEngine/DyingStar\"} |= \"machine and settings\"",
           "legendFormat": "",
           "refId": "A"
         }
@@ -1692,7 +1692,7 @@
             "type": "loki",
             "uid": "${ds_loki}"
           },
-          "expr": "{service_name=\"DyingStar\"} |= \"performance summary\"",
+          "expr": "{service_name=\"GameEngine/DyingStar\"} |= \"performance summary\"",
           "legendFormat": "",
           "refId": "A"
         }
