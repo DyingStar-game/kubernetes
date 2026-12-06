@@ -90,12 +90,69 @@ applicationObservability:
       # Clients connect from outside the cluster: k8sattributes would stamp their logs and metrics with the namespace and
       # pod of whatever relayed the connection (Traefik). Pass the signals through untouched.
       passthrough: true
+    # Garde-fou mémoire du récepteur : au-delà, il refuse de nouvelles données au lieu de grossir (il n'a pas de limite de conteneur).
+    memoryLimiter:
+      enabled: true
+      checkInterval: 1s
+      limit: 400MiB
   collector: receiver
   receivers:
     otlp:
       grpc:
         enabled: true
         port: 4317
+        # Un lot légitime tient en quelques centaines de Ko (512 lignes de log, 11 histogrammes) : 1 MiB laisse de la marge.
+        maxReceivedMessageSize: 1MiB
       http:
         enabled: true
         port: 4318
+        maxRequestBodySize: 1MiB
+
+  # ─── Liste blanche : ce récepteur est public, donc tout ce qu'il reçoit est non fiable ─────────────────────────────────────
+  # Un client peut envoyer n'importe quel nom de métrique, n'importe quelle clé et n'importe quelle valeur d'attribut : c'est une
+  # attaque de cardinalité sur Prometheus (labels promus) et sur Loki (labels de flux). On ne garde donc que ce que le jeu envoie,
+  # et toute valeur hors de l'ensemble connu devient "other". Quand un nouveau label légitime apparaît côté jeu, l'ajouter ICI.
+  # (OTTL ; aucune barre oblique inverse dans les expressions : le chart les réécrit.)
+  metrics:
+    filters:
+      metric:
+        - 'resource.attributes["service.name"] != "DyingStar"'
+        - 'not(IsMatch(name, "^dyingstar[.](client|server)[.]"))'
+    transforms:
+      resource: &resource_allowlist
+        - 'keep_keys(attributes, ["service.name", "service.namespace", "service.instance.id", "origin", "environment", "build.version", "os.name", "gpu.vendor", "gpu.tier", "gpu.integrated", "render.method", "ram.class", "cpu.class", "screen.class", "telemetry.sdk.name", "telemetry.sdk.language", "telemetry.sdk.version"])'
+        - 'set(attributes["service.namespace"], "other") where attributes["service.namespace"] != nil and not IsMatch(String(attributes["service.namespace"]), "^GameEngine$")'
+        - 'set(attributes["service.instance.id"], "other") where attributes["service.instance.id"] != nil and not IsMatch(String(attributes["service.instance.id"]), "^[a-z0-9][a-z0-9-]{0,62}$")'
+        - 'set(attributes["origin"], "other") where attributes["origin"] != nil and not IsMatch(String(attributes["origin"]), "^(client|server)$")'
+        - 'set(attributes["environment"], "other") where attributes["environment"] != nil and not IsMatch(String(attributes["environment"]), "^(dev|preprod|prod|test)$")'
+        - 'set(attributes["build.version"], "other") where attributes["build.version"] != nil and not IsMatch(String(attributes["build.version"]), "^.{1,64}$")'
+        - 'set(attributes["os.name"], "other") where attributes["os.name"] != nil and not IsMatch(String(attributes["os.name"]), "^(Linux|Windows|macOS|Android|iOS|Web|FreeBSD|NetBSD|OpenBSD|BSD)$")'
+        - 'set(attributes["gpu.vendor"], "other") where attributes["gpu.vendor"] != nil and not IsMatch(String(attributes["gpu.vendor"]), "^(nvidia|amd|intel|apple|other)$")'
+        - 'set(attributes["gpu.tier"], "other") where attributes["gpu.tier"] != nil and not IsMatch(String(attributes["gpu.tier"]), "^(low|medium|high|ultra)$")'
+        - 'set(attributes["gpu.integrated"], "other") where attributes["gpu.integrated"] != nil and not IsMatch(String(attributes["gpu.integrated"]), "^(true|false)$")'
+        - 'set(attributes["render.method"], "other") where attributes["render.method"] != nil and not IsMatch(String(attributes["render.method"]), "^(forward_plus|mobile|gl_compatibility|dummy)$")'
+        - 'set(attributes["ram.class"], "other") where attributes["ram.class"] != nil and not IsMatch(String(attributes["ram.class"]), "^(<8|8-16|16-32|32[+])$")'
+        - 'set(attributes["cpu.class"], "other") where attributes["cpu.class"] != nil and not IsMatch(String(attributes["cpu.class"]), "^(<=4|5-8|9-16|17[+])$")'
+        - 'set(attributes["screen.class"], "other") where attributes["screen.class"] != nil and not IsMatch(String(attributes["screen.class"]), "^(<=800p|1080p|1440p|4k[+])$")'
+      datapoint:
+        - 'keep_keys(attributes, ["state", "stage", "result", "http_status", "close_kind", "close_code", "is_npc"])'
+        - 'set(attributes["state"], "other") where attributes["state"] != nil and not IsMatch(String(attributes["state"]), "^(UNIVERSE_MENU|GAME_MENU|PAUSE_MENU|PLAYING|SERVER_UNIVERS_CREATION|SERVER_PLAYING|TROLL|CONNEXION_ERROR|NONE|UNKNOWN)$")'
+        - 'set(attributes["stage"], "other") where attributes["stage"] != nil and not IsMatch(String(attributes["stage"]), "^[%][%][A-Z_]{1,40}$")'
+        - 'set(attributes["result"], "other") where attributes["result"] != nil and not IsMatch(String(attributes["result"]), "^(ok|failed|start_failed|cancelled)$")'
+        - 'set(attributes["http_status"], "other") where attributes["http_status"] != nil and not IsMatch(String(attributes["http_status"]), "^[0-9]{3}$")'
+        - 'set(attributes["close_kind"], "other") where attributes["close_kind"] != nil and not IsMatch(String(attributes["close_kind"]), "^[A-Za-z_]{1,24}$")'
+        - 'set(attributes["close_code"], "other") where attributes["close_code"] != nil and not IsMatch(String(attributes["close_code"]), "^[0-9]{1,5}$")'
+        - 'set(attributes["is_npc"], "other") where attributes["is_npc"] != nil and not IsMatch(String(attributes["is_npc"]), "^(true|false)$")'
+  logs:
+    filters:
+      log_record:
+        - 'resource.attributes["service.name"] != "DyingStar"'
+    transforms:
+      resource: *resource_allowlist
+  traces:
+    filters:
+      span:
+        - 'resource.attributes["service.name"] != "DyingStar"'
+        - 'not(IsMatch(name, "^(client|server)[.][a-z_]{1,40}$"))'
+    transforms:
+      resource: *resource_allowlist
