@@ -55,6 +55,9 @@ spec:
             - name: websocket
               containerPort: {{ .Values.service.wsPort }}
               protocol: TCP
+            - name: metrics
+              containerPort: 9464
+              protocol: TCP
           env:
             - name: POSTGRES_HOST
               value: "{{ if .Values.database.host }}{{ .Values.database.host }}{{ else }}{{ include "service-resourcesDynamic.fullname" . }}-postgresql{{ end }}"
