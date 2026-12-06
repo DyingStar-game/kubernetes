@@ -1460,7 +1460,7 @@
     {
       "id": 28,
       "type": "row",
-      "title": "Jeu (Horizon, via service-monitoring)",
+      "title": "Keycloak (authentification)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -1473,8 +1473,8 @@
     {
       "id": 29,
       "type": "stat",
-      "title": "Joueurs connectés",
-      "description": "Joueurs connectés à Horizon.",
+      "title": "Échecs de login (1 h)",
+      "description": "Tentatives de connexion refusées sur la dernière heure (mauvais mot de passe, utilisateur inconnu...). Limite de Prometheus : le tout premier échec de chaque cause n'est pas compté, une série n'existant pas avant.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds_prom}"
@@ -1509,6 +1509,14 @@
               {
                 "color": "green",
                 "value": null
+              },
+              {
+                "color": "orange",
+                "value": 5
+              },
+              {
+                "color": "red",
+                "value": 30
               }
             ]
           },
@@ -1522,7 +1530,7 @@
             "type": "prometheus",
             "uid": "${ds_prom}"
           },
-          "expr": "sum(horizon_players_connected)",
+          "expr": "(sum(increase(keycloak_user_events_total{event=\"login\",error!=\"\"}[1h])) or vector(0))",
           "legendFormat": "",
           "refId": "A"
         }
@@ -1531,8 +1539,8 @@
     {
       "id": 30,
       "type": "stat",
-      "title": "Serveurs Godot actifs",
-      "description": "Serveurs de jeu enregistrés auprès d'Horizon.",
+      "title": "Logins réussis (1 h)",
+      "description": "Connexions réussies sur la dernière heure.",
       "datasource": {
         "type": "prometheus",
         "uid": "${ds_prom}"
@@ -1580,7 +1588,7 @@
             "type": "prometheus",
             "uid": "${ds_prom}"
           },
-          "expr": "sum(horizon_godot_servers_active)",
+          "expr": "(sum(increase(keycloak_user_events_total{event=\"login\",error=\"\"}[1h])) or vector(0))",
           "legendFormat": "",
           "refId": "A"
         }
@@ -1588,6 +1596,547 @@
     },
     {
       "id": 31,
+      "type": "stat",
+      "title": "Taux d'échec de login",
+      "description": "Part des tentatives de la dernière heure qui ont échoué.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 45,
+        "w": 4,
+        "h": 4
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.2
+              },
+              {
+                "color": "red",
+                "value": 0.5
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "(sum(increase(keycloak_user_events_total{event=\"login\",error!=\"\"}[1h])) or vector(0)) / clamp_min((sum(increase(keycloak_user_events_total{event=\"login\"}[1h])) or vector(0)), 1)",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "type": "stat",
+      "title": "Latence p95",
+      "description": "95e centile de la durée des requêtes Keycloak.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 45,
+        "w": 4,
+        "h": 4
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.5
+              },
+              {
+                "color": "red",
+                "value": 2
+              }
+            ]
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job=\"keycloak\"}[$__rate_interval])))",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "type": "stat",
+      "title": "Erreurs 5xx (1 h)",
+      "description": "Réponses 5xx de Keycloak sur la dernière heure.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 45,
+        "w": 4,
+        "h": 4
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "(sum(increase(http_server_requests_seconds_count{job=\"keycloak\",status=~\"5..\"}[1h])) or vector(0))",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "type": "stat",
+      "title": "Mémoire JVM",
+      "description": "Mémoire utilisée par la JVM de Keycloak.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 45,
+        "w": 4,
+        "h": 4
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "sum(jvm_memory_used_bytes{job=\"keycloak\"})",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "type": "timeseries",
+      "title": "Logins par résultat (par minute)",
+      "description": "Réussis et échoués.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 49,
+        "w": 8,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "(sum(rate(keycloak_user_events_total{event=\"login\",error=\"\"}[$__rate_interval])) or vector(0)) * 60",
+          "legendFormat": "réussis",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "(sum(rate(keycloak_user_events_total{event=\"login\",error!=\"\"}[$__rate_interval])) or vector(0)) * 60",
+          "legendFormat": "échoués",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "type": "timeseries",
+      "title": "Échecs de login par cause",
+      "description": "error = user_not_found, invalid_user_credentials, user_disabled...",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 49,
+        "w": 8,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "sum by (error) (increase(keycloak_user_events_total{event=\"login\",error!=\"\"}[$__rate_interval]))",
+          "legendFormat": "{{error}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "type": "timeseries",
+      "title": "Requêtes Keycloak par résultat",
+      "description": "Par outcome Micrometer (SUCCESS, CLIENT_ERROR, SERVER_ERROR...).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 49,
+        "w": 8,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "sum by (outcome) (rate(http_server_requests_seconds_count{job=\"keycloak\"}[$__rate_interval]))",
+          "legendFormat": "{{outcome}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "type": "row",
+      "title": "Jeu (Horizon, via service-monitoring)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 57,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 39,
+      "type": "stat",
+      "title": "Joueurs connectés",
+      "description": "Joueurs connectés à Horizon.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 58,
+        "w": 4,
+        "h": 4
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "sum(horizon_players_connected)",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 40,
+      "type": "stat",
+      "title": "Serveurs Godot actifs",
+      "description": "Serveurs de jeu enregistrés auprès d'Horizon.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds_prom}"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 58,
+        "w": 4,
+        "h": 4
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${ds_prom}"
+          },
+          "expr": "sum(horizon_godot_servers_active)",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 41,
       "type": "stat",
       "title": "Authentifications (1 h)",
       "description": "Authentifications réussies sur la dernière heure.",
@@ -1597,7 +2146,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 45,
+        "y": 58,
         "w": 4,
         "h": 4
       },
@@ -1645,7 +2194,7 @@
       ]
     },
     {
-      "id": 32,
+      "id": 42,
       "type": "stat",
       "title": "Objets créés (1 h)",
       "description": "Objets créés dans Horizon sur la dernière heure.",
@@ -1655,7 +2204,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 45,
+        "y": 58,
         "w": 4,
         "h": 4
       },
@@ -1703,7 +2252,7 @@
       ]
     },
     {
-      "id": 33,
+      "id": 43,
       "type": "timeseries",
       "title": "Joueurs et serveurs actifs",
       "description": "Évolution des joueurs connectés et des serveurs Godot.",
@@ -1713,7 +2262,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 49,
+        "y": 62,
         "w": 12,
         "h": 8
       },
@@ -1761,7 +2310,7 @@
       ]
     },
     {
-      "id": 34,
+      "id": 44,
       "type": "timeseries",
       "title": "Connexions et déconnexions (par minute)",
       "description": "Débit de connexions et de déconnexions de joueurs.",
@@ -1771,7 +2320,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 49,
+        "y": 62,
         "w": 12,
         "h": 8
       },
