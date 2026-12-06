@@ -16,12 +16,24 @@ collectors:
 destinations:
   prometheus:
     type: prometheus
-    url: http://prometheus-server.observability.svc.cluster.local:80/api/v1/push
+    # Remote write de Prometheus (récepteur activé par server.extraFlags dans prometheus/values-preprod.yaml). Ce n'était
+    # pas /api/v1/push : cette route n'existe pas dans Prometheus (404, données jetées).
+    url: http://prometheus-server.observability.svc.cluster.local:80/api/v1/write
 
   loki:
     type: loki
     # URL de push pour Loki (port 80 de la gateway Loki)
     url: http://loki.observability.svc.cluster.local:3100/loki/api/v1/push
+
+  # Métriques des APPLICATIONS (clients Godot, services) : envoyées en OTLP au récepteur natif de Prometheus, qui sait
+  # additionner les deltas et promouvoir des attributs en labels. Les métriques du cluster restent sur `prometheus`.
+  prometheus-otlp:
+    type: otlp
+    metrics: { enabled: true }
+    logs:    { enabled: false }
+    traces:  { enabled: false }
+    protocol: http
+    url: http://prometheus-server.observability.svc.cluster.local:80/api/v1/otlp
 
   tempo:
     type: otlp
@@ -29,7 +41,9 @@ destinations:
     logs:    { enabled: false }
     traces:  { enabled: true }
     protocol: http
-    url: http://tempo.observability.svc.cluster.local:4318/v1/traces
+    # URL de BASE : l'exporteur OTLP/HTTP ajoute lui-même /v1/traces (avec /v1/traces ici, la requête partait sur
+    # .../v1/traces/v1/traces : 404, traces jetées).
+    url: http://tempo.observability.svc.cluster.local:4318
 
 # Activation et configuration de la collecte
 # Collecte des Pods annotés `k8s.grafana.com/scrape` : désactivée. La destination
@@ -43,6 +57,7 @@ annotationAutodiscovery:
 
 clusterMetrics:
   enabled: true
+  destinations: [prometheus]
   collector: metrics-collector # References the collector defined above
 
 podLogsViaLoki:
@@ -51,6 +66,7 @@ podLogsViaLoki:
 
 nodeMetrics:
   enabled: true
+  destinations: [prometheus]
   collector: metrics-collector
 
 nodeLogs:
@@ -67,6 +83,13 @@ telemetryServices:
     
 applicationObservability:
   enabled: true
+  # Les métriques d'application vont au récepteur OTLP de Prometheus, pas au remote write.
+  destinations: [prometheus-otlp, loki, tempo]
+  processors:
+    k8sattributes:
+      # Les clients se connectent depuis l'extérieur du cluster : k8sattributes estamperait leurs logs et métriques avec
+      # le namespace et le pod de ce qui a relayé la connexion (Traefik). On laisse passer les signaux tels quels.
+      passthrough: true
   collector: receiver
   receivers:
     otlp:

@@ -24,6 +24,11 @@ server:
     # https://ingest.dyingstar-game.space:4443/api/v1/write, see
     # k8s-monitoring/preprod/manifests/ingest-prod.yaml).
     - web.enable-remote-write-receiver
+    # Application metrics of the clients and services, on /api/v1/otlp.
+    - web.enable-otlp-receiver
+    # Clients send their histograms as deltas: Prometheus sums them into cumulative series, one per
+    # combination of bounded labels (all the players of one machine class accumulate together).
+    - enable-feature=otlp-deltatocumulative
   tsdb:
     # Alloy keeps up to 8h of samples in its WAL while the link to the house
     # is down; accept them when they arrive late instead of dropping them.
@@ -35,3 +40,20 @@ server:
     limits:
       cpu: "500m"
       memory: "1Gi"
+
+# Attributs de ressource OTLP promus en labels : UNIQUEMENT des valeurs bornées (voir Obs.machine_attributes côté jeu).
+# Tout le reste (modèle de GPU, pilote, session...) reste dans target_info ou dans les logs.
+serverFiles:
+  prometheus.yml:
+    otlp:
+      promote_resource_attributes:
+        - build.version
+        - os.name
+        - gpu.vendor
+        - gpu.tier
+        - gpu.integrated
+        - render.method
+        - ram.class
+        - cpu.class
+        - screen.class
+        - origin
