@@ -7,6 +7,23 @@ loki:
   storage:
     type: filesystem
 
+  # Rétention : sans `compactor.retention_enabled`, `retention_period` ne supprime rien. Les logs de plus de 72h sont effacés
+  # par le compacteur (avec un délai de suppression de 2 h). Dimensionnement : voir kubernetes/OBSERVABILITY.md.
+  limits_config:
+    retention_period: 72h
+    # Protège Loki d'un client qui inonde (télémétrie du jeu) : débit moyen et rafale par tenant, et par flux.
+    ingestion_rate_mb: 8
+    ingestion_burst_size_mb: 16
+    per_stream_rate_limit: 3MB
+    per_stream_rate_limit_burst: 10MB
+  compactor:
+    working_directory: /var/loki/compactor
+    retention_enabled: true
+    delete_request_store: filesystem
+  # Loki journalisait chacune de ses requêtes en `info` (≈ 24 Mo par heure, le premier producteur de logs de la pile).
+  server:
+    log_level: warn
+
   schemaConfig:
     configs:
       - from: "2024-01-01"
