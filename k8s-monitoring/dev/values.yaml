@@ -135,7 +135,7 @@ applicationObservability:
         - 'set(attributes["cpu.class"], "other") where attributes["cpu.class"] != nil and not IsMatch(String(attributes["cpu.class"]), "^(<=4|5-8|9-16|17[+])$")'
         - 'set(attributes["screen.class"], "other") where attributes["screen.class"] != nil and not IsMatch(String(attributes["screen.class"]), "^(<=800p|1080p|1440p|4k[+])$")'
       datapoint:
-        - 'keep_keys(attributes, ["state", "stage", "result", "http_status", "close_kind", "close_code", "is_npc"])'
+        - 'keep_keys(attributes, ["state", "stage", "result", "http_status", "close_kind", "close_code", "is_npc", "reason"])'
         - 'set(attributes["state"], "other") where attributes["state"] != nil and not IsMatch(String(attributes["state"]), "^(UNIVERSE_MENU|GAME_MENU|PAUSE_MENU|PLAYING|SERVER_UNIVERS_CREATION|SERVER_PLAYING|TROLL|CONNEXION_ERROR|NONE|UNKNOWN)$")'
         - 'set(attributes["stage"], "other") where attributes["stage"] != nil and not IsMatch(String(attributes["stage"]), "^[%][%][A-Z_]{1,40}$")'
         - 'set(attributes["result"], "other") where attributes["result"] != nil and not IsMatch(String(attributes["result"]), "^(ok|failed|start_failed|cancelled)$")'
@@ -143,6 +143,7 @@ applicationObservability:
         - 'set(attributes["close_kind"], "other") where attributes["close_kind"] != nil and not IsMatch(String(attributes["close_kind"]), "^[A-Za-z_]{1,24}$")'
         - 'set(attributes["close_code"], "other") where attributes["close_code"] != nil and not IsMatch(String(attributes["close_code"]), "^[0-9]{1,5}$")'
         - 'set(attributes["is_npc"], "other") where attributes["is_npc"] != nil and not IsMatch(String(attributes["is_npc"]), "^(true|false)$")'
+        - 'set(attributes["reason"], "other") where attributes["reason"] != nil and not IsMatch(String(attributes["reason"]), "^(unknown_handle|stale_epoch|stale_seq|stale_seq_repeat|stale_seq_late|stale_seq_other_event|stale_seq_move_unseen|unknown_event|bad_payload)$")'
   logs:
     filters:
       log_record:
