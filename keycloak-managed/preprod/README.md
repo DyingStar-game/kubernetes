@@ -146,6 +146,24 @@ done
 > Ces Secrets ne sont pas liés à Keycloak : ils portent un secret partagé entre
 > services, pas une identité `client_credentials`.
 
+## Supervision externe (Zabbix → Cachet)
+
+Le serveur Zabbix (`monitoring.dyingstar-game.com`) vérifie ce Keycloak **depuis
+l'extérieur du cluster**, puis met à jour le composant « Authentification »
+de [status.dyingstar-game.com](https://status.dyingstar-game.com). Les
+templates, le webhook Cachet et le reste de la configuration sont décrits dans
+[`zabbix/README.md`](../../zabbix/README.md).
+
+- `https://auth-preprod.dyingstar-game.com/health/ready` : santé de Keycloak, y compris celle de la base.
+  C'est l'interface de management (port 9000), publiée par la règle `/health`
+  de `05-httproute.yaml`. Le Middleware `keycloak-health-allowlist`
+  (`09-admin-allowlist.yaml`) n'autorise que Zabbix (94.76.229.155) et la
+  maison ; tout autre client reçoit 403. `/metrics` n'est pas publié.
+- `https://auth-preprod.dyingstar-game.com/realms/dyingstar/.well-known/openid-configuration` : vérifie
+  que le service répond publiquement (DNS, certificat, issuer).
+
+Si l'IP du serveur Zabbix change, mettez à jour `keycloak-health-allowlist`.
+
 ## Ordre de réconciliation (sync-waves)
 
 1. `-1` : Cluster CNPG `keycloak-db` (le Secret DB doit déjà exister).

@@ -45,6 +45,24 @@ spec:
       backendRefs:
         - name: keycloak
           port: 8080
+    # Santé (`/health`, `/health/live`, `/health/ready`, `/health/started`) pour
+    # la supervision externe (Zabbix → status.dyingstar-game.com) : interface de
+    # management, port 9000, filtrée par IP source (09-admin-allowlist.yaml,
+    # `keycloak-health-allowlist`). Seul `/health` est publié : `/metrics`, sur le
+    # même port, reste interne.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /health
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: keycloak-health-allowlist
+      backendRefs:
+        - name: keycloak
+          port: 9000
     - matches:
         - path:
             type: PathPrefix
