@@ -52,6 +52,10 @@ ports:
     port: 443
     transport:
       respondingTimeouts:
+        # Harbor: pushes of large layers (game server images) take longer
+        # than the 60s default read timeout (same as traefik-node2).
+        readTimeout: 0
+        writeTimeout: 0
         idleTimeout: 3600s
 
 # Binding 80/443 in the host network namespace needs NET_BIND_SERVICE, and file
@@ -95,7 +99,20 @@ gateway:
       protocol: HTTP
       namespacePolicy:
         from: All
-    # One HTTPS listener per public hostname, added with the apps (Harbor next).
+    # One HTTPS listener per public hostname, added with the apps.
+    # Harbor (harbor/manifests-prod/). The Secret was seeded with the
+    # certificate traefik-node2 had obtained, so it is valid before the DNS
+    # moves from node2 to 213; cert-manager renews it afterwards.
+    harbor:
+      port: 443
+      protocol: HTTPS
+      hostname: "harbor.dyingstar-game.space"
+      namespacePolicy:
+        from: All
+      mode: Terminate
+      certificateRefs:
+        - kind: Secret
+          name: harbor-tls
 
 log:
   level: INFO
