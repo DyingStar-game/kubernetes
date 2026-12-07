@@ -1,0 +1,31 @@
+# Restreint l'administration de Keycloak (console et API d'admin `/admin`, realm
+# `master` `/realms/master`) à quelques adresses source. Le realm des joueurs
+# (`/realms/dyingstar`) et les ressources statiques restent publics.
+#
+# Référencé par les règles `/admin` et `/realms/master` de 05-httproute.yaml
+# (filtre `ExtensionRef`, résolu par le provider kubernetesCRD de Traefik, qui
+# doit vivre dans le même namespace que la route).
+#
+# Adresse vue par Traefik : sur le cluster prod, Traefik tourne dans le réseau
+# hôte de dyingstarnode3/4 (traefik/values-prod.yaml) et reçoit les clients
+# d'Internet avec leur vraie IP. Depuis la maison, tout sort par OPNsense avec
+# l'IP publique de la maison : c'est elle qui autorise les PC de l'admin (pas
+# de réflexion NAT ici, contrairement à la preprod). Ne pas passer à une
+# stratégie `ipStrategy` lisant X-Forwarded-For : le client pourrait la forger.
+#
+# Les composants du cluster qui parlent à l'API d'admin (opérateur, jobs de
+# bootstrap) passent par le Service `keycloak:8080`, jamais par cette route :
+# ce filtre ne les concerne pas.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: keycloak-admin-allowlist
+  namespace: dyingstar-prod
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  ipAllowList:
+    sourceRange:
+      # IP publique de la maison (dynamique : à mettre à jour si elle change,
+      # comme l'alias `prod_nodes` côté OPNsense et l'ingest de télémétrie).
+      - 46.231.240.213/32
