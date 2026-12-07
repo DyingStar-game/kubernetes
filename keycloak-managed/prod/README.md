@@ -46,6 +46,24 @@ la preprod. OAuth2 → Redirects :
 Le job PostSync `07-discord-bootstrap-job.yaml` configure le provider à partir
 du Secret `keycloak-discord`.
 
+## Supervision externe (Zabbix → Cachet)
+
+Le serveur Zabbix (`monitoring.dyingstar-game.com`) vérifie ce Keycloak **depuis
+l'extérieur du cluster**, puis met à jour le composant « Authentification »
+de [status.dyingstar-game.com](https://status.dyingstar-game.com). Les
+templates, le webhook Cachet et le reste de la configuration sont décrits dans
+[`zabbix/README.md`](../../zabbix/README.md).
+
+- `https://auth.dyingstar-game.com/health/ready` : santé de Keycloak, y compris celle de la base.
+  C'est l'interface de management (port 9000), publiée par la règle `/health`
+  de `05-httproute.yaml`. Le Middleware `keycloak-health-allowlist`
+  (`09-admin-allowlist.yaml`) n'autorise que Zabbix (94.76.229.155) et la
+  maison ; tout autre client reçoit 403. `/metrics` n'est pas publié.
+- `https://auth.dyingstar-game.com/realms/dyingstar/.well-known/openid-configuration` : vérifie
+  que le service répond publiquement (DNS, certificat, issuer).
+
+Si l'IP du serveur Zabbix change, mettez à jour `keycloak-health-allowlist`.
+
 ## Secrets hors bande
 
 Créés **à la main** dans `dyingstar-prod` avant le premier sync, **jamais**
