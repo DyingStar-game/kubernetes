@@ -60,7 +60,11 @@ Test it without touching DNS:
    if a renewal failed before the DNS switch, trigger it again
    (`cmctl renew -n traefik harbor-tls`).
 8. Read-only is copied with the DB: switch it off on the **prod** Harbor.
-9. Home cluster: delete the `harbor` app, then traefik-node2 and node2-dns
+9. GitHub Actions runners (ARC, manual Helm releases, not in this repo):
+   move them to dyingstarnode4 while they are idle, following
+   `../github-runner/values/node4-prod/README.md`. This was already tried
+   from 2026-12-01 to 12-07: the CI worked on node4.
+10. Home cluster: delete the `harbor` app, then traefik-node2 and node2-dns
    (step 7 of the prod plan).
 
 Rollback before step 5: nothing to do (node2 untouched apart from
