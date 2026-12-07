@@ -23,7 +23,17 @@ nodeSelector:
   kubernetes.io/hostname: dyingstarnode1
 tolerations: []
 
-# ─── Destination: static NFS PV on TrueNAS ─────────────────────────────────────
+# ─── Destination ───────────────────────────────────────────────────────────────
+# nfs:  the dumps are written straight into a static NFS PV on TrueNAS
+#       (`truenas` below). For clusters on the home LAN.
+# sftp: the dumps are written to an emptyDir, then a second container pushes
+#       them to TrueNAS over SFTP (`sftp` below) and prunes the remote copies
+#       older than keepDays. For the prod cluster: no NFS mount through the
+#       WireGuard tunnel (a hard mount can hang processes when the home link
+#       drops; here a cut only fails the Job). PostgreSQL only.
+destination: nfs
+
+# ─── Destination nfs: static NFS PV on TrueNAS ────────────────────────────────
 truenas:
   server: "192.168.20.68"
   # One sub-directory per namespace of the db-backups dataset — set per env.
@@ -39,6 +49,26 @@ truenas:
     - wsize=1048576
     - timeo=600
     - retrans=2
+
+# ─── Destination sftp: rclone over SFTP to TrueNAS ─────────────────────────────
+sftp:
+  host: "192.168.20.68"
+  user: etcd-backup
+  # Remote directory for this release (dumps land in <path>/postgresql/...).
+  path: ""
+  # Secret (same namespace) with `id_ed25519` (private key) and `known_hosts`
+  # (`ssh-keyscan -t ed25519 <host>`). Created out of band, never committed.
+  secretName: db-backup-sftp
+  image:
+    repository: docker.io/rclone/rclone
+    tag: "1.76.0"
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
 
 # ─── PostgreSQL (pg_dump -Fc) ──────────────────────────────────────────────────
 postgres:

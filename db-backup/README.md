@@ -12,6 +12,7 @@ written to a TrueNAS NFS dataset whose ZFS snapshots keep the history.
 |---|---|---|---|
 | `db-backup` + `values-preprod.yaml` | `dyingstar-preprod` | ArgoCD `argocd/preprod/infra/db-backup-app.yaml` | 9 CNPG clusters, `service-resourcesdynamic-postgresql`, ScyllaDB keyspace `dyingstar` |
 | `db-backup` + `values-dev-shared.yaml` | `dyingstar-dev-shared` | ArgoCD (`argocd/preprod/infra/db-backup-dev-shared-app.yaml`) | PostGIS `planets` (+ roles), Keycloak `keycloak` |
+| `db-backup` + `values-prod.yaml` (cluster `dyingstar-prod`) | `dyingstar-prod` | ArgoCD prod `argocd/prod/infra/db-backup-app.yaml` | Keycloak `keycloak` (prod), **SFTP** mode (§ Destination sftp) |
 
 ## Layout on the NAS
 
@@ -174,3 +175,25 @@ kubectl -n dyingstar-dev-shared exec -i deploy/dev-services-postgis -- \
    kubectl -n dyingstar-preprod exec deploy/service-persistence-scylladb -c scylladb -- \
      nodetool refresh dyingstar items
    ```
+
+## Destination sftp (prod cluster)
+
+The prod cluster is not on the home LAN: an NFS mount would cross the
+WireGuard tunnel, and a hard mount can hang processes on a prod node when the
+home link drops. With `destination: sftp`:
+
+- `pg-dump` runs as an **init container** and writes into an emptyDir (same
+  script, same `pg_restore --list` check);
+- the `ship` container (rclone) copies `postgresql/` to `<sftp.path>/postgresql/`
+  on TrueNAS, then deletes the remote dumps older than `keepDays`;
+- a cut tunnel only fails the Job (connect timeout 15 s); a failed dump fails
+  the init container, so nothing is shipped that day;
+- no PV/PVC is rendered; ScyllaDB is not supported in this mode (render fails).
+
+TrueNAS side (once): directory `/mnt/storage1/dyingstar/db-backups/prod`,
+owned by the SFTP user `etcd-backup` (the etcd backup's user, see
+`cluster-prod/etcd-backup/README.md`), inside the `db-backups` dataset so the
+daily snapshot at 20:00 covers it. Secret `db-backup-sftp` in the release
+namespace (keys `id_ed25519`, `known_hosts`), copied from
+`kube-system/etcd-backup-sftp` on the prod cluster, never committed.
+

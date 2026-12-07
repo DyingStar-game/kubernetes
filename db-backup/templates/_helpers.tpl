@@ -74,9 +74,35 @@ tolerations:
   {{- toYaml . | nindent 2 }}
 {{- end }}
 volumes:
+  {{- if eq .Values.destination "sftp" }}
+  # Scratch space for the dumps; the `ship` container pushes them to TrueNAS.
+  - name: backup
+    emptyDir: {}
+  - name: sftp
+    secret:
+      secretName: {{ .Values.sftp.secretName }}
+      defaultMode: 0400
+  {{- else }}
   - name: backup
     persistentVolumeClaim:
       claimName: {{ include "db-backup.pvcName" . }}
+  {{- end }}
+{{- end }}
+
+{{/*
+Fails the render on an unknown destination, or on a feature the sftp mode
+does not support.
+*/}}
+{{- define "db-backup.checkDestination" -}}
+{{- if not (has .Values.destination (list "nfs" "sftp")) }}
+{{- fail (printf "destination must be nfs or sftp, got %q" .Values.destination) }}
+{{- end }}
+{{- if and (eq .Values.destination "sftp") .Values.scylla.enabled }}
+{{- fail "destination sftp supports PostgreSQL only: set scylla.enabled=false" }}
+{{- end }}
+{{- if and (eq .Values.destination "sftp") (not .Values.sftp.path) }}
+{{- fail "sftp.path is required with destination sftp" }}
+{{- end }}
 {{- end }}
 
 {{/*
