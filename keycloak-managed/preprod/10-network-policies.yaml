@@ -60,8 +60,12 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
-    # Management (santé, métriques) : l'opérateur et la supervision.
+    # Management (santé, métriques) : l'opérateur, la supervision et Traefik
+    # (`/health` pour Zabbix, filtré par IP dans 09-admin-allowlist.yaml).
     - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: keycloak-operator
