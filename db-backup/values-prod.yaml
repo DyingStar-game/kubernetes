@@ -1,0 +1,25 @@
+# Prod cluster (cluster-prod/), namespace dyingstar-prod — deployed by ArgoCD:
+#   argocd/prod/infra/db-backup-app.yaml
+#
+# SFTP to TrueNAS through WireGuard (no NFS mount across the tunnel), as the
+# etcd backup: same TrueNAS user `etcd-backup`, whose key is copied into the
+# Secret dyingstar-prod/db-backup-sftp (from kube-system/etcd-backup-sftp, never
+# committed). OPNsense allows 10.200.0.3-5 → 192.168.20.68:22 (pods leave
+# through the node's wg0 address, Calico natOutgoing).
+
+destination: sftp
+
+# Any schedulable prod node: node3 or node4 (cp1 keeps its taint).
+nodeSelector: {}
+
+sftp:
+  path: "/mnt/storage1/dyingstar/db-backups/prod"
+
+postgres:
+  targets:
+    # Keycloak prod (keycloak-managed/prod/00-cnpg-cluster.yaml): player
+    # accounts. The keycloak-db NetworkPolicy lets db-backup in.
+    - name: keycloak
+      host: keycloak-db-rw
+      database: keycloak
+      secretName: keycloak-db-secret

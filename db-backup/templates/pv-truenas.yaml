@@ -1,3 +1,4 @@
+{{- if eq .Values.destination "nfs" }}
 {{/*
 Static PersistentVolume pointing at the TrueNAS NFS export that receives the
 dumps. Nothing is provisioned dynamically: the ZFS dataset and its periodic
@@ -52,3 +53,4 @@ spec:
   resources:
     requests:
       storage: {{ .Values.truenas.capacity }}
+{{- end }}

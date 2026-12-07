@@ -1,0 +1,28 @@
+# Daily dumps of the prod databases (Keycloak first), SFTP to TrueNAS
+# (db-backup/values-prod.yaml, destination sftp).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: db-backup
+  namespace: argocd
+spec:
+  project: infra
+  sources:
+    - repoURL: 'https://github.com/DyingStar-game/kubernetes.git'
+      path: db-backup
+      targetRevision: main
+      helm:
+        valueFiles:
+          - $values/db-backup/values-prod.yaml
+    - repoURL: 'https://github.com/DyingStar-game/kubernetes.git'
+      targetRevision: main
+      ref: values
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: dyingstar-prod
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
