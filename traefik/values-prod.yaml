@@ -95,7 +95,21 @@ gateway:
       protocol: HTTP
       namespacePolicy:
         from: All
-    # One HTTPS listener per public hostname, added with the apps (Harbor next).
+    # One HTTPS listener per public hostname, added with the apps.
+    # Keycloak prod (keycloak-managed/prod/05-httproute.yaml). The hostname is
+    # the issuer of every prod token: keep it aligned with spec.hostname of
+    # keycloak-managed/prod/03-keycloak.yaml. DNS: A records to both Traefik
+    # nodes (213.246.57.140 and 109.238.11.20), HTTP-01 works on either.
+    keycloak:
+      port: 443
+      protocol: HTTPS
+      hostname: "auth.dyingstar-game.com"
+      namespacePolicy:
+        from: All
+      mode: Terminate
+      certificateRefs:
+        - kind: Secret
+          name: keycloak-tls
 
 log:
   level: INFO
