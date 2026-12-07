@@ -17,31 +17,16 @@ resources:
     cpu: 4
     memory: 20Gi
 
-# Pinned on dyingstarnode2, like its database
-# (service-npc/database-preprod/00-cnpg-cluster.yaml). Same tolerations as
-# Harbor (harbor/values-preprod.yaml): the node is tainted
-# dedicated=infra:NoSchedule, and the unreachable / not-ready tolerations have
-# no tolerationSeconds, so the pod is not evicted when the WireGuard tunnel to
-# the control plane drops (it could not move anyway: its database is local).
-nodeSelector:
-  kubernetes.io/hostname: dyingstarnode2
-tolerations:
-  - key: dedicated
-    operator: Equal
-    value: infra
-    effect: NoSchedule
-  - key: node.kubernetes.io/unreachable
-    operator: Exists
-    effect: NoExecute
-  - key: node.kubernetes.io/not-ready
-    operator: Exists
-    effect: NoExecute
+# At home (dyingstarnode1, the only untainted node) since around 2027-01-15,
+# like its database `npc-db2`. It used to be pinned on dyingstarnode2
+# (cancelled 2027-01-19).
 
-# The database is a CloudNativePG Cluster (service-npc/database-preprod/)
+# The database is the CloudNativePG Cluster `npc-db2`
+# (service-npc/database-preprod/01-npc-db2.yaml, cloned from `npc-db` on node2)
 # applied as a second source by the same ArgoCD app. The `npc-db-auth` Secret
 # is created out of band — never committed (keycloak-managed/preprod/README.md).
 database:
-  host: npc-db-rw
+  host: npc-db2-rw
   existingSecret: npc-db-auth
 
 # NPCs reach Horizon from outside, like players: public hostname, through the
