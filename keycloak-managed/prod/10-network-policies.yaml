@@ -72,8 +72,18 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
-    # Management (santé, métriques) : l'opérateur et la supervision (Alloy).
+    # Management (santé, métriques) : l'opérateur, la supervision (Alloy) et
+    # Traefik (`/health` pour Zabbix, filtré par IP dans 09-admin-allowlist.yaml ;
+    # mêmes adresses source que pour 8080 ci-dessus).
     - from:
+        - ipBlock:
+            cidr: 213.246.57.140/32
+        - ipBlock:
+            cidr: 109.238.11.20/32
+        - ipBlock:
+            cidr: 10.244.21.192/32
+        - ipBlock:
+            cidr: 10.244.249.192/32
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: keycloak-operator
