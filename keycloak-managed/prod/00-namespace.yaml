@@ -1,0 +1,11 @@
+# Namespace du jeu en prod, sur le cluster prod dédié (cluster-prod/). Créé ici
+# parce que Keycloak est le premier à y vivre ; les services du jeu y
+# arriveront ensuite. Il ne doit donc JAMAIS suivre le cycle de vie de l'app
+# `keycloak` : ni prune, ni suppression avec elle.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dyingstar-prod
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
