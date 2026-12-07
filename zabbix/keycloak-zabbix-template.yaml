@@ -1,0 +1,232 @@
+# DyingStar — Keycloak, supervision externe (Zabbix 7.4)
+# =====================================================
+# Vérifie un Keycloak DEPUIS L'EXTÉRIEUR du cluster : les items HTTP agent sont
+# interrogés par le serveur Zabbix lui-même (hôte « monitored by server », pas
+# de proxy in-cluster). Les problèmes alimentent la page de statut Cachet
+# (status.dyingstar-game.com) via le tag d'hôte `cachet_component` et le
+# webhook « Cachet » : voir zabbix/README.md.
+#
+# Deux templates :
+#   - « DyingStar Keycloak » : santé (/health/ready) et réponse publique (OIDC
+#     discovery par le nom DNS, certificat vérifié). Lié à keycloak-prod et
+#     keycloak-preprod.
+#   - « DyingStar Keycloak Traefik nodes » : la même découverte OIDC servie par
+#     CHAQUE node Traefik (IP + en-tête Host). Lié à keycloak-prod seulement :
+#     le DNS y fait du round-robin sur deux nodes.
+#
+# /health/ready n'est publié qu'à l'IP de Zabbix et à la maison
+# (keycloak-managed/<env>/09-admin-allowlist.yaml, `keycloak-health-allowlist`).
+#
+# Une erreur de collecte (connexion, TLS, code HTTP inattendu dont 403) ne rend
+# pas l'item « unsupported » : elle donne la valeur UNREACHABLE ou BAD_RESPONSE,
+# que les triggers voient comme une panne. manual_close permet de fermer une
+# fausse alerte, ce qui recalcule aussi le statut Cachet.
+#
+# Réappliqué par zabbix/apply-keycloak-status.py (configuration.import).
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: f415b0630ca247d18af8742847d42880
+      name: DyingStar
+  templates:
+    - uuid: 0595d73692b24e3ab9b42e8c08dc5c1a
+      template: 'DyingStar Keycloak'
+      name: 'DyingStar Keycloak'
+      description: |
+        Keycloak vu de l'extérieur : santé (/health/ready, base incluse) et
+        réponse publique (OIDC discovery, certificat vérifié).
+        Macros d'hôte : {$KC_URL} (https://auth.dyingstar-game.com ou
+        https://auth-preprod.dyingstar-game.com). Tag d'hôte cachet_component=<id>.
+      groups:
+        - name: DyingStar
+      items:
+        - uuid: f1b36f7c1f404dd986d05e203ce126b4
+          name: 'Keycloak: health status'
+          type: HTTP_AGENT
+          key: keycloak.health.ready
+          delay: 1m
+          history: 7d
+          value_type: CHAR
+          trends: '0'
+          timeout: 10s
+          url: '{$KC_URL}/health/ready'
+          status_codes: '200,503'
+          verify_peer: 'YES'
+          verify_host: 'YES'
+          description: 'UP si Keycloak et sa base sont prêts, DOWN sinon (503), UNREACHABLE si la requête échoue.'
+          preprocessing:
+            - type: CHECK_NOT_SUPPORTED
+              parameters:
+                - '-1'
+              error_handler: CUSTOM_VALUE
+              error_handler_params: UNREACHABLE
+            - type: JSONPATH
+              parameters:
+                - $.status
+              error_handler: CUSTOM_VALUE
+              error_handler_params: BAD_RESPONSE
+          tags:
+            - tag: component
+              value: keycloak
+          triggers:
+            - uuid: f1e727caa5204cefb9ecaeb69f602049
+              expression: 'count(/DyingStar Keycloak/keycloak.health.ready,#2,"ne","UP")=2 or nodata(/DyingStar Keycloak/keycloak.health.ready,5m)=1'
+              recovery_mode: RECOVERY_EXPRESSION
+              recovery_expression: 'last(/DyingStar Keycloak/keycloak.health.ready)="UP"'
+              name: '{HOST.NAME}: Keycloak not ready (/health/ready)'
+              opdata: '{ITEM.LASTVALUE1}'
+              manual_close: 'YES'
+              priority: HIGH
+              description: '/health/ready ne répond pas UP deux fois de suite : Keycloak ou sa base est en panne, ou le service est injoignable.'
+              tags:
+                - tag: scope
+                  value: availability
+        - uuid: 6ebd126a9dbf408a8353110d92adcd27
+          name: 'Keycloak: public OIDC issuer'
+          type: HTTP_AGENT
+          key: keycloak.public.oidc
+          delay: 1m
+          history: 7d
+          value_type: CHAR
+          trends: '0'
+          timeout: 10s
+          url: '{$KC_URL}/realms/{$KC_REALM}/.well-known/openid-configuration'
+          verify_peer: 'YES'
+          verify_host: 'YES'
+          description: 'Issuer annoncé par la découverte OIDC publique, via le nom DNS (certificat vérifié).'
+          preprocessing:
+            - type: CHECK_NOT_SUPPORTED
+              parameters:
+                - '-1'
+              error_handler: CUSTOM_VALUE
+              error_handler_params: UNREACHABLE
+            - type: JSONPATH
+              parameters:
+                - $.issuer
+              error_handler: CUSTOM_VALUE
+              error_handler_params: BAD_RESPONSE
+          tags:
+            - tag: component
+              value: keycloak
+          triggers:
+            - uuid: 0ca6c31bacc345d0a1a57e52d83fc5d5
+              expression: 'count(/DyingStar Keycloak/keycloak.public.oidc,#2,"ne","{$KC_URL}/realms/{$KC_REALM}")=2 or nodata(/DyingStar Keycloak/keycloak.public.oidc,5m)=1'
+              recovery_mode: RECOVERY_EXPRESSION
+              recovery_expression: 'last(/DyingStar Keycloak/keycloak.public.oidc)="{$KC_URL}/realms/{$KC_REALM}"'
+              name: '{HOST.NAME}: Keycloak not reachable from the Internet'
+              opdata: '{ITEM.LASTVALUE1}'
+              manual_close: 'YES'
+              priority: HIGH
+              description: 'La découverte OIDC publique échoue deux fois de suite (DNS, TLS, Traefik ou Keycloak), ou annonce un autre issuer.'
+              tags:
+                - tag: scope
+                  value: availability
+      macros:
+        - macro: '{$KC_REALM}'
+          value: dyingstar
+          description: 'Realm dont on vérifie la découverte OIDC.'
+        - macro: '{$KC_URL}'
+          value: 'https://auth.dyingstar-game.com'
+          description: 'URL publique de Keycloak (sans / final). À surcharger sur l''hôte preprod.'
+    - uuid: 82e9a60e39104807832e513702229462
+      template: 'DyingStar Keycloak Traefik nodes'
+      name: 'DyingStar Keycloak Traefik nodes'
+      description: |
+        Découverte OIDC servie par chacun des deux nodes Traefik de prod
+        (IP directe + en-tête Host, sans SNI : certificat non vérifié, c'est
+        le rôle de « DyingStar Keycloak »). Un node en panne = la moitié des
+        clients du DNS round-robin en échec.
+      groups:
+        - name: DyingStar
+      items:
+        - uuid: 8daaa1faebfa4c7e9e7a77fcd1c8d06b
+          name: 'Keycloak: OIDC issuer via node A ({$KC_NODE_A})'
+          type: HTTP_AGENT
+          key: 'keycloak.node.oidc[A]'
+          delay: 1m
+          history: 7d
+          value_type: CHAR
+          trends: '0'
+          timeout: 10s
+          url: 'https://{$KC_NODE_A}/realms/{$KC_REALM}/.well-known/openid-configuration'
+          headers:
+            - name: Host
+              value: '{$KC_HOST}'
+          preprocessing:
+            - type: CHECK_NOT_SUPPORTED
+              parameters:
+                - '-1'
+              error_handler: CUSTOM_VALUE
+              error_handler_params: UNREACHABLE
+            - type: JSONPATH
+              parameters:
+                - $.issuer
+              error_handler: CUSTOM_VALUE
+              error_handler_params: BAD_RESPONSE
+          tags:
+            - tag: component
+              value: traefik
+          triggers:
+            - uuid: 685f612885674db6b5189a76b20186ac
+              expression: 'count(/DyingStar Keycloak Traefik nodes/keycloak.node.oidc[A],#2,"ne","https://{$KC_HOST}/realms/{$KC_REALM}")=2 or nodata(/DyingStar Keycloak Traefik nodes/keycloak.node.oidc[A],5m)=1'
+              recovery_mode: RECOVERY_EXPRESSION
+              recovery_expression: 'last(/DyingStar Keycloak Traefik nodes/keycloak.node.oidc[A])="https://{$KC_HOST}/realms/{$KC_REALM}"'
+              name: '{HOST.NAME}: Keycloak not served by node A ({$KC_NODE_A})'
+              opdata: '{ITEM.LASTVALUE1}'
+              manual_close: 'YES'
+              priority: AVERAGE
+              tags:
+                - tag: scope
+                  value: availability
+        - uuid: a02aa3e81b2442129c5e0f134e4abb30
+          name: 'Keycloak: OIDC issuer via node B ({$KC_NODE_B})'
+          type: HTTP_AGENT
+          key: 'keycloak.node.oidc[B]'
+          delay: 1m
+          history: 7d
+          value_type: CHAR
+          trends: '0'
+          timeout: 10s
+          url: 'https://{$KC_NODE_B}/realms/{$KC_REALM}/.well-known/openid-configuration'
+          headers:
+            - name: Host
+              value: '{$KC_HOST}'
+          preprocessing:
+            - type: CHECK_NOT_SUPPORTED
+              parameters:
+                - '-1'
+              error_handler: CUSTOM_VALUE
+              error_handler_params: UNREACHABLE
+            - type: JSONPATH
+              parameters:
+                - $.issuer
+              error_handler: CUSTOM_VALUE
+              error_handler_params: BAD_RESPONSE
+          tags:
+            - tag: component
+              value: traefik
+          triggers:
+            - uuid: 0724c86a0e9d432abcb03129741c0b69
+              expression: 'count(/DyingStar Keycloak Traefik nodes/keycloak.node.oidc[B],#2,"ne","https://{$KC_HOST}/realms/{$KC_REALM}")=2 or nodata(/DyingStar Keycloak Traefik nodes/keycloak.node.oidc[B],5m)=1'
+              recovery_mode: RECOVERY_EXPRESSION
+              recovery_expression: 'last(/DyingStar Keycloak Traefik nodes/keycloak.node.oidc[B])="https://{$KC_HOST}/realms/{$KC_REALM}"'
+              name: '{HOST.NAME}: Keycloak not served by node B ({$KC_NODE_B})'
+              opdata: '{ITEM.LASTVALUE1}'
+              manual_close: 'YES'
+              priority: AVERAGE
+              tags:
+                - tag: scope
+                  value: availability
+      macros:
+        - macro: '{$KC_HOST}'
+          value: auth.dyingstar-game.com
+          description: 'Nom envoyé dans l''en-tête Host (route Traefik).'
+        - macro: '{$KC_NODE_A}'
+          value: 213.246.57.140
+          description: 'IP publique du premier node Traefik (dyingstarnode4).'
+        - macro: '{$KC_NODE_B}'
+          value: 109.238.11.20
+          description: 'IP publique du second node Traefik (dyingstarnode3).'
+        - macro: '{$KC_REALM}'
+          value: dyingstar
+          description: 'Realm dont on vérifie la découverte OIDC.'
