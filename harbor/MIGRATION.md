@@ -1,6 +1,6 @@
 # Harbor: dyingstarnode2 → prod cluster (dyingstarnode4)
 
-node2 (185.246.86.182) is cancelled on 2026-12-18. Harbor moves to the prod
+node2 (185.246.86.182) is cancelled on 2027-01-19. Harbor moves to the prod
 cluster, same chart version (1.19.4), same secrets, data copied from node2.
 
 | What | node2 (home cluster `dyingstar`) | node4 (cluster `dyingstar-prod`) |
@@ -20,11 +20,20 @@ cluster, same chart version (1.19.4), same secrets, data copied from node2.
   so the prod listener serves a valid certificate before the DNS switch.
   cert-manager renews it through HTTP-01 once the DNS points to 213.
 
+  The first copy expires on 2027-01-17, two days after the cutover.
+  traefik-node2 renews its own certificate about 30 days before expiry, so
+  `harbor-copy.sh` copies it again whenever node2 has a newer one. Expect
+  failed cert-manager renewals of `harbor-tls` on prod from about
+  2026-12-18 until the DNS switch: the HTTP-01 challenge lands on node2.
+  They are harmless, because the Secret keeps the valid certificate.
+
 ## Copy (repeatable: first copy now, final one at the cutover)
 
 `harbor-copy.sh` (in this folder) does, from a machine with SSH to both nodes
 (agent forwarding, no key left on the nodes):
 
+0. certificate: copies traefik-node2's Let's Encrypt certificate to
+   `traefik/harbor-tls` on prod if it expires later than the one there;
 1. `rsync` of the registry blobs node2 → node4 over the public IPs
    (only the delta after the first run);
 2. `pg_dump` of DB `registry` on node2 (online, consistent snapshot) and
@@ -37,7 +46,7 @@ Between copies, prod Harbor is a stale read-only copy: don't push to it.
 Test it without touching DNS:
 `curl --resolve harbor.dyingstar-game.space:443:213.246.57.140 https://harbor.dyingstar-game.space/api/v2.0/health`
 
-## Cutover (planned 2026-12-17)
+## Cutover (planned around 2027-01-15)
 
 1. Check no CI job is running (ARC runners idle).
 2. Freeze pushes on node2: Harbor UI → Configuration → System Settings →

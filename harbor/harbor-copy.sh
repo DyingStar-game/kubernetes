@@ -39,6 +39,29 @@ if ! ssh-add -l >/dev/null 2>&1; then
   ssh-add -q
 fi
 
+echo "== 0/3 certificate (traefik-node2 acme.json → traefik/harbor-tls if newer)"
+# Before the DNS switch, cert-manager on prod cannot renew (HTTP-01 lands on
+# node2); traefik-node2 does. Keep the prod Secret on the newest certificate.
+ssh "${SSH_OPTS[@]}" "root@$NODE2" 'cat /mnt/data/local-path-provisioner/pvc-*_traefik-node2_traefik-node2/acme.json' \
+  > "$TMP/acme.json"
+python3 - "$TMP/acme.json" "$TMP" <<'PY'
+import base64, json, sys
+d = json.load(open(sys.argv[1]))
+c = [c for c in d["letsencrypt"]["Certificates"] if c["domain"]["main"] == "harbor.dyingstar-game.space"][0]
+open(sys.argv[2] + "/node2.crt", "wb").write(base64.b64decode(c["certificate"]))
+open(sys.argv[2] + "/node2.key", "wb").write(base64.b64decode(c["key"]))
+PY
+kubectl --context "$DST_CTX" -n traefik get secret harbor-tls -o jsonpath='{.data.tls\.crt}' | base64 -d > "$TMP/prod.crt"
+end() { date -d "$(openssl x509 -noout -enddate -in "$1" | cut -d= -f2)" +%s; }
+if [ "$(end "$TMP/node2.crt")" -gt "$(end "$TMP/prod.crt")" ]; then
+  kubectl --context "$DST_CTX" -n traefik create secret tls harbor-tls \
+    --cert="$TMP/node2.crt" --key="$TMP/node2.key" --dry-run=client -o yaml \
+    | kubectl --context "$DST_CTX" apply -f -
+  echo "   updated: $(openssl x509 -noout -enddate -in "$TMP/node2.crt")"
+else
+  echo "   kept: $(openssl x509 -noout -enddate -in "$TMP/prod.crt")"
+fi
+
 echo "== 1/3 registry blobs (rsync node2 → node4)"
 SRC_DIR=$(pv_path "$SRC_CTX" harbor-registry)
 DST_DIR=$(pv_path "$DST_CTX" harbor-registry)

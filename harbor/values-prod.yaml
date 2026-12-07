@@ -1,6 +1,6 @@
 # Harbor — container registry for dyingstar-game.space, on the dedicated prod
 # cluster (cluster-prod/), replacing the install on dyingstarnode2
-# (values-preprod.yaml, node2 is cancelled on 2026-12-18).
+# (values-preprod.yaml, node2 is cancelled on 2027-01-19).
 #
 # Pinned to dyingstarnode4: its volumes are local-path, so the pods cannot
 # move anyway. Exposed by the prod Traefik Gateway (listener `harbor` in
