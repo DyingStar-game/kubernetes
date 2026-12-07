@@ -10,7 +10,9 @@
 destination: sftp
 
 # Any schedulable prod node: node3 or node4 (cp1 keeps its taint).
-nodeSelector: {}
+# `null`, not `{}`: Helm merges maps, so `{}` keeps the dyingstarnode1 default
+# of values.yaml; only null removes the key.
+nodeSelector: null
 
 sftp:
   path: "/mnt/storage1/dyingstar/db-backups/prod"
