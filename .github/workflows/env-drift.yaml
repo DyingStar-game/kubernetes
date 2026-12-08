@@ -1,0 +1,105 @@
+# Rapport d'écarts preprod → prod (scripts/env-drift/).
+#
+# - Sur chaque PR : un commentaire (mis à jour à chaque exécution) qui dit si la
+#   PR ajoute des écarts non déclarés entre preprod et prod.
+# - Chaque lundi (et à la demande) : l'issue « Écarts preprod → prod en
+#   attente » (label env-drift) est mise à jour, et fermée quand plus rien
+#   n'est en attente.
+#
+# Informatif : ne bloque aucun merge. Aucun secret : GITHUB_TOKEN seulement.
+name: Écarts preprod → prod
+
+on:
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: env-drift-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # origin/main et origin/develop pour les rendus
+
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.19.3
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PyYAML
+        run: python3 -m pip install --quiet pyyaml==6.0.3
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/env-drift
+          key: env-drift-${{ hashFiles('argocd/**') }}
+          restore-keys: env-drift-
+
+      - name: Report (pull request)
+        if: github.event_name == 'pull_request'
+        run: |
+          set +e
+          # Avant : les branches telles qu'elles sont. Après : la branche cible
+          # lue dans l'arbre de la PR (commit de merge préparé par GitHub).
+          python3 -I scripts/env-drift/env_drift.py --json before.json > before.md
+          python3 -I scripts/env-drift/env_drift.py --override "${{ github.base_ref }}=WORKTREE" \
+            --baseline before.json --json after.json > report.md
+          echo "rc=$?"
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment on the pull request
+        if: github.event_name == 'pull_request'
+        continue-on-error: true  # PR depuis un fork : jeton en lecture seule
+        run: |
+          marker='<!-- env-drift -->'
+          body="$(printf '%s\n' "$marker"; head -c 60000 report.md)"
+          id=$(gh api "repos/$REPO/issues/${{ github.event.pull_request.number }}/comments" --paginate \
+                 --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh pr comment "${{ github.event.pull_request.number }}" --repo "$REPO" --body "$body"
+          fi
+
+      - name: Report (weekly issue)
+        if: github.event_name != 'pull_request'
+        run: |
+          set +e
+          python3 -I scripts/env-drift/env_drift.py --json drift.json > report.md
+          echo "rc=$?"
+          set -e
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          title="Écarts preprod → prod en attente"
+          gh label create env-drift --repo "$REPO" --color D93F0B \
+            --description "Rapport d'écarts preprod → prod (scripts/env-drift)" 2>/dev/null || true
+          num=$(gh issue list --repo "$REPO" --label env-drift --state open --json number --jq '.[0].number // empty')
+          body="$(printf 'Mis à jour le %s par [env-drift](%s/%s/actions/runs/%s).\n\n' "$(date -u +%F)" \
+                    "$GITHUB_SERVER_URL" "$REPO" "$GITHUB_RUN_ID"; head -c 60000 report.md)"
+          clean=$(python3 -c 'import json; print(json.load(open("drift.json"))["clean"])')
+          if [ "$clean" = "True" ]; then
+            [ -n "$num" ] && gh issue close "$num" --repo "$REPO" --comment "Plus rien en attente entre preprod et prod."
+            exit 0
+          fi
+          if [ -n "$num" ]; then
+            gh issue edit "$num" --repo "$REPO" --body "$body"
+          else
+            gh issue create --repo "$REPO" --title "$title" --label env-drift --body "$body"
+          fi

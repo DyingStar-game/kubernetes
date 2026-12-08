@@ -1,0 +1,163 @@
+# Écarts VOULUS entre preprod et prod, lus par env_drift.py.
+#
+# Tout écart qui n'est pas déclaré ici apparaît dans le rapport comme « non
+# déclaré » : soit c'est une modif de la preprod pas encore reportée en prod,
+# soit c'est un écart voulu qu'il faut déclarer ci-dessous (avec son `why`).
+# Voir scripts/env-drift/README.md.
+
+# Convention de nommage, appliquée au rendu preprod avant comparaison
+# (expressions régulières Python ; l'ordre compte).
+replace:
+  # <label>-preprod.dyingstar-game.<tld> → <label>.dyingstar-game.<tld>
+  - ['\b([a-z0-9]+(?:-[a-z0-9]+)*?)-preprod\.dyingstar-game\.', '\1.dyingstar-game.']
+  # Racine : preprod.dyingstar-game.com → dyingstar-game.com
+  - ['(?<![a-z0-9.-])preprod\.dyingstar-game\.com', 'dyingstar-game.com']
+  # Namespace du jeu
+  - ['\bdyingstar-preprod\b', 'dyingstar-prod']
+
+# Même composant, nom d'Application différent : preprod → prod.
+pairs:
+  cert-manger: cert-manager
+
+# Composants qui n'existent volontairement que d'un côté.
+only_preprod:
+  harbor: "Registre unique, sur dyingstarnode2 jusqu'à la bascule vers la prod (~2027-01-15)."
+  traefik-node2: "Sert uniquement Harbor sur dyingstarnode2 ; disparaît avec node2."
+  node2-dns: "Résolution DNS de node2 ; disparaît avec node2."
+  keycloak-dev-shared: "Keycloak de l'environnement dev-shared (cluster maison)."
+  db-backup-dev-shared: "Sauvegardes de l'environnement dev-shared (cluster maison)."
+  grafana: "L'observabilité est centralisée à la maison : la prod y envoie sa télémétrie."
+  loki: "Idem : Loki central à la maison."
+  prometheus: "Idem : Prometheus central à la maison."
+  tempo: "Idem : Tempo central à la maison."
+
+only_prod:
+  etcd-backup: "Sauvegarde etcd propre au cluster kubeadm de prod (cluster-prod/)."
+  gateway-api-crds: "CRD Gateway API installées à part sur le cluster prod."
+  local-path-provisioner: "Stockage local du cluster prod (la maison a son propre provisioner)."
+
+# Écarts déclarés, pour tous les composants (`ignore`) ou par composant
+# (`apps.<nom de l'Application de prod>.ignore`). Chaque règle a :
+#   resource : motif `Kind/nom` (seul `*` est joker), `*` par défaut ;
+#   path     : motif de chemin tel qu'affiché dans le rapport, `*` par défaut ;
+#   et SOIT why  : l'écart est voulu (raison) ;
+#      SOIT todo : l'écart est à reporter plus tard (il reste listé dans le
+#                  rapport, section « À reporter plus tard »).
+#
+# `apps.<nom>.move` déplace un sous-arbre d'un côté (env: preprod|prod) avant
+# la comparaison, quand le même objet vit à deux endroits (from / to, chemins au
+# format du rapport ; why obligatoire).
+ignore: []
+
+apps:
+  argocd:
+    ignore:
+      - resource: HTTPRoute/argocd-server
+        todo: "Interface web d'Argo CD prod (avec SSO par le Keycloak de prod) : pas encore exposée."
+
+  cert-manager:
+    ignore: []
+
+  db-backup:
+    # En mode sftp, pg-dump est un initContainer : on le remet à sa place de la
+    # maison pour comparer son contenu (commande, cibles, KEEP_DAYS…).
+    move:
+      - env: prod
+        resource: CronJob/db-backup-postgres
+        from: spec.jobTemplate.spec.template.spec.initContainers[pg-dump]
+        to: spec.jobTemplate.spec.template.spec.containers[pg-dump]
+        why: "Mode sftp : pg-dump tourne en initContainer avant l'envoi."
+    ignore:
+      # Destination : NFS (PV sur TrueNAS) depuis dyingstarnode1 à la maison,
+      # SFTP vers TrueNAS en prod (db-backup/values-prod.yaml, destination: sftp).
+      - resource: CronJob/db-backup-postgres
+        path: spec.jobTemplate.spec.template.spec.containers[ship]
+        why: "Mode sftp en prod : le conteneur `ship` (rclone) envoie le dump vers TrueNAS."
+      - resource: CronJob/db-backup-postgres
+        path: spec.jobTemplate.spec.template.spec.volumes[*
+        why: "Mode sftp : emptyDir + clé SFTP en prod, PVC NFS à la maison."
+      - resource: CronJob/db-backup-postgres
+        path: spec.jobTemplate.spec.template.spec.nodeSelector
+        why: "À la maison, le montage NFS doit partir d'un nœud du LAN (dyingstarnode1)."
+      - resource: PersistentVolume/*
+        why: "PV NFS : mode nfs seulement (maison)."
+      - resource: PersistentVolumeClaim/db-backup
+        why: "PVC NFS : mode nfs seulement (maison)."
+      - resource: CronJob/db-backup-postgres
+        path: spec.jobTemplate.spec.template.spec.containers[pg-dump].env[PG*
+        todo: "Étape 8 : ajouter les bases du jeu aux cibles de la sauvegarde prod (postgres.targets de values-prod.yaml)."
+      - resource: CronJob/db-backup-postgres
+        path: spec.jobTemplate.spec.template.spec.containers[pg-dump].command[2]
+        todo: "Étape 8 : ajouter les bases du jeu aux cibles de la sauvegarde prod (postgres.targets de values-prod.yaml)."
+      - resource: "*/db-backup-scylla"
+        todo: "Étape 8 : sauvegarde ScyllaDB quand service-persistence sera en prod."
+
+  k8s-monitoring:
+    ignore:
+      - resource: ConfigMap/k8s-monitoring-*
+        path: data.config.alloy
+        why: "Maison = collecte centrale (Prometheus, Loki, Tempo locaux) ; prod = expédition vers la maison par ingest.dyingstar-game.space."
+      - resource: ConfigMap/k8s-monitoring-release-info
+        why: "Nom du cluster dans la télémétrie (preprod / prod)."
+      - resource: "*/k8s-monitoring-node-exporter"
+        why: "La maison a déjà node-exporter avec kube-prometheus-stack ; la prod l'embarque dans k8s-monitoring."
+      - resource: HTTPRoute/ingest-prod
+        why: "Point d'entrée de la télémétrie de la prod, côté maison."
+      - resource: Middleware/ingest-prod-*
+        why: "Point d'entrée de la télémétrie de la prod, côté maison (allowlist + basic auth)."
+      - resource: GRPCRoute/alloy-otlp-grpc-route
+        todo: "Étape 8 : réception OTLP des serveurs et clients du jeu en prod."
+      - resource: Service/k8s-monitoring-receiver-ext
+        todo: "Étape 8 : réception OTLP des serveurs et clients du jeu en prod."
+
+  keycloak:
+    ignore:
+      - resource: KeycloakRealmImport/dyingstar-realm
+        path: spec.realm.displayName
+        why: "La preprod s'affiche « DyingStar (preprod) »."
+      - resource: Middleware/keycloak-*-allowlist
+        path: spec.ipAllowList.sourceRange
+        why: "Maison : le LAN arrive par la réflexion NAT d'OPNsense (192.168.20.1) ; la prod voit l'IP publique."
+      - resource: Namespace/dyingstar-prod
+        why: "La prod crée son namespace (Prune=false) ; à la maison, dyingstar-preprod existe déjà."
+      - resource: NetworkPolicy/keycloak-server
+        path: spec.ingress[*].from
+        why: "Traefik : namespace `traefik` à la maison ; hostNetwork en prod (IP publiques des nœuds + tunl0). Alloy : observability / k8s-monitoring."
+      - resource: NetworkPolicy/keycloak-db
+        path: spec.ingress[*].from[*].namespaceSelector.matchLabels.kubernetes.io/metadata.name
+        why: "Alloy : namespace observability à la maison, k8s-monitoring en prod."
+
+  traefik:
+    ignore:
+      - resource: Deployment/traefik
+        why: "Maison : Deployment + Service LoadBalancer ; prod : DaemonSet hostNetwork sur dyingstarnode3/4."
+      - resource: Service/traefik
+        why: "Maison : Service LoadBalancer ; prod : hostNetwork, pas de Service."
+      - resource: DaemonSet/traefik
+        why: "Prod : DaemonSet hostNetwork sur dyingstarnode3/4."
+      - resource: IngressClass/traefik
+        why: "Provider Ingress activé à la maison seulement (Gateway API + IngressRoute en prod)."
+      - resource: ClusterRole/traefik-traefik
+        path: rules
+        why: "Provider Ingress activé à la maison seulement."
+      - resource: Gateway/traefik-gateway
+        path: spec.listeners[argocd]
+        todo: "Interface web d'Argo CD prod : pas encore exposée."
+      - resource: Gateway/traefik-gateway
+        path: spec.listeners[grafana]
+        why: "Grafana central à la maison."
+      - resource: Gateway/traefik-gateway
+        path: spec.listeners[ingest]
+        why: "Réception de la télémétrie de la prod, côté maison."
+      - resource: Gateway/traefik-gateway
+        path: spec.listeners[keycloakdev]
+        why: "Keycloak de dev-shared, à la maison."
+      - resource: Gateway/traefik-gateway
+        path: spec.listeners[nextcloud]
+        why: "Nextcloud de dev, à la maison."
+      - resource: Gateway/traefik-gateway
+        path: spec.listeners[admin]
+        todo: "Étape 8 : panneau d'admin (dyingstar-admin) en prod."
+      - resource: Gateway/traefik-gateway
+        path: spec.listeners[service]
+        todo: "Étape 8 : services du jeu en prod (services.dyingstar-game.space)."
