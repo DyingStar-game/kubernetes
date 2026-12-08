@@ -128,7 +128,10 @@ ingress:
 httpRoute:
   enabled: true
   parentRefs:
-    - name: traefik-gateway
+    # group/kind written out (API defaults), see templates/httproute.yaml.
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: traefik-gateway
       namespace: traefik
       sectionName: keycloakdev
   hostnames:

@@ -30,8 +30,12 @@ spec:
       filters:
       {{- toYaml . | nindent 8 }}
     {{- end }}
+      # group/kind/weight written out: the API server fills them in, and
+      # without them Argo CD sees the route as permanently OutOfSync.
       backendRefs:
-        - name: {{ $fullName }}
+        - group: ""
+          kind: Service
+          name: {{ $fullName }}
           port: {{ $svcPort }}
           weight: 1
     {{- end }}
