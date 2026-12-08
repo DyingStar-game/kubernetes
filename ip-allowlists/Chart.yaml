@@ -1,0 +1,6 @@
+apiVersion: v2
+name: ip-allowlists
+description: Shared Traefik ipAllowList Middlewares (admin, monitoring), one definition per cluster, generated in every namespace whose routes use them
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

@@ -1,0 +1,24 @@
+# Cluster prod (contexte `dyingstar-prod`). Lu par
+# argocd/prod/infra/ip-allowlists-app.yaml, qui suit `main`.
+#
+# Adresse vue par Traefik : sur le cluster prod, Traefik tourne dans le réseau
+# hôte de dyingstarnode3/4 (traefik/values-prod.yaml) et reçoit les clients
+# d'Internet avec leur vraie IP. Depuis la maison, tout sort par OPNsense avec
+# l'IP publique de la maison (pas de réflexion NAT ici, contrairement au
+# cluster maison). Ne jamais passer à une stratégie `ipStrategy` lisant
+# X-Forwarded-For : le client pourrait la forger.
+lists:
+  admin:
+    # IP publique de la maison (dynamique : à mettre à jour si elle change,
+    # comme l'alias `prod_nodes` côté OPNsense et l'ingest de télémétrie).
+    - 46.231.240.213/32
+  monitoring:
+    # Zabbix (monitoring.dyingstar-game.com) : à mettre à jour s'il change de
+    # serveur (zabbix/README.md).
+    - 94.76.229.155/32
+    # IP publique de la maison, pour tester à la main.
+    - 46.231.240.213/32
+
+namespaces:
+  argocd: [admin]
+  dyingstar-prod: [admin, monitoring]
