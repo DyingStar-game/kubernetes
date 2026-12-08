@@ -30,7 +30,7 @@ naming, long-running work behind flags, urgent prod fixes, the drift report) are
 | `service-inventory` | Inventory service API + WebSocket (items, stacks, stock), with PostgreSQL | `../services/inventory` |
 | `service-universesimulator` | Universe simulator API (Rust): warehouse stocks, production/consumption, supply missions, prices, federation treasury, with PostgreSQL | `../services/universesimulator` |
 | `service-npc` | NPC service (Rust): drives the game's NPCs — real Keycloak users of group `npcs` logged into Horizon — with an internal admin API (port 9400) and PostgreSQL; pinned on `dyingstarnode2` in preprod | `../services/npc` |
-| `keycloak` | Keycloak identity provider (prod only; preprod + dev-local now use the Keycloak Operator) | `../services/keycloak` |
+| `keycloak` | Keycloak identity provider, Helm chart of the dev-shared instance (preprod and prod use the Keycloak Operator with `keycloak-managed/chart/`, dev-local with `keycloak-managed/dev/`) | `../services/keycloak` |
 | `livekit` | LiveKit Server (WebRTC SFU + TURN) for voice/video rooms | `../services/livekit` |
 | `service-persistence` | Persistence service — ScyllaDB-backed data layer (Rust) | `../services/persistence` |
 | `dyingstar-admin` | Admin panel — Hono BFF serving the React SPA (`admin-preprod.dyingstar-game.space`, `admin.dyingstar.local`); Keycloak client `dyingstar-admin` in `keycloak-managed/` | `../adminpanel` |
@@ -528,7 +528,7 @@ point at them with `database.host` / `database.existingSecret`.
 **Preprod** follows the same model: `argocd/preprod/infra/cnpg-op-app.yaml`
 installs the operator on the `dyingstar` cluster, and the 6 game services +
 Keycloak use CloudNativePG clusters (`service-*/database-preprod/`,
-`keycloak-managed/preprod/00-cnpg-cluster.yaml`). Preprod DB credentials are
+`keycloak-managed/chart/templates/00-cnpg-cluster.yaml`). Preprod DB credentials are
 created out-of-band (never committed), unlike the dev-local 1Gi stacks.
 
 Each database belongs to the Application that needs it, so it travels with it:
@@ -1105,7 +1105,7 @@ helm upgrade --install --kube-context=dyingstar -n dyingstar-dev-shared \
   preprod — `svc-npc-client-secret` and `npc-login-client-secret` are read as is
   (same namespace as the Keycloak CR), `service-npc-password-key` (key `key`,
   `openssl rand -base64 32`) and `npc-db-auth` are created out of band
-  ([`keycloak-managed/preprod/README.md`](keycloak-managed/preprod/README.md))
+  ([`keycloak-managed/chart/README.md`](keycloak-managed/chart/README.md))
 - **Calls out**: `HORIZON_URL=ws://horizon:7040`,
   `UNIVERSESIMULATOR_URL=http://service-universesimulator:9600`,
   `RESOURCES_DYNAMIC_HTTP=http://service-resourcesdynamic:3001`
@@ -1121,28 +1121,28 @@ helm upgrade --install --kube-context=dyingstar -n dyingstar-dev-shared \
   ```
 
 ### Keycloak
-- **Prod** uses the Helm chart `keycloak/` (custom image `harbor.dyingstar-game.space/dyingstar/keycloak`, `start --import-realm`).
-- **Preprod** now uses the **Keycloak Operator** (same model as dev-local), see
-  [`keycloak-managed/preprod/`](keycloak-managed/preprod) and
-  [`argocd/preprod/infra/keycloak-app.yaml`](argocd/preprod/infra/keycloak-app.yaml).
-  The operator runs **cluster-wide** (upstream source `kubernetes/cluster-wide`,
-  namespace `keycloak-operator`) so it can reconcile one `Keycloak` CR per
-  environment: preprod lives in `dyingstar-preprod`, a future prod instance in
-  `dyingstar-prod`, each with its own CNPG cluster and realm.
+- **Preprod and prod** run the **Keycloak Operator** (same model as dev-local)
+  with one shared chart, [`keycloak-managed/chart/`](keycloak-managed/chart)
+  (`values-preprod.yaml` / `values-prod.yaml`), deployed by
+  `argocd/{preprod,prod}/infra/keycloak-app.yaml`. The operator runs
+  **cluster-wide** (upstream source `kubernetes/cluster-wide`, namespace
+  `keycloak-operator`) and reconciles the `Keycloak` CR of the game namespace
+  (`dyingstar-preprod` / `dyingstar-prod`), each with its own CNPG cluster and realm.
+- **Dev-shared** keeps the Helm chart `keycloak/` (§ Keycloak (dev-shared instance)).
 - **Ports**: 8080 (HTTP), 9000 (management/health/metrics)
-- **Database**: Bundled PostgreSQL (single-pod) for prod; CloudNativePG `keycloak-db` for preprod (operator)
-- **Hostnames**: `auth.dyingstar-game.com` (prod), `auth-preprod.dyingstar-game.com` (preprod), NodePort `30180` (dev-local)
+- **Database**: CloudNativePG `keycloak-db` (preprod, prod)
+- **Hostnames**: `auth.dyingstar-game.com` (prod), `auth-preprod.dyingstar-game.com` (preprod), `auth.dev.dyingstar-game.space` (dev-shared), NodePort `30180` (dev-local)
 - **Realm**: `dyingstar`
-- **Discord IdP** is registered/updated by a `kcadm.sh` job (`bootstrap-discord-idp.sh`, shipped in `../services/keycloak`), executed by a Helm post-install Job in prod and by an ArgoCD PostSync Job in preprod/dev-shared.
-- **Required Secrets** in **prod** (chart-managed via `values-prod.yaml` → `existingSecret`):
-  - `keycloak-admin` — keys `KEYCLOAK_ADMIN`, `KEYCLOAK_ADMIN_PASSWORD`
-  - `keycloak-discord` — keys `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`
-- **Required Secrets** in **preprod** (operator, out-of-band in namespace `dyingstar-preprod`):
+- **Discord IdP** is registered/updated by a `kcadm.sh` job (`bootstrap-discord-idp.sh`, shipped in `../services/keycloak`), run as an ArgoCD PostSync Job. One Discord application per environment; OAuth callback URLs:
+  - prod:    `https://auth.dyingstar-game.com/realms/dyingstar/broker/discord/endpoint`
+  - preprod: `https://auth-preprod.dyingstar-game.com/realms/dyingstar/broker/discord/endpoint`
+  - local:   `http://<minikube-ip>:30180/realms/dyingstar/broker/discord/endpoint`
+- **Required Secrets** (out-of-band in the game namespace, never committed):
   `keycloak-bootstrap-user`, `keycloak-admin`, `keycloak-db-secret`,
   `keycloak-discord`, `svc-*-client-secret` (one per `svc-*`, `svc-npc` included),
-  `dyingstar-admin-client-secret`, `npc-login-client-secret`. See
-  [`keycloak-managed/preprod/README.md`](keycloak-managed/preprod/README.md).
-- **Required Secrets** in **preprod**, namespace `dyingstar-preprod` (out-of-band,
+  `dyingstar-admin-client-secret`, `npc-login-client-secret`. Commands in
+  [`keycloak-managed/chart/README.md`](keycloak-managed/chart/README.md).
+- **Required Secrets** for the game services in **preprod**, namespace `dyingstar-preprod` (out-of-band,
   the charts never create them because `serviceClient.create` /
   `internalApiKey.create` stay `false`):
   - `service-{economie,inventory,mission,market,universesimulator}-*-client` (key `secret`) — the
@@ -1150,22 +1150,6 @@ helm upgrade --install --kube-context=dyingstar -n dyingstar-dev-shared \
   - `service-{economie,social,inventory,market,mission}-internal-key` (key
     `INTERNAL_API_KEY`) — one **shared** `X-Internal-Key` value for all five
     services
-- **Discord OAuth callback URLs** to register on the Discord developer portal:
-  - prod:    `https://auth.dyingstar-game.com/realms/dyingstar/broker/discord/endpoint`
-  - preprod: `https://auth-preprod.dyingstar-game.com/realms/dyingstar/broker/discord/endpoint`
-  - local:   `http://<minikube-ip>:30180/realms/dyingstar/broker/discord/endpoint`
-
-Create the **prod** secrets with:
-
-```bash
-kubectl --context=dyingstar -n dyingstar-prod create secret generic keycloak-admin \
-  --from-literal=KEYCLOAK_ADMIN=admin \
-  --from-literal=KEYCLOAK_ADMIN_PASSWORD='<strong-password>'
-
-kubectl --context=dyingstar -n dyingstar-prod create secret generic keycloak-discord \
-  --from-literal=DISCORD_CLIENT_ID='<id>' \
-  --from-literal=DISCORD_CLIENT_SECRET='<secret>'
-```
 
 ### Nextcloud (dev-shared only)
 - **Chart**: umbrella over the official `nextcloud/nextcloud` chart, plus this repo's own PostgreSQL, Redis, TrueNAS PV and nightly `pg_dump` CronJob
@@ -1182,13 +1166,13 @@ kubectl --context=dyingstar -n dyingstar-prod create secret generic keycloak-dis
 - No new Secret: reuses the existing database credentials. Adding a CNPG cluster = adding a target in `db-backup/values-preprod.yaml`
 - TrueNAS setup and restore procedures: [`db-backup/README.md`](db-backup/README.md)
 
-### Keycloak (preprod) — NetworkPolicies
-- `keycloak-managed/preprod/10-network-policies.yaml`: the server takes HTTP only from Traefik, the Keycloak operator, the bootstrap Jobs (07, 08) and service-npc; its management port only from the operator and `observability`. Its CNPG database takes connections only from Keycloak (server and realm import), db-backup, its own instances and the CNPG operator.
-- **A new component calling `keycloak:8080` in-cluster must be added there**; going through the public URL (`https://auth-preprod.dyingstar-game.com`, via Traefik) needs nothing.
+### Keycloak (preprod, prod) — NetworkPolicies
+- `keycloak-managed/chart/templates/10-network-policies.yaml`: the server takes HTTP only from Traefik, the Keycloak operator, the bootstrap Jobs (07, 08) and service-npc; its management port only from the operator, Traefik and Alloy (`observability` at home, `k8s-monitoring` in prod). Its CNPG database takes connections only from Keycloak (server and realm import), db-backup, its own instances and the CNPG operator.
+- **A new component calling `keycloak:8080` in-cluster must be added there**; going through the public URL (`https://auth[-preprod].dyingstar-game.com`, via Traefik) needs nothing.
 
 ### Keycloak (dev-shared instance)
 - **Deployed by ArgoCD**: `argocd/preprod/infra/keycloak-dev-shared-app.yaml` (Helm release `keycloak`, no pruning) — no more `helm upgrade` by hand. When it first takes the hand-made release over, delete that release's records: `kubectl --context=dyingstar -n dyingstar-dev-shared delete secret -l owner=helm,name=keycloak`
-- **Values**: `keycloak/values-dev-shared.yaml` — same chart and DyingStar image as prod/preprod (for its Discord provider), but `start` instead of `start --optimized --import-realm`: the `dyingstar` players' realm baked in the image is never imported here, and the chart's Discord Job is off
+- **Values**: `keycloak/values-dev-shared.yaml` — DyingStar image, like prod/preprod (for its Discord provider), but `start` instead of `start --optimized --import-realm`: the `dyingstar` players' realm baked in the image is never imported here, and the chart's Discord Job is off
 - **Hostname**: `auth.dev.dyingstar-game.space`, Traefik Gateway listener `keycloakdev`
 - **Realms** (contributors only, never players):
   - `dyingstar-studio`, created by `nextcloud/scripts/bootstrap-keycloak.sh` (GitHub IdP, `nextcloud` client, groups `ds-modelers` / `ds-viewers`)

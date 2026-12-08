@@ -35,7 +35,7 @@ internalServiceClients: "svc-game,svc-admin,svc-mission,svc-market,svc-universes
 
 # The `svc-inventory` client secret is created out of band as
 # `service-inventory-inventory-client` (key `secret`); it MUST equal
-# `svc-inventory-client-secret` in keycloak-managed/preprod/06-service-clients.yaml.
+# `svc-inventory-client-secret` in keycloak-managed/chart/templates/06-service-clients.yaml.
 serviceClient:
   clientId: "svc-inventory"
   existingSecret: "service-inventory-inventory-client"

@@ -36,7 +36,7 @@ internalServiceClients: "svc-game,svc-admin,svc-universesimulator,svc-inventory"
 
 # The `svc-mission` client secret is created out of band as
 # `service-mission-mission-client` (key `secret`); it MUST equal
-# `svc-mission-client-secret` in keycloak-managed/preprod/06-service-clients.yaml.
+# `svc-mission-client-secret` in keycloak-managed/chart/templates/06-service-clients.yaml.
 serviceClient:
   clientId: "svc-mission"
   existingSecret: "service-mission-mission-client"

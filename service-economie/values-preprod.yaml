@@ -35,7 +35,7 @@ internalServiceClients: "svc-game,svc-market,svc-inventory,svc-mission,svc-admin
 
 # The `svc-economie` client secret is created out of band as
 # `service-economie-economie-client` (key `secret`); it MUST equal
-# `svc-economie-client-secret` in keycloak-managed/preprod/06-service-clients.yaml.
+# `svc-economie-client-secret` in keycloak-managed/chart/templates/06-service-clients.yaml.
 serviceClient:
   clientId: "svc-economie"
   existingSecret: "service-economie-economie-client"
