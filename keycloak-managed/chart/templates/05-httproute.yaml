@@ -18,8 +18,14 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "3"
 spec:
+  # Les valeurs par défaut que l'API ajoute (group/kind des parentRefs et
+  # backendRefs, weight) sont écrites en toutes lettres : sinon Argo CD voit un
+  # écart permanent, l'auto-réparation resynchronise l'app en boucle et rejoue
+  # les jobs de bootstrap (PostSync) à chaque fois.
   parentRefs:
-    - name: traefik-gateway
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: traefik-gateway
       namespace: traefik
       sectionName: keycloak
   hostnames:
@@ -43,8 +49,11 @@ spec:
             kind: Middleware
             name: keycloak-admin-allowlist
       backendRefs:
-        - name: keycloak
+        - group: ""
+          kind: Service
+          name: keycloak
           port: 8080
+          weight: 1
     # Santé (`/health`, `/health/live`, `/health/ready`, `/health/started`) pour
     # la supervision externe (Zabbix → status.dyingstar-game.com) : interface de
     # management, port 9000, filtrée par IP source (09-admin-allowlist.yaml,
@@ -61,13 +70,19 @@ spec:
             kind: Middleware
             name: keycloak-health-allowlist
       backendRefs:
-        - name: keycloak
+        - group: ""
+          kind: Service
+          name: keycloak
           port: 9000
+          weight: 1
     - matches:
         - path:
             type: PathPrefix
             value: /
       backendRefs:
         # Nom imposé par spec.http.serviceName de la CR Keycloak.
-        - name: keycloak
+        - group: ""
+          kind: Service
+          name: keycloak
           port: 8080
+          weight: 1
