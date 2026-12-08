@@ -135,8 +135,9 @@ httpRoute:
     - auth.dev.dyingstar-game.space
   rules:
     # Administration (console + admin API, master realm): source IP filtered by
-    # the `keycloak-admin-allowlist` Middleware below. PathPrefix stops at path
-    # segments; the most specific rule wins over `/`.
+    # the shared `admin-allowlist` Middleware of this namespace (list `admin` of
+    # ip-allowlists/values-preprod.yaml). PathPrefix stops at path segments; the
+    # most specific rule wins over `/`.
     - matches:
         - path:
             type: PathPrefix
@@ -149,27 +150,16 @@ httpRoute:
           extensionRef:
             group: traefik.io
             kind: Middleware
-            name: keycloak-admin-allowlist
+            name: admin-allowlist
     - matches:
         - path:
             type: PathPrefix
             value: /
 
-# Source addresses allowed on the admin paths. Traefik's Service is
-# `externalTrafficPolicy: Local`, so Internet clients arrive with their real IP;
-# the whole home LAN arrives as OPNsense (192.168.20.1) through NAT reflection.
-# Never switch to an X-Forwarded-For ipStrategy: clients could forge it.
-# Mirror of keycloak-managed/preprod/09-admin-allowlist.yaml.
+# The admin addresses are shared (ip-allowlists/values-preprod.yaml): no
+# Middleware of this chart.
 adminIpAllowList:
-  enabled: true
-  sourceRange:
-    # OPNsense: the whole home LAN (NAT reflection)
-    - 192.168.20.1/32
-    # Admin's PCs
-    - 192.168.20.158/32
-    - 192.168.20.174/32
-    # Home public IP (dynamic: update it when it changes)
-    - 46.231.240.213/32
+  enabled: false
 
 postgresql:
   enabled: true
