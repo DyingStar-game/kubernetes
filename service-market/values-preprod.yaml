@@ -35,7 +35,7 @@ internalServiceClients: "svc-game,svc-admin"
 
 # The `svc-market` client secret is created out of band as
 # `service-market-market-client` (key `secret`); it MUST equal
-# `svc-market-client-secret` in keycloak-managed/preprod/06-service-clients.yaml.
+# `svc-market-client-secret` in keycloak-managed/chart/templates/06-service-clients.yaml.
 serviceClient:
   clientId: "svc-market"
   existingSecret: "service-market-market-client"

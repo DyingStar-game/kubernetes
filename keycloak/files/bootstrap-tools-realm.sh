@@ -164,7 +164,7 @@ KC_REALM="$REALM" /opt/keycloak/scripts/bootstrap-discord-idp.sh
 
 # ── Discord-only login ──────────────────────────────────────────────────────
 # Same function as nextcloud/scripts/bootstrap-keycloak.sh and the preprod role job
-# (keycloak-managed/preprod/08-role-bootstrap-job.yaml, section 11).
+# (keycloak-managed/chart/templates/08-role-bootstrap-job.yaml, section 11).
 KC="$KCADM"
 # idp_only_login <realm> <idp alias> [client losing the password grant...]
 idp_only_login() {

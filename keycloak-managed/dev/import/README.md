@@ -271,7 +271,7 @@ permission works.
 
 The admin panel ([DyingStar-game/adminpanel](https://github.com/DyingStar-game/adminpanel), chart
 `dyingstar-admin`) signs people in through the confidential client `dyingstar-admin` (standard
-flow + PKCE), declared by the `KeycloakOIDCClient` CRs of `keycloak-managed/{dev,preprod}/06-service-clients.yaml`.
+flow + PKCE), declared by the `KeycloakOIDCClient` CRs of `keycloak-managed/dev/06-service-clients.yaml` and `keycloak-managed/chart/templates/06-service-clients.yaml`.
 Its machine calls go through `svc-admin` (above).
 
 - **Realm roles** `moderator` < `admin` < `supervisor`: moderation levels, checked by the services'

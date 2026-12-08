@@ -20,7 +20,7 @@
 #      k8s-monitoring/ingest-basic-auth (keys username/password).
 #
 # Traefik sees the real client IP: its Service is externalTrafficPolicy: Local
-# and OPNsense only DNATs (see keycloak-managed/preprod/09-admin-allowlist.yaml).
+# and OPNsense only DNATs (see ip-allowlists/values-preprod.yaml).
 # The Middlewares must live in the namespace of the route (ExtensionRef).
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
