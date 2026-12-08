@@ -1,0 +1,46 @@
+# Valeurs communes à la preprod et à la prod. Ce qui dépend de l'environnement
+# est dans values-preprod.yaml et values-prod.yaml, que l'Application Argo CD
+# ajoute par-dessus (argocd/<env>/infra/keycloak-app.yaml).
+#
+# Les valeurs par défaut sont celles de la prod (règle du dépôt : un réglage
+# absent ne doit jamais faire prendre à la prod le comportement de la preprod).
+
+# Namespace du jeu, où vivent la CR, sa base, ses secrets et son realm.
+# Obligatoire dans values-<env>.yaml.
+namespace: ""
+
+# Suffixe du premier label des noms publics : "" en prod, "-preprod" en
+# preprod. Donne auth<suffix>.dyingstar-game.com, admin<suffix>.dyingstar-game.space
+# et la racine (templates/_helpers.tpl).
+envSuffix: ""
+
+# Crée l'objet Namespace (avec Prune=false,Delete=false). Seulement là où
+# Keycloak est le premier à vivre dans le namespace (prod).
+createNamespace: false
+
+# Nom affiché du realm `dyingstar` (page de login).
+realmDisplayName: DyingStar
+
+# Image custom (`services/keycloak`) de la CR et des jobs de bootstrap
+# 07 et 08. La version doit rester alignée sur l'opérateur (targetRevision de
+# l'app, `appVersion` de Chart.yaml).
+image:
+  repository: harbor.dyingstar-game.space/dyingstar/keycloak
+  # Obligatoire dans values-<env>.yaml.
+  tag: ""
+
+# Filtres d'IP source de Traefik (templates/09-admin-allowlist.yaml).
+# Obligatoires dans values-<env>.yaml : la liste dépend de la façon dont
+# Traefik voit les clients sur chaque cluster.
+allowList:
+  # Console et API d'admin (`/admin`, `/realms/master`).
+  admin: []
+  # Interface de management (`/health*`) : Zabbix et la maison.
+  health: []
+
+# D'où arrive Traefik pour Calico (templates/10-network-policies.yaml),
+# entrées `from` de NetworkPolicy. Obligatoire dans values-<env>.yaml.
+traefikPeers: []
+
+# Namespace de la supervision qui scrape les métriques (Alloy).
+observabilityNamespace: k8s-monitoring

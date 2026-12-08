@@ -33,7 +33,12 @@ spec:
     #    ci-dessous s'applique aux ressources sans namespace).
     - repoURL: 'https://github.com/DyingStar-game/kubernetes.git'
       targetRevision: main
-      path: keycloak-managed/prod
+      path: keycloak-managed/chart
+      # Chart commun à la preprod et à la prod (keycloak-managed/chart) :
+      # values.yaml + values-prod.yaml.
+      helm:
+        valueFiles:
+          - values-prod.yaml
   destination:
     server: 'https://kubernetes.default.svc'
     namespace: keycloak-operator
