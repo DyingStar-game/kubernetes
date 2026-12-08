@@ -1,5 +1,10 @@
 # Keycloak preprod (opérateur)
 
+> ⚠ **Ce dossier n'est plus déployé.** Argo CD lit le chart commun
+> [`../chart`](../chart) avec `values-preprod.yaml`. Les manifestes ci-dessous ne
+> servent plus que de référence, jusqu'à leur suppression : toute modif se fait
+> dans le chart. La documentation reste valable.
+
 Ressources Keycloak de **preprod**, réconciliées par l'opérateur upstream
 (`keycloak-k8s-resources` `26.8.2`) installé par
 [`argocd/preprod/infra/keycloak-app.yaml`](../../argocd/preprod/infra/keycloak-app.yaml),
