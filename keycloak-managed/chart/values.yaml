@@ -29,14 +29,8 @@ image:
   # Obligatoire dans values-<env>.yaml.
   tag: ""
 
-# Filtres d'IP source de Traefik (templates/09-admin-allowlist.yaml).
-# Obligatoires dans values-<env>.yaml : la liste dépend de la façon dont
-# Traefik voit les clients sur chaque cluster.
-allowList:
-  # Console et API d'admin (`/admin`, `/realms/master`).
-  admin: []
-  # Interface de management (`/health*`) : Zabbix et la maison.
-  health: []
+# Les filtres d'IP des routes `/admin`, `/realms/master` (admin-allowlist) et
+# `/health` (monitoring-allowlist) sont partagés : ip-allowlists/values-<env>.yaml.
 
 # D'où arrive Traefik pour Calico (templates/10-network-policies.yaml),
 # entrées `from` de NetworkPolicy. Obligatoire dans values-<env>.yaml.

@@ -43,8 +43,8 @@ C'est le serveur Zabbix lui-même qui interroge ces URL, sans proxy : on voit do
 
 - **Santé.** `{$KC_URL}/health/ready` doit répondre `UP`, ce qui inclut le check de la base. Sinon, trigger **High**.
   - Cette URL est l'interface de management de Keycloak (port 9000).
-  - Elle n'est publiée qu'à l'IP de Zabbix, 94.76.229.155, et à la maison, par le Middleware `keycloak-health-allowlist` (`keycloak-managed/<env>/09-admin-allowlist.yaml`).
-  - **Si le serveur Zabbix change d'IP, il faut mettre à jour cette allowlist.**
+  - Elle n'est publiée qu'à l'IP de Zabbix, 94.76.229.155, et à la maison, par le Middleware partagé `monitoring-allowlist` (liste `monitoring` de `ip-allowlists/values-<env>.yaml`).
+  - **Si le serveur Zabbix change d'IP, il faut mettre à jour la liste `monitoring` des deux clusters** (`ip-allowlists/values-preprod.yaml` et `values-prod.yaml`).
 - **Réponse publique.** La découverte OIDC `{$KC_URL}/realms/dyingstar/.well-known/openid-configuration`, avec vérification du certificat, doit annoncer l'issuer attendu. Sinon, trigger **High**.
 - **Nodes Traefik (prod seulement).** La même découverte, demandée à chacun des deux nodes (IP directe, en-tête `Host`). Si un node ne la sert pas, trigger **Average** : en DNS round-robin, la moitié des clients échouent.
 
