@@ -283,9 +283,16 @@ spec:
       # Notifier le joueur payé par le simulateur (POST
       # /internal/players/:playerId/notifications).
       - social:notify:write
+      # Amende d'un dégât (ADR 0022 du simulateur) : l'impayé baisse la cote
+      # du personnage (PATCH /internal/players/:playerId/standing).
+      - social:standing:write
       - economie:wallet:ensure
       # Payer un joueur (POST /internal/players/:playerId/wallet/credit).
       - economie:wallet:credit
+      # Amende d'un dégât (ADR 0022 du simulateur) : lire le solde du fautif et
+      # le débiter (GET + POST /internal/players/:playerId/wallet/debit).
+      - economie:wallet:read
+      - economie:wallet:debit
       - economie:politics:read
       - economie:politics:manage
       - economie:money:issue
