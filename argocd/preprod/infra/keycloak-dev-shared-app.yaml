@@ -26,14 +26,14 @@ spec:
   project: infra
   sources:
     - repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
-      targetRevision: main
+      targetRevision: develop
       path: keycloak
       helm:
         releaseName: keycloak
         valueFiles:
           - $values/keycloak/values-dev-shared.yaml
     - repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
-      targetRevision: main
+      targetRevision: develop
       ref: values
   destination:
     server: 'https://kubernetes.default.svc'
