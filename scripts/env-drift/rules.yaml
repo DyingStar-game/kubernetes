@@ -115,9 +115,6 @@ apps:
       - resource: KeycloakRealmImport/dyingstar-realm
         path: spec.realm.displayName
         why: "La preprod s'affiche « DyingStar (preprod) »."
-      - resource: Middleware/keycloak-*-allowlist
-        path: spec.ipAllowList.sourceRange
-        why: "Maison : le LAN arrive par la réflexion NAT d'OPNsense (192.168.20.1) ; la prod voit l'IP publique."
       - resource: Namespace/dyingstar-prod
         why: "La prod crée son namespace (Prune=false) ; à la maison, dyingstar-preprod existe déjà."
       - resource: NetworkPolicy/keycloak-server

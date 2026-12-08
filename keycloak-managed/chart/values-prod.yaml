@@ -18,24 +18,6 @@ image:
   # → image `vX.Y.Z`). README.md, § Montée de version.
   tag: v26.8.2
 
-# Adresse vue par Traefik : sur le cluster prod, Traefik tourne dans le réseau
-# hôte de dyingstarnode3/4 (traefik/values-prod.yaml) et reçoit les clients
-# d'Internet avec leur vraie IP. Depuis la maison, tout sort par OPNsense avec
-# l'IP publique de la maison : c'est elle qui autorise les PC de l'admin (pas
-# de réflexion NAT ici, contrairement à la preprod). Ne pas passer à une
-# stratégie `ipStrategy` lisant X-Forwarded-For : le client pourrait la forger.
-allowList:
-  admin:
-    # IP publique de la maison (dynamique : à mettre à jour si elle change,
-    # comme l'alias `prod_nodes` côté OPNsense et l'ingest de télémétrie).
-    - 46.231.240.213/32
-  health:
-    # Zabbix (monitoring.dyingstar-game.com) : à mettre à jour s'il change de
-    # serveur.
-    - 94.76.229.155/32
-    # IP publique de la maison (dynamique), pour tester à la main.
-    - 46.231.240.213/32
-
 # Traefik tourne dans le RÉSEAU HÔTE de dyingstarnode3/4
 # (traefik/values-prod.yaml) : ce n'est pas un pod pour Calico, un
 # `namespaceSelector: traefik` ne le reconnaîtrait pas. Mesuré le 2026-12-07
