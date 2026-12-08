@@ -368,6 +368,14 @@ def glob_match(pattern, value):
     return re.fullmatch(".*".join(re.escape(p) for p in pattern.split("*")), value) is not None
 
 
+def resource_match(pattern, resource):
+    """`Kind/nom`, ou `Kind/namespace/nom` si le motif a deux `/` (ressource
+    au format `Kind/namespace/nom` du rapport)."""
+    kind, _, name = resource.split("/", 2)
+    target = resource if pattern.count("/") >= 2 else f"{kind}/{name}"
+    return glob_match(pattern, target)
+
+
 class Rules:
     def __init__(self, path):
         with open(path) as f:
@@ -396,8 +404,7 @@ class Rules:
             if m["env"] != env:
                 continue
             for res, doc in docs.items():
-                kind, _, name = res.split("/", 2)
-                if glob_match(m.get("resource", "*"), f"{kind}/{name}"):
+                if resource_match(m.get("resource", "*"), res):
                     value = pop_path(doc, m["from"])
                     if value is not None:
                         put_path(doc, m["to"], value)
@@ -405,10 +412,8 @@ class Rules:
 
     def declared(self, app, resource, path):
         """→ ("why"|"todo", texte) si l'écart est déclaré, sinon None."""
-        kind, _, name = resource.split("/", 2)
-        short = f"{kind}/{name}"
         for rule in self.ignore_global + self.apps.get(app, {}).get("ignore", []):
-            if glob_match(rule.get("resource", "*"), short) and glob_match(rule.get("path", "*"), path):
+            if resource_match(rule.get("resource", "*"), resource) and glob_match(rule.get("path", "*"), path):
                 return ("todo", rule["todo"]) if rule.get("todo") else ("why", rule["why"])
         return None
 

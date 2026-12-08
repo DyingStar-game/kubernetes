@@ -38,7 +38,8 @@ only_prod:
 
 # Écarts déclarés, pour tous les composants (`ignore`) ou par composant
 # (`apps.<nom de l'Application de prod>.ignore`). Chaque règle a :
-#   resource : motif `Kind/nom` (seul `*` est joker), `*` par défaut ;
+#   resource : motif `Kind/nom`, ou `Kind/namespace/nom` pour viser un seul
+#              namespace (seul `*` est joker), `*` par défaut ;
 #   path     : motif de chemin tel qu'affiché dans le rapport, `*` par défaut ;
 #   et SOIT why  : l'écart est voulu (raison) ;
 #      SOIT todo : l'écart est à reporter plus tard (il reste listé dans le
@@ -57,6 +58,14 @@ apps:
 
   cert-manager:
     ignore: []
+
+  ip-allowlists:
+    ignore:
+      - resource: Middleware/*-allowlist
+        path: spec.ipAllowList.sourceRange
+        why: "Maison : le LAN arrive par la réflexion NAT d'OPNsense (192.168.20.1) et les PC admin ; la prod voit l'IP publique."
+      - resource: Middleware/dyingstar-dev-shared/admin-allowlist
+        why: "Admin du Keycloak de dev-shared (cluster maison)."
 
   db-backup:
     # En mode sftp, pg-dump est un initContainer : on le remet à sa place de la

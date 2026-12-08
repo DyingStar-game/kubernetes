@@ -28,6 +28,7 @@ Le dev local (k3d) suit la branche de travail du développeur, sans branche impo
 
 - **Noms** : la preprod ajoute `-preprod` au premier label (`auth.dyingstar-game.com` → `auth-preprod.dyingstar-game.com`, `admin.dyingstar-game.space` → `admin-preprod.dyingstar-game.space`). Exception pour la racine : `dyingstar-game.com` → `preprod.dyingstar-game.com`. Les namespaces sont `dyingstar-preprod` et `dyingstar-prod`.
 - **Images** : en preprod, le tag `develop` ; en prod, un tag de release `vX.Y.Z`, **jamais `develop` ni `latest`**. Pour passer une nouvelle version en prod, on change le tag dans une PR.
+- **Filtres d'IP** (accès d'admin, supervision) : une route à protéger référence `admin-allowlist` ou `monitoring-allowlist` de son namespace (filtre `ExtensionRef`). Les listes sont définies une seule fois par cluster dans [`ip-allowlists/`](ip-allowlists/README.md). Si le namespace n'en a pas, on l'y ajoute. **On ne recopie jamais une liste d'IP dans un composant.**
 - **Rapport d'écarts** : `scripts/env-drift/` compare ce qui tourne en preprod et en prod, et commente chaque PR.
   - Un écart **voulu** se déclare dans `scripts/env-drift/rules.yaml` (`why`).
   - Un écart **à reporter plus tard** se déclare en `todo`.

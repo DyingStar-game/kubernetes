@@ -1,0 +1,28 @@
+# Filtres d'IP partagés du cluster maison (preprod et dev-shared) : Middlewares Traefik
+# `admin-allowlist` et `monitoring-allowlist`, générés dans chaque namespace
+# qui en a besoin (ip-allowlists/values-preprod.yaml). Les namespaces sont écrits
+# dans les manifestes ; la destination ne sert qu'aux ressources sans namespace
+# (il n'y en a pas).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ip-allowlists
+  namespace: argocd
+spec:
+  project: infra
+  source:
+    repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
+    targetRevision: develop
+    path: ip-allowlists
+    helm:
+      valueFiles:
+        - values-preprod.yaml
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

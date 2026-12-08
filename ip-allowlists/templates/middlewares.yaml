@@ -1,0 +1,27 @@
+{{- /*
+Un Middleware `<liste>-allowlist` par namespace et par liste demandée dans
+`namespaces`. Une route Gateway API ne peut référencer un Middleware Traefik
+(filtre ExtensionRef) que dans son propre namespace : la liste est donc définie
+une fois ici, et recopiée dans chaque namespace qui en a besoin.
+*/ -}}
+{{- range $ns, $wanted := .Values.namespaces }}
+{{- range $name := $wanted }}
+{{- $ranges := get $.Values.lists $name }}
+{{- if not $ranges }}
+{{- fail (printf "namespaces.%s : la liste %q n'existe pas (ou est vide) dans lists" $ns $name) }}
+{{- end }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ $name }}-allowlist
+  namespace: {{ $ns }}
+  labels:
+    app.kubernetes.io/name: ip-allowlists
+    app.kubernetes.io/component: {{ $name }}
+spec:
+  ipAllowList:
+    sourceRange:
+      {{- toYaml $ranges | nindent 6 }}
+{{- end }}
+{{- end }}
