@@ -7,7 +7,7 @@ spec:
   project: default
   source:
     repoURL: 'https://github.com/DyingStar-game/kubernetes.git'
-    targetRevision: HEAD
+    targetRevision: develop
     path: argocd/preprod/infra
   destination:
     server: 'https://kubernetes.default.svc'

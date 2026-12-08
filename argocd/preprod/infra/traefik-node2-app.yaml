@@ -17,7 +17,7 @@ spec:
         valueFiles:
           - $values/traefik/values-node2.yaml
     - repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
-      targetRevision: main
+      targetRevision: develop
       ref: values
   destination:
     server: 'https://kubernetes.default.svc'

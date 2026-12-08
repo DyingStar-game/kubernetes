@@ -14,11 +14,11 @@ spec:
         valueFiles:
           - $values/harbor/values-preprod.yaml
     - repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
-      targetRevision: main
+      targetRevision: develop
       ref: values
     # IngressRoute for traefik-node2 (Harbor runs on dyingstarnode2).
     - repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
-      targetRevision: main
+      targetRevision: develop
       path: harbor/manifests
   destination:
     server: 'https://kubernetes.default.svc'

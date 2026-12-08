@@ -1,0 +1,70 @@
+# Garde ouvertes les PR qui relient les deux branches d'environnement
+# (docs/ENVIRONMENTS.md) :
+#   - « Promotion vers la prod » (develop → main) dès que develop a de l'avance ;
+#   - « Report des correctifs prod » (main → develop) dès que main contient un
+#     commit (hors merge) absent de develop, c'est-à-dire un correctif urgent.
+#
+# Il faut activer « Allow GitHub Actions to create and approve pull requests »
+# (Settings → Actions → General), sinon GITHUB_TOKEN ne peut pas ouvrir de PR.
+# Note : une PR ouverte par GITHUB_TOKEN ne déclenche pas les workflows
+# pull_request. Le rapport env-drift de la PR de promotion arrive au premier
+# push suivant sur develop, ou en relançant le workflow à la main.
+name: PR de promotion
+
+on:
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: promotion-pr
+  cancel-in-progress: false
+
+jobs:
+  promotion:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Promotion PR develop → main
+        run: |
+          git rev-parse --verify --quiet origin/develop > /dev/null || { echo "pas de branche develop"; exit 0; }
+          ahead=$(git rev-list --count origin/main..origin/develop)
+          open=$(gh pr list --repo "$REPO" --base main --head develop --state open --json number --jq '.[0].number // empty')
+          echo "develop a $ahead commit(s) d'avance ; PR ouverte : ${open:-aucune}"
+          if [ "$ahead" -gt 0 ] && [ -z "$open" ]; then
+            gh pr create --repo "$REPO" --base main --head develop --title "Promotion vers la prod" --body "$(cat <<'EOF'
+          PR permanente : tout ce qui est dans `develop` (preprod) et pas encore dans `main` (prod).
+          L'onglet *Commits* en donne la liste.
+
+          - **Ne merger qu'après avoir validé en preprod.**
+          - Merger avec **« Create a merge commit »**, jamais en squash ni en rebase (docs/ENVIRONMENTS.md).
+          - Pour ne promouvoir qu'une partie, ouvrir une PR vers `main` depuis une branche créée sur le bon commit de `develop`.
+          - Le commentaire `env-drift` indique ce qui restera différent entre preprod et prod après la promotion.
+          EOF
+          )"
+          fi
+
+      - name: Back-merge PR main → develop
+        run: |
+          git rev-parse --verify --quiet origin/develop > /dev/null || exit 0
+          # Les merges de promotion sont exclus : leurs commits viennent déjà de develop.
+          fixes=$(git rev-list --count --no-merges origin/develop..origin/main)
+          open=$(gh pr list --repo "$REPO" --base develop --head main --state open --json number --jq '.[0].number // empty')
+          echo "main a $fixes commit(s) absent(s) de develop ; PR ouverte : ${open:-aucune}"
+          if [ "$fixes" -gt 0 ] && [ -z "$open" ]; then
+            gh pr create --repo "$REPO" --base develop --head main --title "Report des correctifs prod vers develop" --body "$(cat <<'EOF'
+          `main` contient des commits absents de `develop`, en général un correctif urgent de prod.
+          Merger cette PR pour que la preprod ne les perde pas (docs/ENVIRONMENTS.md, § Correctif urgent).
+          EOF
+          )"
+          fi

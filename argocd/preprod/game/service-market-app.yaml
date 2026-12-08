@@ -8,15 +8,15 @@ spec:
   sources:
     - repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
       path: service-market
-      targetRevision: main
+      targetRevision: develop
       helm:
         valueFiles:
           - $values/service-market/values-preprod.yaml
     - repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
       path: service-market/database-preprod
-      targetRevision: main
+      targetRevision: develop
     - repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
-      targetRevision: main
+      targetRevision: develop
       ref: values
   destination:
     server: 'https://kubernetes.default.svc'

@@ -18,13 +18,13 @@ spec:
   sources:
     - repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
       path: db-backup
-      targetRevision: main
+      targetRevision: develop
       helm:
         releaseName: db-backup
         valueFiles:
           - $values/db-backup/values-dev-shared.yaml
     - repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
-      targetRevision: main
+      targetRevision: develop
       ref: values
   destination:
     server: 'https://kubernetes.default.svc'

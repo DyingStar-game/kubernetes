@@ -4,12 +4,17 @@ Helm charts for the **DyingStar** gaming platform microservices.
 
 ## Environments
 
-| Environment | Namespace | Deploy Method | comment |
-|-------------|-----------|---------------|---------|
-| **Production** | `dyingstar-prod` | `repository_dispatch` from service repos | for the production |
-| **Preprod** | `dyingstar-preprod` | `repository_dispatch` from service repos | for preproduction, so code validated but not yet released |
-| **Dev Shared** | `dyingstar-dev-shared` | Manual `helm install` | for services used by all developpers, like Postgis |
-| **Dev Local** | `dyingstar` | ArgoCD on minikube | for run the game localy, mainly for developpers | 
+| Environment | Cluster (kube-context) | Namespace | Git branch followed by Argo CD | Images |
+|-------------|------------------------|-----------|--------------------------------|--------|
+| **Production** | `dyingstar-prod` (Ikoula) | `dyingstar-prod` | `main` | release tags `vX.Y.Z` |
+| **Preprod** | `dyingstar` (home) | `dyingstar-preprod` | `develop` | `develop` |
+| **Dev Shared** | `dyingstar` (home) | `dyingstar-dev-shared` | `develop` | — |
+| **Dev Local** | k3d on the developer's machine | `dyingstar` | the developer's local checkout (`file:///mnt/local-repo.git`) | `develop` / local builds |
+
+**Branches: `develop` = preprod, `main` = prod.** Pull requests target `develop`; prod is updated by
+merging the « Promotion vers la prod » PR (`develop` → `main`). The rules (where to put a change,
+naming, long-running work behind flags, urgent prod fixes, the drift report) are in
+[`docs/ENVIRONMENTS.md`](docs/ENVIRONMENTS.md) — summarised for Claude Code in [`CLAUDE.md`](CLAUDE.md).
 
 ## Charts
 
@@ -76,61 +81,24 @@ Each chart contains:
 
 ## Production / Preprod Deployment
 
-### Automated (CI/CD)
+Everything is deployed by **Argo CD** (app-of-apps `argocd/root-preprod.yaml` on `dyingstar`,
+`argocd/root-prod.yaml` on `dyingstar-prod`): merging to `develop` deploys preprod, merging the
+promotion PR to `main` deploys prod. See [`docs/ENVIRONMENTS.md`](docs/ENVIRONMENTS.md).
 
-Service repos build and push Docker images to Harbor, then trigger this repo's workflows via `repository_dispatch`:
+Service repos build and push their images to Harbor (`develop` for preprod, `vX.Y.Z` release tags
+for prod), then can restart the preprod Deployment through `repository_dispatch`
+(`.github/workflows/deploy-preprod.yaml`, also runnable by hand via `workflow_dispatch`):
 
 ```bash
-# From a service repo's GitHub Actions, after pushing an image:
 curl -X POST \
   -H "Accept: application/vnd.github+json" \
   -H "Authorization: Bearer $GITHUB_TOKEN" \
   https://api.github.com/repos/OWNER/kubernetes/dispatches \
-  -d '{"event_type":"deploy-prod","client_payload":{"chart":"horizon","image_tag":"abc1234"}}'
+  -d '{"event_type":"deploy-preprod","client_payload":{"chart":"horizon"}}'
 ```
 
-For preprod, use `"event_type": "deploy-preprod"`.
-
-This query will trigger the deployment on the environment selected.
-
-
-### Manual Deployment
-
-> **Kube contexts**: this workspace has two kube-contexts — `dyingstar` (cluster
-> serving prod **and** preprod) and `minikube` (dev-local). Always select the
-> right one before running `helm`/`kubectl`. The examples below pin it via
-> `--kube-context=dyingstar`.
-
-It's main used for personn have the management of preprod / prod and have the minikube for develop.
-
-
-```bash
-# Production
-helm upgrade --install --kube-context=dyingstar -n dyingstar-prod godotserver ./godotserver -f godotserver/values-prod.yaml --set image.tag=<tag>
-helm upgrade --install --kube-context=dyingstar -n dyingstar-prod horizon ./horizon -f horizon/values-prod.yaml --set image.tag=<tag>
-helm upgrade --install --kube-context=dyingstar -n dyingstar-prod service-resourcesdynamic ./service-resourcesdynamic -f service-resourcesdynamic/values-prod.yaml --set image.tag=<tag>
-helm upgrade --install --kube-context=dyingstar -n dyingstar-prod keycloak ./keycloak -f keycloak/values-prod.yaml --set image.tag=<tag>
-helm upgrade --install --kube-context=dyingstar -n dyingstar-prod livekit ./livekit -f livekit/values-prod.yaml --set image.tag=<tag>
-helm upgrade --install --kube-context=dyingstar -n dyingstar-prod service-persistence ./service-persistence -f service-persistence/values-prod.yaml --set image.tag=<tag>
-
-# Preprod
-helm upgrade --install --kube-context=dyingstar -n dyingstar-preprod godotserver ./godotserver -f godotserver/values-preprod.yaml --set image.tag=<tag>
-helm upgrade --install --kube-context=dyingstar -n dyingstar-preprod horizon ./horizon -f horizon/values-preprod.yaml --set image.tag=<tag>
-helm upgrade --install --kube-context=dyingstar -n dyingstar-preprod service-resourcesdynamic ./service-resourcesdynamic -f service-resourcesdynamic/values-preprod.yaml --set image.tag=<tag>
-helm upgrade --install --kube-context=dyingstar -n dyingstar-preprod livekit ./livekit -f livekit/values-preprod.yaml --set image.tag=<tag>
-helm upgrade --install --kube-context=dyingstar -n dyingstar-preprod service-persistence ./service-persistence -f service-persistence/values-preprod.yaml --set image.tag=<tag>
-
-# Preprod game APIs (ArgoCD-managed, multi-source chart + CNPG cluster)
-#   argocd/preprod/game/service-{economie,social,mission,market,inventory,universesimulator,npc}-app.yaml
-#   keycloak is operator-managed (argocd/preprod/infra/keycloak-app.yaml) — no Helm.
-```
-
-
-### Manual trigger via workflow_dispatch
-
-You can also trigger deployments manually from the GitHub Actions UI, providing the chart name and image tag.
-
-
+A new prod image version is promoted by a PR that changes the tag in `values-prod.yaml` (never
+`develop` / `latest` in prod).
 
 ## Local Development (minikube + ArgoCD)
 

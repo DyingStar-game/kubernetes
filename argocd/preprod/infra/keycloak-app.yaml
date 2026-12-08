@@ -30,7 +30,7 @@ spec:
     #    (namespace explicite dans chaque manifeste, requis : la destination
     #    ci-dessous s'applique aux ressources sans namespace).
     - repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
-      targetRevision: main
+      targetRevision: develop
       path: keycloak-managed/preprod
   destination:
     server: 'https://kubernetes.default.svc'
