@@ -1,0 +1,145 @@
+# NetworkPolicies du Keycloak et de sa base (Calico les applique).
+#
+# Sans elles, n'importe quel pod du cluster — un serveur de jeu, un service, un
+# pod d'un autre namespace — atteint l'API d'admin par le Service `keycloak:8080`
+# (le filtre d'IP de 09-admin-allowlist.yaml ne garde que l'URL publique) et le
+# port 5432 de la base.
+#
+# Qui parle au serveur :
+#   - Traefik : l'URL publique, celle de tous les joueurs ET de tous les
+#     services du jeu (issuer public, JWKS, token endpoint). Selon le cluster,
+#     c'est un pod du namespace `traefik` (preprod) ou un processus du réseau
+#     hôte des nœuds, vu par son adresse (prod) : `traefikPeers` dans
+#     values-<env>.yaml ;
+#   - l'opérateur Keycloak (namespace `keycloak-operator`) : réconciliation,
+#     clients `KeycloakOIDCClient` par l'API d'admin ;
+#   - les jobs de bootstrap de ce chart (07 Discord, 08 rôles) : `keycloak:8080` ;
+#   - service-npc : `KEYCLOAK_URL=http://keycloak:8080` (comptes des PNJ).
+# Les sondes du kubelet viennent du nœud : toujours permises (Calico).
+#
+# Qui parle à la base : le serveur, le job d'import du realm (`dyingstar-realm`,
+# Keycloak en mode import, droit sur la base), la sauvegarde nocturne (db-backup),
+# l'opérateur CloudNativePG (namespace `cnpg-system`, gestionnaire d'instance sur
+# 8000) et les instances du cluster entre elles (réplication, si `instances` > 1).
+#
+# ⚠ Un nouveau composant qui appelle `keycloak:8080` en interne doit être ajouté
+# ici, sinon ses appels expirent. Passer par l'URL publique n'en demande pas.
+# L'egress reste ouvert (Discord, SMTP…).
+# Miroir, pour le Keycloak de dev-shared : keycloak/templates/networkpolicy.yaml.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: keycloak-server
+  namespace: {{ .Values.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  podSelector:
+    matchLabels:
+      app: keycloak
+      app.kubernetes.io/managed-by: keycloak-operator
+  policyTypes:
+    - Ingress
+  ingress:
+    # HTTP : Traefik, l'opérateur, les jobs de bootstrap, service-npc.
+    - from:
+        # Traefik (`traefikPeers`, values-<env>.yaml).
+        {{- required "traefikPeers est obligatoire" .Values.traefikPeers | toYaml | nindent 8 }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: keycloak-operator
+        - podSelector:
+            matchExpressions:
+              - key: batch.kubernetes.io/job-name
+                operator: In
+                values:
+                  - keycloak-bootstrap-discord
+                  - keycloak-bootstrap-roles
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: service-npc
+      ports:
+        - protocol: TCP
+          port: 8080
+    # Management (santé, métriques) : l'opérateur, la supervision (Alloy) et
+    # Traefik (`/health` pour Zabbix, filtré par IP dans 09-admin-allowlist.yaml ;
+    # mêmes sources Traefik que pour 8080 ci-dessus).
+    - from:
+        {{- required "traefikPeers est obligatoire" .Values.traefikPeers | toYaml | nindent 8 }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: keycloak-operator
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.observabilityNamespace }}
+      ports:
+        - protocol: TCP
+          port: 9000
+    # Cache distribué (JGroups) entre pods Keycloak : 7800, et 57800 pour la
+    # détection de panne (FD_SOCK2). Keycloak forme son cluster par la base
+    # (JDBC_PING) même avec une instance : un nouveau pod doit joindre l'ancien,
+    # sinon la santé du cluster reste DOWN.
+    - from:
+        - podSelector:
+            matchLabels:
+              app: keycloak
+              app.kubernetes.io/managed-by: keycloak-operator
+      ports:
+        - protocol: TCP
+          port: 7800
+        - protocol: TCP
+          port: 57800
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: keycloak-db
+  namespace: {{ .Values.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: keycloak-db
+  policyTypes:
+    - Ingress
+  ingress:
+    # PostgreSQL : Keycloak (serveur et import du realm), la sauvegarde, les
+    # instances entre elles, l'opérateur CloudNativePG.
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: keycloak
+              app.kubernetes.io/managed-by: keycloak-operator
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: db-backup
+              app.kubernetes.io/component: postgres
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: keycloak-db
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cnpg-system
+      ports:
+        - protocol: TCP
+          port: 5432
+    # Gestionnaire d'instance CloudNativePG (état, sauvegardes, bascules).
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cnpg-system
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: keycloak-db
+      ports:
+        - protocol: TCP
+          port: 8000
+    # Métriques PostgreSQL de CloudNativePG (Alloy).
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.observabilityNamespace }}
+      ports:
+        - protocol: TCP
+          port: 9187

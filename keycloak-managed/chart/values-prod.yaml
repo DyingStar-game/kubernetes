@@ -1,0 +1,57 @@
+# Keycloak de prod (https://auth.dyingstar-game.com), cluster prod dédié
+# (contexte `dyingstar-prod`, cluster-prod/). Lu par
+# argocd/prod/infra/keycloak-app.yaml, qui suit `main`.
+
+namespace: dyingstar-prod
+envSuffix: ""
+
+# Keycloak est le premier à vivre dans `dyingstar-prod` : il crée le Namespace
+# (Prune=false,Delete=false, il ne suit jamais le cycle de vie de l'app).
+createNamespace: true
+
+realmDisplayName: DyingStar
+
+image:
+  # Tag de RELEASE, jamais `develop` ni `latest` : une nouvelle image se valide
+  # d'abord en preprod, puis on la promeut ici volontairement. Le tag vient du
+  # workflow `build-prod-keycloak.yaml` de services (tag git `keycloak-vX.Y.Z`
+  # → image `vX.Y.Z`). README.md, § Montée de version.
+  tag: v26.8.2
+
+# Adresse vue par Traefik : sur le cluster prod, Traefik tourne dans le réseau
+# hôte de dyingstarnode3/4 (traefik/values-prod.yaml) et reçoit les clients
+# d'Internet avec leur vraie IP. Depuis la maison, tout sort par OPNsense avec
+# l'IP publique de la maison : c'est elle qui autorise les PC de l'admin (pas
+# de réflexion NAT ici, contrairement à la preprod). Ne pas passer à une
+# stratégie `ipStrategy` lisant X-Forwarded-For : le client pourrait la forger.
+allowList:
+  admin:
+    # IP publique de la maison (dynamique : à mettre à jour si elle change,
+    # comme l'alias `prod_nodes` côté OPNsense et l'ingest de télémétrie).
+    - 46.231.240.213/32
+  health:
+    # Zabbix (monitoring.dyingstar-game.com) : à mettre à jour s'il change de
+    # serveur.
+    - 94.76.229.155/32
+    # IP publique de la maison (dynamique), pour tester à la main.
+    - 46.231.240.213/32
+
+# Traefik tourne dans le RÉSEAU HÔTE de dyingstarnode3/4
+# (traefik/values-prod.yaml) : ce n'est pas un pod pour Calico, un
+# `namespaceSelector: traefik` ne le reconnaîtrait pas. Mesuré le 2026-12-07
+# avec un pod de test : vers un pod du MÊME nœud, la source est l'IP publique
+# du nœud (adresse de la route par défaut) ; vers un pod d'un AUTRE nœud, c'est
+# l'adresse tunl0 Calico (IPIP) du nœud émetteur (annotation
+# projectcalico.org/IPv4IPIPTunnelAddr).
+traefikPeers:
+  - ipBlock:
+      cidr: 213.246.57.140/32
+  - ipBlock:
+      cidr: 109.238.11.20/32
+  - ipBlock:
+      cidr: 10.244.21.192/32
+  - ipBlock:
+      cidr: 10.244.249.192/32
+
+# Alloy (chart k8s-monitoring), qui envoie vers le Grafana de la maison.
+observabilityNamespace: k8s-monitoring

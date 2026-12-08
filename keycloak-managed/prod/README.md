@@ -1,5 +1,10 @@
 # Keycloak prod (opérateur)
 
+> ⚠ **Ce dossier n'est plus déployé.** Argo CD lit le chart commun
+> [`../chart`](../chart) avec `values-prod.yaml`. Les manifestes ci-dessous ne
+> servent plus que de référence, jusqu'à leur suppression : toute modif se fait
+> dans le chart. La documentation reste valable.
+
 Keycloak de **prod** (`https://auth.dyingstar-game.com`) sur le cluster prod
 dédié (contexte `dyingstar-prod`, voir [`cluster-prod/`](../../cluster-prod)),
 réconcilié par l'opérateur upstream (`keycloak-k8s-resources` `26.8.2`) installé

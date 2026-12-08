@@ -1,0 +1,7 @@
+apiVersion: v2
+name: keycloak-managed
+description: DyingStar Keycloak instance (CR, realm, CloudNativePG database, route, bootstrap jobs, network policies) reconciled by the upstream Keycloak operator; one chart for preprod and prod
+type: application
+version: 0.1.0
+# Keycloak version of the custom image and of the operator (keycloak-app.yaml).
+appVersion: "26.8.2"

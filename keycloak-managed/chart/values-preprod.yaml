@@ -1,0 +1,52 @@
+# Keycloak de preprod (https://auth-preprod.dyingstar-game.com), cluster de la
+# maison (contexte `dyingstar`). Lu par argocd/preprod/infra/keycloak-app.yaml,
+# qui suit `develop`.
+
+namespace: dyingstar-preprod
+envSuffix: "-preprod"
+
+# Le namespace `dyingstar-preprod` existe déjà (créé avec les services du jeu).
+createNamespace: false
+
+realmDisplayName: DyingStar (preprod)
+
+image:
+  # La preprod suit l'image `develop`, reconstruite à chaque push de
+  # services/keycloak.
+  tag: develop
+
+# Adresse vue par Traefik : son Service est en `externalTrafficPolicy: Local`,
+# donc un client d'Internet arrive avec sa vraie IP. Depuis le LAN de la maison,
+# en revanche, la réflexion NAT d'OPNsense fait arriver TOUT le LAN avec
+# l'adresse d'OPNsense, 192.168.20.1 : c'est elle qui autorise les PC de
+# l'admin (les deux IP de PC ne servent que si cette réflexion change). Ne pas
+# passer à une stratégie `ipStrategy` lisant X-Forwarded-For : le client
+# pourrait la forger.
+#
+# ⚠ Miroir : keycloak/values-dev-shared.yaml (`adminIpAllowList`).
+allowList:
+  admin:
+    # OPNsense : tout le LAN de la maison (réflexion NAT)
+    - 192.168.20.1/32
+    # PC de l'admin
+    - 192.168.20.158/32
+    - 192.168.20.174/32
+    # IP publique de la maison (dynamique : à mettre à jour si elle change)
+    - 46.231.240.213/32
+  health:
+    # Zabbix (monitoring.dyingstar-game.com) : à mettre à jour s'il change de
+    # serveur.
+    - 94.76.229.155/32
+    # La maison : réflexion NAT d'OPNsense depuis le LAN, IP publique sinon.
+    - 192.168.20.1/32
+    - 46.231.240.213/32
+
+# Traefik est un pod du namespace `traefik` (`traefik-node2` ne sert que
+# Harbor).
+traefikPeers:
+  - namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: traefik
+
+# Alloy de la maison.
+observabilityNamespace: observability
