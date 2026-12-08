@@ -53,8 +53,8 @@ ignore: []
 apps:
   argocd:
     ignore:
-      - resource: HTTPRoute/argocd-server
-        todo: "Interface web d'Argo CD prod (avec SSO par le Keycloak de prod) : pas encore exposée."
+      - path: spec.template.metadata.annotations.checksum/cm
+        why: "Hash de argocd-cm, calculé avant la normalisation des noms : `url` vaut argocd-preprod… / argocd…, le contenu comparé est identique."
 
   cert-manager:
     ignore: []
@@ -124,9 +124,6 @@ apps:
       - resource: KeycloakRealmImport/dyingstar-realm
         path: spec.realm.displayName
         why: "La preprod s'affiche « DyingStar (preprod) »."
-      - resource: Middleware/keycloak-*-allowlist
-        path: spec.ipAllowList.sourceRange
-        why: "Maison : le LAN arrive par la réflexion NAT d'OPNsense (192.168.20.1) ; la prod voit l'IP publique."
       - resource: Namespace/dyingstar-prod
         why: "La prod crée son namespace (Prune=false) ; à la maison, dyingstar-preprod existe déjà."
       - resource: NetworkPolicy/keycloak-server

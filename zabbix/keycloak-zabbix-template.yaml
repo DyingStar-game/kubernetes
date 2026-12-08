@@ -15,7 +15,7 @@
 #     le DNS y fait du round-robin sur deux nodes.
 #
 # /health/ready n'est publié qu'à l'IP de Zabbix et à la maison
-# (keycloak-managed/<env>/09-admin-allowlist.yaml, `keycloak-health-allowlist`).
+# (Middleware partagé `monitoring-allowlist`, ip-allowlists/values-<env>.yaml).
 #
 # Une erreur de collecte (connexion, TLS, code HTTP inattendu dont 403) ne rend
 # pas l'item « unsupported » : elle donne la valeur UNREACHABLE ou BAD_RESPONSE,

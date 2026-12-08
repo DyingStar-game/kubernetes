@@ -9,7 +9,8 @@ Un seul chart pour les deux Keycloak gérés par l'opérateur upstream :
 | Issuer | `https://auth-preprod.dyingstar-game.com` | `https://auth.dyingstar-game.com` |
 | Namespace | `dyingstar-preprod` (existant) | `dyingstar-prod` (créé par le chart) |
 
-Les templates sont les manifestes d'avant le chart, à l'identique (00 à 10). Le
+Les templates sont les manifestes d'avant le chart (00 à 10 ; le 09, filtres
+d'IP, est remplacé par les Middlewares partagés de `ip-allowlists/`). Le
 dev local (`keycloak-managed/dev/`) et dev-shared (chart `keycloak/`) ne sont
 pas concernés.
 
@@ -25,9 +26,13 @@ sur `develop`, puis en prod à la promotion (CLAUDE.md, docs/ENVIRONMENTS.md).
 | `createNamespace` | Crée le Namespace (`Prune=false,Delete=false`), en prod seulement |
 | `realmDisplayName` | `DyingStar` / `DyingStar (preprod)` |
 | `image.tag` | Tag de l'image custom, pour la CR **et** les jobs 07 et 08 (obligatoire) |
-| `allowList.admin`, `allowList.health` | Adresses autorisées sur `/admin`, `/realms/master` et `/health*` (09). Elles dépendent de la façon dont Traefik voit les clients : réflexion NAT d'OPNsense à la maison, IP publique en prod |
 | `traefikPeers` | Sources Traefik des NetworkPolicies (10) : `namespaceSelector` à la maison, `ipBlock` des nœuds en prod (Traefik en réseau hôte) |
 | `observabilityNamespace` | Namespace d'Alloy : `observability` à la maison, `k8s-monitoring` en prod |
+
+Les filtres d'IP ne sont pas ici : `/admin` et `/realms/master` passent par
+`admin-allowlist`, `/health*` par `monitoring-allowlist`, Middlewares partagés
+du namespace, définis une fois par cluster dans
+[`ip-allowlists/`](../../ip-allowlists/README.md).
 
 Un nouvel écart voulu entre la preprod et la prod se fait par une valeur, jamais
 par une copie de template. Il se déclare aussi dans

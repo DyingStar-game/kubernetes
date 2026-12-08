@@ -32,7 +32,8 @@ spec:
     - {{ include "keycloak-managed.authHost" . | quote }}
   rules:
     # Administration (console + API d'admin, realm master) : filtrée par IP
-    # source (09-admin-allowlist.yaml). PathPrefix s'arrête aux segments :
+    # source (`admin-allowlist`, liste partagée ip-allowlists/values-<env>.yaml).
+    # PathPrefix s'arrête aux segments :
     # `/realms/master` ne couvre pas `/realms/master-x`. La règle la plus
     # spécifique l'emporte sur `/`.
     - matches:
@@ -47,7 +48,7 @@ spec:
           extensionRef:
             group: traefik.io
             kind: Middleware
-            name: keycloak-admin-allowlist
+            name: admin-allowlist
       backendRefs:
         - group: ""
           kind: Service
@@ -56,8 +57,8 @@ spec:
           weight: 1
     # Santé (`/health`, `/health/live`, `/health/ready`, `/health/started`) pour
     # la supervision externe (Zabbix → status.dyingstar-game.com) : interface de
-    # management, port 9000, filtrée par IP source (09-admin-allowlist.yaml,
-    # `keycloak-health-allowlist`). Seul `/health` est publié : `/metrics`, sur le
+    # management, port 9000, filtrée par IP source (`monitoring-allowlist`,
+    # ip-allowlists/values-<env>.yaml). Seul `/health` est publié : `/metrics`, sur le
     # même port, reste interne.
     - matches:
         - path:
@@ -68,7 +69,7 @@ spec:
           extensionRef:
             group: traefik.io
             kind: Middleware
-            name: keycloak-health-allowlist
+            name: monitoring-allowlist
       backendRefs:
         - group: ""
           kind: Service

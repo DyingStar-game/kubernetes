@@ -2,7 +2,7 @@
 #
 # Sans elles, n'importe quel pod du cluster — un serveur de jeu, un service, un
 # pod d'un autre namespace — atteint l'API d'admin par le Service `keycloak:8080`
-# (le filtre d'IP de 09-admin-allowlist.yaml ne garde que l'URL publique) et le
+# (le filtre d'IP `admin-allowlist` ne garde que l'URL publique) et le
 # port 5432 de la base.
 #
 # Qui parle au serveur :
@@ -62,7 +62,7 @@ spec:
         - protocol: TCP
           port: 8080
     # Management (santé, métriques) : l'opérateur, la supervision (Alloy) et
-    # Traefik (`/health` pour Zabbix, filtré par IP dans 09-admin-allowlist.yaml ;
+    # Traefik (`/health` pour Zabbix, filtré par `monitoring-allowlist` ;
     # mêmes sources Traefik que pour 8080 ci-dessus).
     - from:
         {{- required "traefikPeers est obligatoire" .Values.traefikPeers | toYaml | nindent 8 }}
