@@ -1,10 +1,36 @@
 # Argo CD of the dedicated prod cluster (cluster-prod/), on top of values.yaml.
 #
-# Not exposed: reach the UI through the API server, over WireGuard.
+# UI: https://argocd.dyingstar-game.space, admin access only (admin-allowlist,
+# ip-allowlists/values-prod.yaml). Fallback through the API server, over
+# WireGuard:
 #   kubectl --context dyingstar-prod -n argocd port-forward svc/argocd-server 8080:80
 #   initial admin password:
 #   kubectl --context dyingstar-prod -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
-# Keycloak SSO and a public route come later, with the prod Keycloak.
+# Keycloak SSO comes later, with the prod Keycloak.
+
+global:
+  domain: argocd.dyingstar-game.space
+
+server:
+ httproute:
+  enabled: true
+  parentRefs:
+    - name: traefik-gateway
+      namespace: traefik
+      sectionName: argocd
+  hostnames:
+    - "argocd.dyingstar-game.space"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: admin-allowlist
 
 extraObjects:
 - apiVersion: v1

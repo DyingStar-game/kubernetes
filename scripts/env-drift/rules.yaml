@@ -52,8 +52,8 @@ ignore: []
 apps:
   argocd:
     ignore:
-      - resource: HTTPRoute/argocd-server
-        todo: "Interface web d'Argo CD prod (avec SSO par le Keycloak de prod) : pas encore exposée."
+      - path: spec.template.metadata.annotations.checksum/cm
+        why: "Hash de argocd-cm, calculé avant la normalisation des noms : `url` vaut argocd-preprod… / argocd…, le contenu comparé est identique."
 
   cert-manager:
     ignore: []
