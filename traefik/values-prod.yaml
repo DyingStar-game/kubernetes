@@ -96,10 +96,11 @@ gateway:
       namespacePolicy:
         from: All
     # One HTTPS listener per public hostname, added with the apps.
-    # Keycloak prod (keycloak-managed/prod/05-httproute.yaml). The hostname is
-    # the issuer of every prod token: keep it aligned with spec.hostname of
-    # keycloak-managed/prod/03-keycloak.yaml. DNS: A records to both Traefik
-    # nodes (213.246.57.140 and 109.238.11.20), HTTP-01 works on either.
+    # Keycloak prod (keycloak-managed/chart/templates/05-httproute.yaml). The
+    # hostname is the issuer of every prod token: keep it aligned with
+    # spec.hostname of keycloak-managed/chart/templates/03-keycloak.yaml. DNS: A
+    # records to both Traefik nodes (213.246.57.140 and 109.238.11.20), HTTP-01
+    # works on either.
     keycloak:
       port: 443
       protocol: HTTPS
@@ -110,6 +111,19 @@ gateway:
       certificateRefs:
         - kind: Secret
           name: keycloak-tls
+    # Argo CD of the prod cluster (argocd/values-prod.yaml), filtered by
+    # admin-allowlist (ip-allowlists/values-prod.yaml). DNS: A records to both
+    # Traefik nodes, like keycloak.
+    argocd:
+      port: 443
+      protocol: HTTPS
+      hostname: "argocd.dyingstar-game.space"
+      namespacePolicy:
+        from: All
+      mode: Terminate
+      certificateRefs:
+        - kind: Secret
+          name: argocd-tls
 
 log:
   level: INFO
