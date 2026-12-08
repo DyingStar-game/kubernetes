@@ -44,7 +44,7 @@ Les PR sont vérifiées par `.github/workflows/env-drift.yaml`, qui commente cha
 - **Écart dans un composant** (`apps.<nom prod>.ignore`) :
 
   ```yaml
-  - resource: Middleware/keycloak-*-allowlist   # Kind/nom, seul * est joker
+  - resource: Middleware/*-allowlist           # Kind/nom (ou Kind/namespace/nom), seul * est joker
     path: spec.ipAllowList.sourceRange          # chemin tel qu'affiché dans le rapport
     why: "Pourquoi c'est voulu."                # ou bien todo: "Ce qu'il reste à faire."
   ```

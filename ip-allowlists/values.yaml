@@ -1,0 +1,14 @@
+# Filtres d'IP source partagés (Middlewares Traefik `ipAllowList`). Les listes
+# dépendent de la façon dont Traefik voit les clients sur chaque cluster :
+# elles sont entièrement dans values-<env>.yaml.
+
+# Listes nommées. Chacune donne un Middleware `<nom>-allowlist`.
+#   admin      : les humains qui administrent (consoles, API d'admin)
+#   monitoring : la supervision externe (Zabbix) et la maison
+lists: {}
+
+# Namespaces qui reçoivent un Middleware, et lesquels :
+#   <namespace>: [admin, monitoring]
+# Une route à protéger référence `<nom>-allowlist` de SON namespace (filtre
+# ExtensionRef). Le namespace doit exister : ce chart ne le crée pas.
+namespaces: {}

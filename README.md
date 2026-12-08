@@ -35,6 +35,7 @@ naming, long-running work behind flags, urgent prod fixes, the drift report) are
 | `service-persistence` | Persistence service — ScyllaDB-backed data layer (Rust) | `../services/persistence` |
 | `dyingstar-admin` | Admin panel — Hono BFF serving the React SPA (`admin-preprod.dyingstar-game.space`, `admin.dyingstar.local`); Keycloak client `dyingstar-admin` in `keycloak-managed/` | `../adminpanel` |
 | `dev-services` | Shared developer infrastructure (PostGIS) | — |
+| `ip-allowlists` | Shared Traefik IP allowlists (`admin-allowlist`, `monitoring-allowlist`), one definition per cluster, generated in each namespace that uses them | — |
 | `nextcloud` | Nextcloud 3D asset library (TrueNAS/NFS storage, GitHub login via Keycloak) — dev-shared only | — |
 
 ## Repository Structure
