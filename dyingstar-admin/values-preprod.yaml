@@ -30,11 +30,11 @@ services:
   npcUrl: "http://service-npc:9400"
   missionUrl: "http://service-mission:3000"
 
-# The Keycloak CR (keycloak-managed/preprod/) lives in this same namespace.
+# The Keycloak CR (keycloak-managed/chart/) lives in this same namespace.
 # Discovery goes through the public issuer, like the services' JWKS.
 oidc:
   issuer: "https://auth-preprod.dyingstar-game.com/realms/dyingstar"
-  # Created out of band (keycloak-managed/preprod/README.md): the same Secret
+  # Created out of band (keycloak-managed/chart/README.md): the same Secret
   # feeds the `dyingstar-admin` KeycloakOIDCClient and this pod.
   existingSecret: "dyingstar-admin-client-secret"
 

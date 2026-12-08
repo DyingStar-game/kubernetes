@@ -214,7 +214,7 @@ fi
 # Contributors log in with GitHub only: the login page goes straight to GitHub,
 # no username/password form, no local registration or password reset, and no
 # password grant on admin-cli. Same function as the preprod role job
-# (keycloak-managed/preprod/08-role-bootstrap-job.yaml, section 11).
+# (keycloak-managed/chart/templates/08-role-bootstrap-job.yaml, section 11).
 KC="$KCADM"
 # idp_only_login <realm> <idp alias> [client losing the password grant...]
 # Login through the identity provider only. Idempotent; ${KC} must be logged in.

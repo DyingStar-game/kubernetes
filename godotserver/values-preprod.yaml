@@ -58,7 +58,7 @@ env:
   - name: DS_AUTH_CLIENT_ID
     value: "svc-game"
   # Client credentials of the `svc-game` Keycloak client (created out-of-band,
-  # see keycloak-managed/preprod/README.md).
+  # see keycloak-managed/chart/README.md).
   - name: DS_AUTH_CLIENT_SECRET
     valueFrom:
       secretKeyRef:

@@ -1,6 +1,6 @@
 # CloudNativePG operator on the dedicated prod cluster (cluster-prod/): same
 # chart and version as preprod (argocd/preprod/infra/cnpg-op-app.yaml). First
-# user: the prod Keycloak database (keycloak-managed/prod/00-cnpg-cluster.yaml).
+# user: the prod Keycloak database (keycloak-managed/chart/templates/00-cnpg-cluster.yaml).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

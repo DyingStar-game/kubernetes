@@ -19,7 +19,7 @@ sftp:
 
 postgres:
   targets:
-    # Keycloak prod (keycloak-managed/prod/00-cnpg-cluster.yaml): player
+    # Keycloak prod (keycloak-managed/chart/templates/00-cnpg-cluster.yaml): player
     # accounts. The keycloak-db NetworkPolicy lets db-backup in.
     - name: keycloak
       host: keycloak-db-rw

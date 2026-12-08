@@ -39,7 +39,7 @@ tolerations:
 
 # The database is a CloudNativePG Cluster (service-npc/database-preprod/)
 # applied as a second source by the same ArgoCD app. The `npc-db-auth` Secret
-# is created out of band — never committed (keycloak-managed/preprod/README.md).
+# is created out of band — never committed (keycloak-managed/chart/README.md).
 database:
   host: npc-db-rw
   existingSecret: npc-db-auth
@@ -54,12 +54,12 @@ horizon:
   transport: "wt"
   webTransportUrl: "https://server-preprod.dyingstar-game.space:30101"
 
-# The Keycloak CR (keycloak-managed/preprod/) lives in this same namespace:
+# The Keycloak CR (keycloak-managed/chart/) lives in this same namespace:
 # Service `keycloak`, inherited from values.yaml.
 oidc:
   issuer: "https://auth-preprod.dyingstar-game.com/realms/dyingstar"
 
-# Created out of band (keycloak-managed/preprod/README.md): the same Secrets
+# Created out of band (keycloak-managed/chart/README.md): the same Secrets
 # feed the `svc-npc` / `npc-login` KeycloakOIDCClients and this pod.
 serviceClient:
   clientId: "svc-npc"
