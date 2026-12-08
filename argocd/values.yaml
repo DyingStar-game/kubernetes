@@ -12,6 +12,12 @@ controller:
 configs:
   params:
    server.insecure: true
+   # Server-side diff: Argo CD compares against a dry-run server-side apply,
+   # so the fields the API server defaults (HTTPRoute parentRefs/backendRefs
+   # group, kind, weight…) no longer show as permanent OutOfSync, and
+   # self-heal stops re-syncing those apps (and re-running their PostSync
+   # hooks). Costs one dry-run API call per resource diff.
+   controller.diff.server.side: true
 
 applicationSet:
   replicas: 1
