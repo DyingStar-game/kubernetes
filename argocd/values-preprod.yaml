@@ -1,3 +1,9 @@
+# Argo CD of the home cluster (preprod + dev-shared). `-preprod` naming:
+# argocd.dyingstar-game.space is the prod cluster's Argo CD. The domain also
+# sets `url` in argocd-cm (links, future SSO).
+global:
+  domain: argocd-preprod.dyingstar-game.space
+
 server:
  httproute:
   enabled: true
@@ -6,12 +12,20 @@ server:
       namespace: traefik
       sectionName: argocd
   hostnames:
-    - "argocd.dyingstar-game.space"
+    - "argocd-preprod.dyingstar-game.space"
   rules:
     - matches:
         - path:
             type: PathPrefix
             value: /
+      # Admin access only: shared list of the home cluster
+      # (ip-allowlists/values-preprod.yaml, Middleware in this namespace).
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: admin-allowlist
 
 extraObjects:
 - apiVersion: v1

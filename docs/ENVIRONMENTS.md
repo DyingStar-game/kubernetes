@@ -13,6 +13,7 @@ Les règles ci-dessous font en sorte que **la prod ne reçoive que ce qui a ét�
 | Branche suivie par Argo CD | `develop` | `main` |
 | Applications | `argocd/preprod/**`, racine `argocd/root-preprod.yaml` | `argocd/prod/**`, racine `argocd/root-prod.yaml` |
 | Cluster (kube-context) | `dyingstar` (maison) | `dyingstar-prod` (Ikoula) |
+| Interface Argo CD (accès admin, `ip-allowlists/`) | https://argocd-preprod.dyingstar-game.space | https://argocd.dyingstar-game.space |
 | Namespace du jeu | `dyingstar-preprod` | `dyingstar-prod` |
 | Config | base commune + `values-preprod.yaml` | base commune + `values-prod.yaml` |
 | Images | `develop` | tags de release `vX.Y.Z` |
