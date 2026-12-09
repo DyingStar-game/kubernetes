@@ -37,19 +37,3 @@ zabbix:
       - name: zabbix-psk-preprod
         mountPath: /var/lib/zabbix/ssl/keys
         readOnly: true
-      - name: ZBX_TLSCONNECT
-        value: psk
-      - name: ZBX_TLSACCEPT
-        value: psk
-      - name: ZBX_TLSPSKIDENTITY
-        value: dyingstar-preprod-proxy
-      - name: ZBX_TLSPSKFILE
-        value: /var/lib/zabbix/ssl/keys/PSK
-    extraVolumes:
-      - name: zabbix-psk-preprod
-        secret:
-          secretName: zabbix-psk-preprod
-    extraVolumeMounts:
-      - name: zabbix-psk-preprod
-        mountPath: /var/lib/zabbix/ssl/keys
-        readOnly: true
