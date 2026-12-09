@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""Configure Zabbix + Cachet for the external Keycloak monitoring.
+"""Configure Zabbix + Cachet for the DyingStar status page.
 
 Idempotent: every object is looked up by name, then created or updated. Run it
-again after editing keycloak-zabbix-template.yaml or cachet-webhook.js.
+again after editing a template, cachet-webhook.js or the lists below.
 
-    python3 -I zabbix/apply-keycloak-status.py
+    python3 -I zabbix/apply-status.py
 
 Tokens are read from files outside the repo, never from the command line:
     ~/.config/dyingstar/zabbix-token   Zabbix API token (Super admin user)
     ~/.config/dyingstar/cachet-token   Cachet API token, ability components.manage
 
 What it sets up (see zabbix/README.md):
-  1. Cachet: the "Authentification" component of the "Production servers" group
-     (created if missing). Preprod uses the existing component of the
-     "Testing (preprod) servers" group.
-  2. Zabbix: the two templates of keycloak-zabbix-template.yaml.
-  3. Zabbix: the hosts keycloak-prod and keycloak-preprod (monitored by server).
+  1. Cachet: the components of CACHET_COMPONENTS (created if missing, renamed
+     from `rename_from` if needed, ordered inside their group).
+  2. Zabbix: the templates of TEMPLATE_FILES (configuration.import).
+  3. Zabbix: the hosts of HOSTS, with their templates, tags and macros. The
+     {$CACHET_*} macros get the Cachet component ids resolved in step 1. Host
+     macros that the script does not manage are left alone.
   4. Zabbix: the read-only "cachet-bot" user (read on the DyingStar host group)
      and its API token, used by the webhook to read the open problems.
   5. Zabbix: the "Cachet" webhook media type.
@@ -39,23 +40,93 @@ MEDIA_TYPE = "Cachet"
 BOT_USER = "cachet-bot"
 BOT_GROUP = "Cachet bot"
 ACTION = "Cachet status page"
-COMPONENT_NAME = "Authentification"
 
-# Environment -> Zabbix host, Cachet group, templates, host macros.
-ENVIRONMENTS = [
+PROD = "Production servers"
+PREPROD = "Testing (preprod) servers"
+
+# Cachet components, by key. `order` is the position inside the group.
+CACHET_COMPONENTS = {
+    "prod.auth": {"group": PROD, "name": "Authentification", "order": 2},
+    "preprod.game": {"group": PREPROD, "name": "Serveur de jeu", "order": 1,
+                     "rename_from": "Horizon server",
+                     "description": "Horizon et les serveurs Godot : connexion au jeu, chargement et sauvegarde."},
+    "preprod.auth": {"group": PREPROD, "name": "Authentification", "order": 2},
+    "preprod.services": {"group": PREPROD, "name": "Services de jeu", "order": 3,
+                         "description": "Économie, inventaire, marché, missions, social, PNJ, météo, univers."},
+    "preprod.voice": {"group": PREPROD, "name": "Chat vocal", "order": 4},
+    "preprod.chat": {"group": PREPROD, "name": "Chat texte", "order": 5},
+    "preprod.admin": {"group": PREPROD, "name": "Administration", "order": 6,
+                      "description": "Console d'administration de l'équipe."},
+}
+
+# Imported in this order (the Horizon template is still in the 7.0 XML format).
+TEMPLATE_FILES = [
+    ("keycloak-zabbix-template.yaml", "yaml"),
+    ("horizon-zabbix-template.xml", "xml"),
+    ("game-services-zabbix-template.yaml", "yaml"),
+]
+
+# Zabbix hosts.
+#   proxy           monitored by this proxy (in-cluster), else by the server itself
+#   aliases         former host names: the host is found and renamed
+#   host_component  Cachet component put in the host tag cachet_component
+#                   (Keycloak: all triggers of the host feed one component)
+#   cachet_macros   {$CACHET_*} macro -> Cachet component (per-trigger tags)
+HOSTS = [
     {
-        "env": "prod",
         "host": "keycloak-prod",
-        "cachet_group": "Production servers",
+        "env": "prod",
         "templates": ["DyingStar Keycloak", "DyingStar Keycloak Traefik nodes"],
         "macros": {"{$KC_URL}": "https://auth.dyingstar-game.com"},
+        "host_component": "prod.auth",
+        "description": "Keycloak checked from outside the cluster; see zabbix/README.md.",
     },
     {
-        "env": "preprod",
         "host": "keycloak-preprod",
-        "cachet_group": "Testing (preprod) servers",
+        "env": "preprod",
         "templates": ["DyingStar Keycloak"],
         "macros": {"{$KC_URL}": "https://auth-preprod.dyingstar-game.com"},
+        "host_component": "preprod.auth",
+        "description": "Keycloak checked from outside the cluster; see zabbix/README.md.",
+    },
+    {
+        "host": "game-preprod",
+        "env": "preprod",
+        "templates": ["DyingStar game public endpoints"],
+        "macros": {
+            "{$GAME_WS_URL}": "http://server-preprod.dyingstar-game.space/",
+            "{$CHAT_WS_URL}": "http://chat-preprod.dyingstar-game.space/",
+            "{$VOICE_URL}": "http://vocal-preprod.dyingstar-game.space/",
+            "{$ADMIN_URL}": "https://admin-preprod.dyingstar-game.space",
+            "{$SERVICES_URL}": "https://services-preprod.dyingstar-game.space",
+        },
+        "cachet_macros": {
+            "{$CACHET_GAME}": "preprod.game",
+            "{$CACHET_SERVICES}": "preprod.services",
+            "{$CACHET_VOICE}": "preprod.voice",
+            "{$CACHET_CHAT}": "preprod.chat",
+            "{$CACHET_ADMIN}": "preprod.admin",
+        },
+        "description": "Preprod game entry points checked from outside the cluster; see zabbix/README.md.",
+    },
+    {
+        "host": "game-preprod-internal",
+        "aliases": ["dyingstar-preprod-monitoring"],
+        "env": "preprod",
+        "proxy": "dyingstar-preprod-proxy",
+        "templates": ["DyingStar Horizon", "DyingStar game services internal"],
+        "macros": {
+            "{$HORIZON_METRICS_URL}": "http://service-monitoring.dyingstar-preprod.svc:9300/metrics",
+            "{$K8S_NS}": "dyingstar-preprod",
+        },
+        "cachet_macros": {
+            "{$CACHET_GAME}": "preprod.game",
+            "{$CACHET_SERVICES}": "preprod.services",
+            "{$CACHET_VOICE}": "preprod.voice",
+            "{$CACHET_CHAT}": "preprod.chat",
+            "{$CACHET_ADMIN}": "preprod.admin",
+        },
+        "description": "Preprod game services checked from inside the cluster (in-cluster proxy); see zabbix/README.md.",
     },
 ]
 
@@ -99,7 +170,7 @@ class Zabbix:
 
 
 def cachet_components(token):
-    """{group name: {component name: id}} from the public API."""
+    """{group name: (group id, {component name: id})} from the Cachet API."""
     headers = {"Authorization": f"Bearer {token}"}
     groups = http("GET", f"{CACHET_URL}/api/component-groups?include=components&per_page=100",
                   headers=headers)
@@ -113,35 +184,55 @@ def cachet_components(token):
     return names
 
 
-def ensure_cachet_component(token, group_name):
+def ensure_cachet_components(token):
+    """Create, rename and order the components; return {key: component id}."""
+    headers = {"Authorization": f"Bearer {token}"}
     groups = cachet_components(token)
-    if group_name not in groups:
-        sys.exit(f"Cachet group {group_name!r} not found")
-    group_id, comps = groups[group_name]
-    if COMPONENT_NAME in comps:
-        return comps[COMPONENT_NAME]
-    created = http("POST", f"{CACHET_URL}/api/components",
-                   {"name": COMPONENT_NAME, "status": 1, "component_group_id": group_id},
-                   {"Authorization": f"Bearer {token}"})
-    print(f"  cachet: created {COMPONENT_NAME!r} in {group_name!r} (id {created['data']['id']})")
-    return int(created["data"]["id"])
+    ids = {}
+    for key, comp in CACHET_COMPONENTS.items():
+        if comp["group"] not in groups:
+            sys.exit(f"Cachet group {comp['group']!r} not found")
+        group_id, existing = groups[comp["group"]]
+        fields = {"order": comp["order"]}
+        if "description" in comp:
+            fields["description"] = comp["description"]
+        if comp["name"] in existing:
+            cid = existing[comp["name"]]
+        elif comp.get("rename_from") in existing:
+            cid = existing.pop(comp["rename_from"])
+            fields["name"] = comp["name"]
+            print(f"  cachet: renamed {comp['rename_from']!r} -> {comp['name']!r} (id {cid})")
+        else:
+            created = http("POST", f"{CACHET_URL}/api/components",
+                           {"name": comp["name"], "status": 1, "component_group_id": group_id},
+                           headers)
+            cid = int(created["data"]["id"])
+            print(f"  cachet: created {comp['name']!r} in {comp['group']!r} (id {cid})")
+        existing[comp["name"]] = cid
+        http("PUT", f"{CACHET_URL}/api/components/{cid}", fields, headers)
+        ids[key] = cid
+    return ids
 
 
 def ensure_templates(z):
-    with open(os.path.join(HERE, "keycloak-zabbix-template.yaml")) as f:
-        source = f.read()
     rules = {
         "template_groups": {"createMissing": True, "updateExisting": True},
         "templates": {"createMissing": True, "updateExisting": True},
         "items": {"createMissing": True, "updateExisting": True, "deleteMissing": True},
         "triggers": {"createMissing": True, "updateExisting": True, "deleteMissing": True},
+        "graphs": {"createMissing": True, "updateExisting": True, "deleteMissing": True},
         "templateLinkage": {"createMissing": True},
     }
-    z("configuration.import", {"format": "yaml", "source": source, "rules": rules})
-    found = z("template.get", {"output": ["templateid", "host"],
-                               "filter": {"host": ["DyingStar Keycloak",
-                                                   "DyingStar Keycloak Traefik nodes"]}})
-    return {t["host"]: t["templateid"] for t in found}
+    for name, fmt in TEMPLATE_FILES:
+        with open(os.path.join(HERE, name)) as f:
+            z("configuration.import", {"format": fmt, "source": f.read(), "rules": rules})
+    wanted = sorted({t for h in HOSTS for t in h["templates"]})
+    found = z("template.get", {"output": ["templateid", "host"], "filter": {"host": wanted}})
+    templateids = {t["host"]: t["templateid"] for t in found}
+    missing = set(wanted) - set(templateids)
+    if missing:
+        sys.exit(f"templates not found after import: {sorted(missing)}")
+    return templateids
 
 
 def ensure_hostgroup(z):
@@ -151,23 +242,54 @@ def ensure_hostgroup(z):
     return z("hostgroup.create", {"name": HOST_GROUP})["groupids"][0]
 
 
-def ensure_host(z, env, groupid, templateids, component_id):
+def ensure_host(z, spec, groupid, templateids, components):
+    tags = [{"tag": "env", "value": spec["env"]}]
+    if "host_component" in spec:
+        tags.insert(0, {"tag": "cachet_component", "value": str(components[spec["host_component"]])})
     params = {
-        "host": env["host"],
+        "host": spec["host"],
+        "name": spec["host"],
         "groups": [{"groupid": groupid}],
-        "templates": [{"templateid": templateids[t]} for t in env["templates"]],
-        "macros": [{"macro": k, "value": v} for k, v in env["macros"].items()],
-        "tags": [{"tag": "cachet_component", "value": str(component_id)},
-                 {"tag": "env", "value": env["env"]}],
-        "monitored_by": 0,
-        "description": "Keycloak checked from outside the cluster; see zabbix/README.md.",
+        "templates": [{"templateid": templateids[t]} for t in spec["templates"]],
+        "tags": tags,
+        "description": spec["description"],
     }
-    found = z("host.get", {"output": ["hostid"], "filter": {"host": [env["host"]]}})
+    if "proxy" in spec:
+        proxies = z("proxy.get", {"output": ["proxyid"], "filter": {"name": [spec["proxy"]]}})
+        if not proxies:
+            sys.exit(f"Zabbix proxy {spec['proxy']!r} not found")
+        params.update({"monitored_by": 1, "proxyid": proxies[0]["proxyid"]})
+    else:
+        params["monitored_by"] = 0
+    names = [spec["host"]] + spec.get("aliases", [])
+    found = z("host.get", {"output": ["hostid", "host"], "filter": {"host": names}})
+    if len(found) > 1:
+        sys.exit(f"several Zabbix hosts match {names}: {[h['host'] for h in found]}")
     if found:
-        params["hostid"] = found[0]["hostid"]
-        z("host.update", params)
-        return found[0]["hostid"]
-    return z("host.create", params)["hostids"][0]
+        hostid = found[0]["hostid"]
+        if found[0]["host"] != spec["host"]:
+            print(f"  zabbix: renamed host {found[0]['host']!r} -> {spec['host']!r}")
+        # host.update does not touch the macros (they are not in params).
+        z("host.update", {"hostid": hostid, **params})
+    else:
+        hostid = z("host.create", params)["hostids"][0]
+    macros = dict(spec.get("macros", {}))
+    for macro, key in spec.get("cachet_macros", {}).items():
+        macros[macro] = str(components[key])
+    ensure_macros(z, hostid, macros)
+    return hostid
+
+
+def ensure_macros(z, hostid, macros):
+    """Create or update only the given host macros; leave the others alone."""
+    existing = {m["macro"]: m for m in z("usermacro.get", {
+        "output": ["hostmacroid", "macro", "value", "type"], "hostids": [hostid]})}
+    for macro, value in macros.items():
+        current = existing.get(macro)
+        if current is None:
+            z("usermacro.create", {"hostid": hostid, "macro": macro, "value": value})
+        elif current["value"] != value or current["type"] != "0":
+            z("usermacro.update", {"hostmacroid": current["hostmacroid"], "value": value, "type": 0})
 
 
 def ensure_mediatype(z, cachet_token, bot_token):
@@ -273,17 +395,16 @@ def main():
     z = Zabbix(read_token("zabbix-token"))
     cachet_token = read_token("cachet-token")
 
-    components = {}
-    for env in ENVIRONMENTS:
-        components[env["env"]] = ensure_cachet_component(cachet_token, env["cachet_group"])
-        print(f"cachet component {env['env']}: {components[env['env']]}")
+    components = ensure_cachet_components(cachet_token)
+    for key, cid in components.items():
+        print(f"cachet component {key}: {cid}")
 
     templateids = ensure_templates(z)
     print(f"templates: {templateids}")
     groupid = ensure_hostgroup(z)
-    for env in ENVIRONMENTS:
-        hostid = ensure_host(z, env, groupid, templateids, components[env["env"]])
-        print(f"host {env['host']}: {hostid}")
+    for spec in HOSTS:
+        hostid = ensure_host(z, spec, groupid, templateids, components)
+        print(f"host {spec['host']}: {hostid}")
 
     userid = ensure_bot(z, groupid)
     mediatypeid = ensure_mediatype(z, cachet_token, bot_token(z, userid))

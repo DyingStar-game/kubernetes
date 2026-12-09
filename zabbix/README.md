@@ -7,12 +7,15 @@ Le serveur Zabbix est hors des clusters : https://monitoring.dyingstar-game.com 
 | `Chart.yaml`, `values*.yaml` | Chart parapluie : proxy Zabbix et Agent2 in-cluster (pas déployé par ArgoCD aujourd'hui) |
 | `horizon-zabbix-template.xml` | Template des métriques métier Horizon (via le proxy in-cluster) |
 | `keycloak-zabbix-template.yaml` | Templates « DyingStar Keycloak » et « DyingStar Keycloak Traefik nodes » : supervision externe de Keycloak |
+| `game-services-zabbix-template.yaml` | Templates « DyingStar game public endpoints » et « DyingStar game services internal » : supervision des services de jeu |
 | `cachet-webhook.js` | Script du media type webhook « Cachet » |
-| `apply-keycloak-status.py` | Applique tout ce qui concerne Keycloak et Cachet, par les API Zabbix et Cachet (idempotent) |
+| `apply-status.py` | Applique toute la page de statut (composants Cachet, templates, hôtes, webhook, action) par les API Zabbix et Cachet (idempotent) |
 
 ## Page de statut : Zabbix → Cachet
 
-Chaque composant Cachet correspond à un tag `cachet_component=<id du composant Cachet>`, posé sur les hôtes Zabbix de ce composant. Les problèmes de ces hôtes héritent du tag.
+Chaque composant Cachet correspond à un tag `cachet_component=<id du composant Cachet>` sur les problèmes Zabbix. Le tag vient :
+- soit de l'hôte, quand tout l'hôte alimente un seul composant (Keycloak) ;
+- soit de chaque trigger, avec pour valeur une macro d'hôte `{$CACHET_<COMPOSANT>}`, quand un hôte alimente plusieurs composants (services de jeu). Une macro vide veut dire « pas de mise à jour Cachet » : le webhook ignore l'événement.
 
 1. L'action « Cachet status page » s'applique aux événements de trigger qui portent ce tag. Elle se déclenche sur un problème, une résolution ou une mise à jour (fermeture manuelle, changement de sévérité). Elle envoie un message à l'utilisateur `cachet-bot` par le media type « Cachet ».
 2. Le webhook (`cachet-webhook.js`) ne se fie pas à l'événement reçu. Il relit avec l'API Zabbix tous les **problèmes encore ouverts** qui portent ce tag, en utilisant le jeton en lecture seule de `cachet-bot`. Il prend la pire sévérité, puis appelle `PUT /api/components/<id>` :
@@ -60,13 +63,13 @@ Il faut deux jetons, rangés dans des fichiers locaux hors du dépôt (`chmod 60
 | `~/.config/dyingstar/cachet-token` | Jeton d'API Cachet qui a la capacité `components.manage` |
 
 ```bash
-python3 -I zabbix/apply-keycloak-status.py
+python3 -I zabbix/apply-status.py
 ```
 
 Le script crée ce qui manque et met à jour le reste :
-- le composant Cachet de prod ;
-- l'import des templates ;
-- les hôtes ;
+- les composants Cachet (`CACHET_COMPONENTS` : nom, groupe, ordre, ancien nom à renommer) ;
+- l'import des templates (`TEMPLATE_FILES`) ;
+- les hôtes (`HOSTS`), avec leurs macros. Les ids Cachet des macros `{$CACHET_*}` sont résolus par nom. Les macros d'hôte que le script ne gère pas ne sont pas touchées ;
 - l'utilisateur `cachet-bot` et son jeton (régénéré à chaque exécution) ;
 - le media type ;
 - l'action.
@@ -74,6 +77,35 @@ Le script crée ce qui manque et met à jour le reste :
 Les deux jetons du webhook (Cachet et `cachet-bot`) ne vivent que dans les paramètres du media type, côté Zabbix. Ils ne sont jamais dans le dépôt.
 
 > ⚠ Réimporter les templates réactive les triggers désactivés sur un hôte. Il faut les redésactiver après coup si besoin.
+
+### Services de jeu (preprod)
+
+Deux hôtes Zabbix, dans le groupe `DyingStar` :
+
+| Hôte | Surveillé par | Templates | Vue |
+| --- | --- | --- | --- |
+| `game-preprod` | le serveur Zabbix | « DyingStar game public endpoints » | de l'extérieur, comme un joueur : routes publiques, DNS, Traefik, certificats |
+| `game-preprod-internal` | le proxy in-cluster `dyingstar-preprod-proxy` | « DyingStar Horizon », « DyingStar game services internal » | de l'intérieur : chaque service et ses bases, par `*.dyingstar-preprod.svc` |
+
+Tous les composants sont dans le groupe Cachet « Testing (preprod) servers » (Cachet 3 n'a pas de sous-groupes) :
+
+| Composant Cachet | Checks | Sévérité |
+| --- | --- | --- |
+| Serveur de jeu (id 3) | WebSocket public d'Horizon (101 attendu) ; au moins `{$MIN_GODOT_SERVERS}` serveur Godot actif (métriques de service-monitoring) ; `/api/health` de resourcesdynamic et sa Postgres ; ports de service-persistence (9100, 3001) et ScyllaDB (9042) | High |
+| Services de jeu (id 6) | `/api/health` ou `/healthz` d'economie, inventory, market, mission, social, universesimulator, npc, weather, de l'intérieur ; les mêmes API par `services-preprod.dyingstar-game.space` ; port des primaires CNPG et du Valkey de social | Average par service, High si aucune API publique ne répond |
+| Chat vocal (id 7) | route publique de LiveKit ; LiveKit et son Redis, de l'intérieur | High |
+| Chat texte (id 8) | WebSocket MQTT public de Mosquitto (101 attendu) ; port MQTT 1883 | High |
+| Administration (id 9) | `/health` de dyingstar-admin, public et interne | High |
+
+Ne vont pas sur Cachet :
+- « Horizon: no players connected for 10 minutes » : c'est l'état normal d'une preprod vide ;
+- « Horizon: metrics endpoint not reachable » : c'est une panne de la supervision, pas du jeu.
+
+Non supervisé : l'UDP 30101 (WebTransport d'Horizon). Zabbix ne sait pas le tester simplement.
+
+Pour la prod, le moment venu :
+1. Ajouter dans `HOSTS` deux hôtes `game-prod` et `game-prod-internal`, avec les mêmes templates et les URL et namespace de prod. L'hôte interne demande un proxy dans le cluster de prod.
+2. Ajouter dans `CACHET_COMPONENTS` les composants du groupe « Production servers ».
 
 ### Brancher un autre composant (Website, Wiki, Horizon…)
 

@@ -2,31 +2,20 @@
 <!--
   DyingStar — Horizon Zabbix Template
   =====================================
-  Import this file on your external Zabbix server:
-    Configuration → Templates → Import
+  Imported (and re-imported) by zabbix/apply-status.py, which also links it to
+  the host game-preprod-internal (monitored by the in-cluster proxy
+  dyingstar-preprod-proxy) and sets its macros. See zabbix/README.md.
 
-  Two hosts must already exist on Zabbix (one per environment), each assigned
-  to the matching proxy and using the HTTP agent interface pointing at the
-  in-cluster Prometheus metrics URL:
-
-    Host: horizon-prod
-      Proxy:     dyingstar-prod-proxy
-      Interface: (HTTP agent, no real IP needed — items use full URLs)
-
-    Host: horizon-preprod
-      Proxy:     dyingstar-preprod-proxy
-      Interface: (HTTP agent)
-
-  Link this template to both hosts.
-
-  Macros to set per host:
-    {$HORIZON_METRICS_URL}   →  http://service-monitoring.dyingstar-prod.svc:9300/metrics
-                                http://service-monitoring.dyingstar-preprod.svc:9300/metrics
+  Macros set per host:
+    {$HORIZON_METRICS_URL}   →  http://service-monitoring.<namespace>.svc:9300/metrics
                                 (Horizon no longer serves /metrics itself: it feeds
                                 service-monitoring, which exposes the horizon_* metrics)
     {$MIN_GODOT_SERVERS}     →  1   (trigger threshold: minimum expected servers)
-    {$PEAK_HOURS_START}      →  18  (hour, 24h clock, local time)
-    {$PEAK_HOURS_END}        →  23
+    {$CACHET_GAME}           →  Cachet component id of "Serveur de jeu"
+
+  Only the "fewer than N Godot servers" trigger feeds Cachet: "no players" is
+  normal on an idle preprod, and "metrics endpoint not reachable" is a
+  monitoring outage, not a game outage.
 -->
 <zabbix_export>
   <version>7.0</version>
@@ -55,6 +44,11 @@
            Macros
            ================================================================ -->
       <macros>
+        <macro>
+          <macro>{$CACHET_GAME}</macro>
+          <value/>
+          <description>Cachet component id of "Serveur de jeu". Empty = no Cachet update. Set by zabbix/apply-status.py.</description>
+        </macro>
         <macro>
           <macro>{$HORIZON_METRICS_URL}</macro>
           <value>http://service-monitoring:9300/metrics</value>
@@ -219,6 +213,17 @@
       <priority>HIGH</priority>
       <description>No Godot game server is registered with Horizon. Players cannot join a game.</description>
       <manual_close>NO</manual_close>
+      <!-- Feeds the "Serveur de jeu" Cachet component (empty macro = no Cachet update). -->
+      <tags>
+        <tag>
+          <tag>cachet_component</tag>
+          <value>{$CACHET_GAME}</value>
+        </tag>
+        <tag>
+          <tag>scope</tag>
+          <value>availability</value>
+        </tag>
+      </tags>
     </trigger>
 
     <trigger>

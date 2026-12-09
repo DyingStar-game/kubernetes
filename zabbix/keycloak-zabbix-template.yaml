@@ -22,7 +22,7 @@
 # que les triggers voient comme une panne. manual_close permet de fermer une
 # fausse alerte, ce qui recalcule aussi le statut Cachet.
 #
-# Réappliqué par zabbix/apply-keycloak-status.py (configuration.import).
+# Réappliqué par zabbix/apply-status.py (configuration.import).
 zabbix_export:
   version: '7.4'
   template_groups:
