@@ -1,10 +1,12 @@
 # Rapport d'écarts preprod → prod
 
-`env_drift.py` montre ce qui diffère entre la preprod et la prod. Il génère chaque Application Argo CD des deux environnements à la révision qu'elle suit vraiment, puis compare les manifests produits :
+`env_drift.py` montre ce qui diffère entre la preprod et la prod. Il génère chaque Application Argo CD des deux environnements, puis compare les manifests produits :
 - preprod : `argocd/preprod/**`, branche `develop` (ou `main` tant que `develop` n'existe pas) ;
-- prod : `argocd/prod/**`, branche `main`.
+- prod : `argocd/prod/**` **telle qu'elle sera après la promotion**, c'est-à-dire avec `main` lu dans `develop`.
 
-**Le but est de ne rien oublier.** Une modification faite en preprod et pas encore reportée en prod reste visible dans le rapport, même des mois plus tard, jusqu'à ce qu'on la reporte ou qu'on la déclare comme voulue.
+Une modification commune (template du chart, `values.yaml`) mergée dans `develop` n'est donc pas un écart : elle partira en prod avec la promotion. Le rapport la liste à part, dans la section 6, en comparant la prod rendue depuis `main` (ce qui tourne) à la prod rendue depuis `develop`.
+
+**Le but est de ne rien oublier.** Une modification faite en preprod seulement (`values-preprod.yaml`, `argocd/preprod/`) et pas encore reportée en prod reste visible dans le rapport, même des mois plus tard, jusqu'à ce qu'on la reporte ou qu'on la déclare comme voulue. Une modification commune pas encore promue reste visible dans la section 6.
 
 ## Lancer
 
@@ -34,7 +36,7 @@ Les PR sont vérifiées par `.github/workflows/env-drift.yaml`, qui commente cha
 3. **Présents d'un seul côté.** Par exemple les services du jeu, qui ne sont pas encore en prod.
 4. **À reporter plus tard.** Ce qui est déclaré `todo` dans `rules.yaml` : connu, mais pas encore fait.
 5. **Écarts voulus.** Ce qui est déclaré `why` (nombre par composant).
-6. **Promotion en attente.** Les commits de `develop` qui ne sont pas encore dans `main`.
+6. **Promotion en attente.** Les commits de `develop` qui ne sont pas encore dans `main`, et ce que la promotion changera en prod (rendu de `main` → rendu de `develop`). Ce ne sont pas des écarts. On y voit aussi les commits de `main` absents de `develop` (correctif de prod à reporter) : tant qu'ils ne sont pas reportés, la promotion semble annuler le correctif.
 
 ## Déclarer un écart (`rules.yaml`)
 
