@@ -1,0 +1,1354 @@
+# DyingStar — services de jeu (Zabbix 7.4)
+# =========================================
+# Deux templates, réappliqués par zabbix/apply-status.py (configuration.import) :
+#   - « DyingStar game public endpoints » : les points d'entrée publics, vus de
+#     l'extérieur comme un joueur. Lié à un hôte « monitored by server »
+#     (game-preprod).
+#   - « DyingStar game services internal » : la santé de chaque service et de ses
+#     bases, vue de l'intérieur du cluster. Lié à l'hôte surveillé par le proxy
+#     in-cluster de l'environnement (game-preprod-internal).
+#
+# Chaque trigger porte le tag cachet_component={$CACHET_<COMPOSANT>} : un même
+# hôte alimente plusieurs composants Cachet, et les ids viennent des macros
+# d'hôte (vides par défaut = pas de mise à jour Cachet). Sévérité : Average =
+# Partial outage, High = Major outage. Voir zabbix/README.md.
+#
+# Comme pour Keycloak, une erreur de collecte donne UNREACHABLE ou
+# BAD_RESPONSE au lieu d'un item « unsupported ». manual_close permet de fermer
+# une fausse alerte.
+#
+# Fichier généré une fois puis maintenu à la main ; les uuid doivent rester
+# stables d'un import à l'autre.
+zabbix_export:
+  version: '7.4'
+  template_groups:
+  - uuid: f415b0630ca247d18af8742847d42880
+    name: DyingStar
+  templates:
+  - uuid: a6b9b6ffb8ae40808e5a8c0a7e983bca
+    template: DyingStar game public endpoints
+    name: DyingStar game public endpoints
+    description: 'Points d''entrée publics du jeu, vus de l''extérieur comme un joueur (hôte « monitored by server »).
+
+      Macros d''hôte : URL ({$GAME_WS_URL}, {$CHAT_WS_URL}, {$VOICE_URL}, {$ADMIN_URL}, {$SERVICES_URL})
+
+      et ids des composants Cachet ({$CACHET_*}). Voir zabbix/README.md.'
+    groups:
+    - name: DyingStar
+    items:
+    - uuid: b6864cbade694f43a5523714caaaf7d1
+      name: 'Horizon: public WebSocket'
+      type: HTTP_AGENT
+      key: game.public.ws
+      delay: 1m
+      history: 7d
+      value_type: CHAR
+      trends: '0'
+      timeout: 10s
+      url: '{$GAME_WS_URL}'
+      status_codes: '101'
+      retrieve_mode: HEADERS
+      headers:
+      - name: Connection
+        value: Upgrade
+      - name: Upgrade
+        value: websocket
+      - name: Sec-WebSocket-Version
+        value: '13'
+      - name: Sec-WebSocket-Key
+        value: ZHlpbmdzdGFyLXphYmJpeA==
+      description: Poignée de main WebSocket sur la route publique d'Horizon (101 attendu).
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: UNREACHABLE
+      - type: JAVASCRIPT
+        parameters:
+        - return 'UP';
+      tags:
+      - tag: component
+        value: game
+      triggers:
+      - uuid: 259a535160014004a36e0bb45642316a
+        expression: count(/DyingStar game public endpoints/game.public.ws,#2,"ne","UP")=2 or nodata(/DyingStar game public endpoints/game.public.ws,5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game public endpoints/game.public.ws)="UP"
+        name: '{HOST.NAME}: Horizon: public WebSocket down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: HIGH
+        description: 'Poignée de main WebSocket sur la route publique d''Horizon (101 attendu). Attendu : UP, deux fois de suite.'
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_GAME}'
+        - tag: scope
+          value: availability
+    - uuid: 1ff5336a34c347a7af7326b6af81e840
+      name: 'Text chat: public MQTT WebSocket'
+      type: HTTP_AGENT
+      key: chat.public.ws
+      delay: 1m
+      history: 7d
+      value_type: CHAR
+      trends: '0'
+      timeout: 10s
+      url: '{$CHAT_WS_URL}'
+      status_codes: '101'
+      retrieve_mode: HEADERS
+      headers:
+      - name: Connection
+        value: Upgrade
+      - name: Upgrade
+        value: websocket
+      - name: Sec-WebSocket-Version
+        value: '13'
+      - name: Sec-WebSocket-Key
+        value: ZHlpbmdzdGFyLXphYmJpeA==
+      - name: Sec-WebSocket-Protocol
+        value: mqtt
+      description: Poignée de main WebSocket MQTT sur la route publique de Mosquitto (101 attendu).
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: UNREACHABLE
+      - type: JAVASCRIPT
+        parameters:
+        - return 'UP';
+      tags:
+      - tag: component
+        value: chat
+      triggers:
+      - uuid: c8f7b7b4589d439f92ed1414e19193f8
+        expression: count(/DyingStar game public endpoints/chat.public.ws,#2,"ne","UP")=2 or nodata(/DyingStar game public endpoints/chat.public.ws,5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game public endpoints/chat.public.ws)="UP"
+        name: '{HOST.NAME}: Text chat: public MQTT WebSocket down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: HIGH
+        description: 'Poignée de main WebSocket MQTT sur la route publique de Mosquitto (101 attendu). Attendu : UP, deux fois de suite.'
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_CHAT}'
+        - tag: scope
+          value: availability
+    - uuid: 5f5bc9b09fbe4236806862a201610d4d
+      name: 'LiveKit: public route'
+      type: HTTP_AGENT
+      key: voice.public
+      delay: 1m
+      history: 7d
+      value_type: CHAR
+      trends: '0'
+      timeout: 10s
+      url: '{$VOICE_URL}'
+      description: Page racine de LiveKit par la route publique.
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: UNREACHABLE
+      - type: JAVASCRIPT
+        parameters:
+        - return value.trim();
+      tags:
+      - tag: component
+        value: voice
+      triggers:
+      - uuid: 2855585ecb3c49b6899e4661a844b512
+        expression: count(/DyingStar game public endpoints/voice.public,#2,"ne","OK")=2 or nodata(/DyingStar game public endpoints/voice.public,5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game public endpoints/voice.public)="OK"
+        name: '{HOST.NAME}: LiveKit: public route down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: HIGH
+        description: 'Page racine de LiveKit par la route publique. Attendu : OK, deux fois de suite.'
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_VOICE}'
+        - tag: scope
+          value: availability
+    - uuid: 982c062c7d6740a4b5df10fb09c8b282
+      name: 'Admin: public /health'
+      type: HTTP_AGENT
+      key: admin.public
+      delay: 1m
+      history: 7d
+      value_type: CHAR
+      trends: '0'
+      timeout: 10s
+      url: '{$ADMIN_URL}/health'
+      verify_peer: 'YES'
+      verify_host: 'YES'
+      description: Santé de dyingstar-admin par la route publique (certificat vérifié).
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: UNREACHABLE
+      - type: JSONPATH
+        parameters:
+        - $.status
+        error_handler: CUSTOM_VALUE
+        error_handler_params: BAD_RESPONSE
+      tags:
+      - tag: component
+        value: admin
+      triggers:
+      - uuid: 01d01a82e31047c297da5b5dede6156b
+        expression: count(/DyingStar game public endpoints/admin.public,#2,"ne","ok")=2 or nodata(/DyingStar game public endpoints/admin.public,5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game public endpoints/admin.public)="ok"
+        name: '{HOST.NAME}: Admin: public /health down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: HIGH
+        description: 'Santé de dyingstar-admin par la route publique (certificat vérifié). Attendu : ok, deux fois de suite.'
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_ADMIN}'
+        - tag: scope
+          value: availability
+    - uuid: ddeea8d87fec4188a76647dc10041a9b
+      name: 'service-economie: public health'
+      type: HTTP_AGENT
+      key: services.public[economie]
+      delay: 1m
+      history: 7d
+      value_type: CHAR
+      trends: '0'
+      timeout: 10s
+      url: '{$SERVICES_URL}/economie/api/health'
+      verify_peer: 'YES'
+      verify_host: 'YES'
+      description: Santé de service-economie par la route publique des API (certificat vérifié).
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: UNREACHABLE
+      - type: JSONPATH
+        parameters:
+        - $.status
+        error_handler: CUSTOM_VALUE
+        error_handler_params: BAD_RESPONSE
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: e9cf194f81094a26923ff6f6ff690d5c
+        expression: count(/DyingStar game public endpoints/services.public[economie],#2,"ne","ok")=2 or nodata(/DyingStar game public endpoints/services.public[economie],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game public endpoints/services.public[economie])="ok"
+        name: '{HOST.NAME}: service-economie: public health down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: 'Santé de service-economie par la route publique des API (certificat vérifié). Attendu : ok, deux fois de suite.'
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    - uuid: 15e9cd3d4a0f40b1975ad661ee7c7e7a
+      name: 'service-inventory: public health'
+      type: HTTP_AGENT
+      key: services.public[inventory]
+      delay: 1m
+      history: 7d
+      value_type: CHAR
+      trends: '0'
+      timeout: 10s
+      url: '{$SERVICES_URL}/inventory/api/health'
+      verify_peer: 'YES'
+      verify_host: 'YES'
+      description: Santé de service-inventory par la route publique des API (certificat vérifié).
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: UNREACHABLE
+      - type: JSONPATH
+        parameters:
+        - $.status
+        error_handler: CUSTOM_VALUE
+        error_handler_params: BAD_RESPONSE
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 075366814ddd42698e074f44427fd439
+        expression: count(/DyingStar game public endpoints/services.public[inventory],#2,"ne","ok")=2 or nodata(/DyingStar game public endpoints/services.public[inventory],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game public endpoints/services.public[inventory])="ok"
+        name: '{HOST.NAME}: service-inventory: public health down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: 'Santé de service-inventory par la route publique des API (certificat vérifié). Attendu : ok, deux fois de suite.'
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    - uuid: 6cc2ae0fe8f847a5af212b4458e44eef
+      name: 'service-market: public health'
+      type: HTTP_AGENT
+      key: services.public[market]
+      delay: 1m
+      history: 7d
+      value_type: CHAR
+      trends: '0'
+      timeout: 10s
+      url: '{$SERVICES_URL}/market/api/health'
+      verify_peer: 'YES'
+      verify_host: 'YES'
+      description: Santé de service-market par la route publique des API (certificat vérifié).
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: UNREACHABLE
+      - type: JSONPATH
+        parameters:
+        - $.status
+        error_handler: CUSTOM_VALUE
+        error_handler_params: BAD_RESPONSE
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: d8724c075c374046906736be3cd15b87
+        expression: count(/DyingStar game public endpoints/services.public[market],#2,"ne","ok")=2 or nodata(/DyingStar game public endpoints/services.public[market],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game public endpoints/services.public[market])="ok"
+        name: '{HOST.NAME}: service-market: public health down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: 'Santé de service-market par la route publique des API (certificat vérifié). Attendu : ok, deux fois de suite.'
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    - uuid: 66f0cf1d49c541d4a219f76e3fea77eb
+      name: 'service-mission: public health'
+      type: HTTP_AGENT
+      key: services.public[mission]
+      delay: 1m
+      history: 7d
+      value_type: CHAR
+      trends: '0'
+      timeout: 10s
+      url: '{$SERVICES_URL}/mission/api/health'
+      verify_peer: 'YES'
+      verify_host: 'YES'
+      description: Santé de service-mission par la route publique des API (certificat vérifié).
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: UNREACHABLE
+      - type: JSONPATH
+        parameters:
+        - $.status
+        error_handler: CUSTOM_VALUE
+        error_handler_params: BAD_RESPONSE
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 5755e5596b58465ab7a72d45e4293e1b
+        expression: count(/DyingStar game public endpoints/services.public[mission],#2,"ne","ok")=2 or nodata(/DyingStar game public endpoints/services.public[mission],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game public endpoints/services.public[mission])="ok"
+        name: '{HOST.NAME}: service-mission: public health down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: 'Santé de service-mission par la route publique des API (certificat vérifié). Attendu : ok, deux fois de suite.'
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    - uuid: b97e97945c584e7a96d05488fc1f9ed7
+      name: 'service-social: public health'
+      type: HTTP_AGENT
+      key: services.public[social]
+      delay: 1m
+      history: 7d
+      value_type: CHAR
+      trends: '0'
+      timeout: 10s
+      url: '{$SERVICES_URL}/social/api/health'
+      verify_peer: 'YES'
+      verify_host: 'YES'
+      description: Santé de service-social par la route publique des API (certificat vérifié).
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: UNREACHABLE
+      - type: JSONPATH
+        parameters:
+        - $.status
+        error_handler: CUSTOM_VALUE
+        error_handler_params: BAD_RESPONSE
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: d5db1a941e774c34a32f7189e2339336
+        expression: count(/DyingStar game public endpoints/services.public[social],#2,"ne","ok")=2 or nodata(/DyingStar game public endpoints/services.public[social],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game public endpoints/services.public[social])="ok"
+        name: '{HOST.NAME}: service-social: public health down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: 'Santé de service-social par la route publique des API (certificat vérifié). Attendu : ok, deux fois de suite.'
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    - uuid: 056ecffcb976412e9c641c8fa1e51bb4
+      name: 'service-universesimulator: public health'
+      type: HTTP_AGENT
+      key: services.public[universesimulator]
+      delay: 1m
+      history: 7d
+      value_type: CHAR
+      trends: '0'
+      timeout: 10s
+      url: '{$SERVICES_URL}/universesimulator/healthz'
+      verify_peer: 'YES'
+      verify_host: 'YES'
+      description: Santé de service-universesimulator par la route publique des API (certificat vérifié).
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: UNREACHABLE
+      - type: JSONPATH
+        parameters:
+        - $.status
+        error_handler: CUSTOM_VALUE
+        error_handler_params: BAD_RESPONSE
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: da55b5c7b4954745a4c941db61393feb
+        expression: count(/DyingStar game public endpoints/services.public[universesimulator],#2,"ne","ok")=2 or nodata(/DyingStar game public endpoints/services.public[universesimulator],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game public endpoints/services.public[universesimulator])="ok"
+        name: '{HOST.NAME}: service-universesimulator: public health down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: 'Santé de service-universesimulator par la route publique des API (certificat vérifié). Attendu : ok, deux fois de suite.'
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    macros:
+    - macro: '{$ADMIN_URL}'
+      value: https://admin.dyingstar-game.space
+      description: URL publique de dyingstar-admin (sans / final).
+    - macro: '{$CHAT_WS_URL}'
+      value: http://chat.dyingstar-game.space/
+      description: Route WebSocket publique de Mosquitto.
+    - macro: '{$GAME_WS_URL}'
+      value: http://server.dyingstar-game.space/
+      description: Route WebSocket publique d'Horizon.
+    - macro: '{$SERVICES_URL}'
+      value: https://services.dyingstar-game.space
+      description: Route publique des API de jeu (sans / final).
+    - macro: '{$VOICE_URL}'
+      value: http://vocal.dyingstar-game.space/
+      description: Route publique de LiveKit.
+    - macro: '{$CACHET_GAME}'
+      value: ''
+      description: Id du composant Cachet « Serveur de jeu ». Vide = pas de mise à jour Cachet. Rempli par apply-status.py.
+    - macro: '{$CACHET_SERVICES}'
+      value: ''
+      description: Id du composant Cachet « Services de jeu ». Vide = pas de mise à jour Cachet. Rempli par apply-status.py.
+    - macro: '{$CACHET_VOICE}'
+      value: ''
+      description: Id du composant Cachet « Chat vocal ». Vide = pas de mise à jour Cachet. Rempli par apply-status.py.
+    - macro: '{$CACHET_CHAT}'
+      value: ''
+      description: Id du composant Cachet « Chat texte ». Vide = pas de mise à jour Cachet. Rempli par apply-status.py.
+    - macro: '{$CACHET_ADMIN}'
+      value: ''
+      description: Id du composant Cachet « Administration ». Vide = pas de mise à jour Cachet. Rempli par apply-status.py.
+  - uuid: 5bd4a34581164d759bd1aa6db4cda1eb
+    template: DyingStar game services internal
+    name: DyingStar game services internal
+    description: 'Santé des services de jeu, vue de l''intérieur du cluster (hôte surveillé par le proxy
+
+      in-cluster de l''environnement). Macros d''hôte : {$K8S_NS} et ids des composants Cachet
+
+      ({$CACHET_*}). Voir zabbix/README.md.'
+    groups:
+    - name: DyingStar
+    items:
+    - uuid: ea0f46399658412f9ca5868dcb8e2fc3
+      name: 'service-economie: health'
+      type: HTTP_AGENT
+      key: game.health[economie]
+      delay: 1m
+      history: 7d
+      value_type: CHAR
+      trends: '0'
+      timeout: 10s
+      url: http://service-economie.{$K8S_NS}.svc:3000/api/health
+      description: /api/health de service-economie, dans le cluster.
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: UNREACHABLE
+      - type: JSONPATH
+        parameters:
+        - $.status
+        error_handler: CUSTOM_VALUE
+        error_handler_params: BAD_RESPONSE
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 69e572020f0343b6babbb43f2d5ba7e5
+        expression: count(/DyingStar game services internal/game.health[economie],#2,"ne","ok")=2 or nodata(/DyingStar game services internal/game.health[economie],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/game.health[economie])="ok"
+        name: '{HOST.NAME}: service-economie: health down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: '/api/health de service-economie, dans le cluster. Attendu : ok, deux fois de suite.'
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    - uuid: 2c0fcf5684c743d39fcadfdd3715a8d7
+      name: 'service-inventory: health'
+      type: HTTP_AGENT
+      key: game.health[inventory]
+      delay: 1m
+      history: 7d
+      value_type: CHAR
+      trends: '0'
+      timeout: 10s
+      url: http://service-inventory.{$K8S_NS}.svc:3000/api/health
+      description: /api/health de service-inventory, dans le cluster.
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: UNREACHABLE
+      - type: JSONPATH
+        parameters:
+        - $.status
+        error_handler: CUSTOM_VALUE
+        error_handler_params: BAD_RESPONSE
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 6e3d784018ed41c2a3a210503df5f26d
+        expression: count(/DyingStar game services internal/game.health[inventory],#2,"ne","ok")=2 or nodata(/DyingStar game services internal/game.health[inventory],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/game.health[inventory])="ok"
+        name: '{HOST.NAME}: service-inventory: health down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: '/api/health de service-inventory, dans le cluster. Attendu : ok, deux fois de suite.'
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    - uuid: e694b3bb3a044e4db2aa62abf467e359
+      name: 'service-market: health'
+      type: HTTP_AGENT
+      key: game.health[market]
+      delay: 1m
+      history: 7d
+      value_type: CHAR
+      trends: '0'
+      timeout: 10s
+      url: http://service-market.{$K8S_NS}.svc:3000/api/health
+      description: /api/health de service-market, dans le cluster.
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: UNREACHABLE
+      - type: JSONPATH
+        parameters:
+        - $.status
+        error_handler: CUSTOM_VALUE
+        error_handler_params: BAD_RESPONSE
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 011a6b92b314421098cf1fa4d87791bc
+        expression: count(/DyingStar game services internal/game.health[market],#2,"ne","ok")=2 or nodata(/DyingStar game services internal/game.health[market],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/game.health[market])="ok"
+        name: '{HOST.NAME}: service-market: health down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: '/api/health de service-market, dans le cluster. Attendu : ok, deux fois de suite.'
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    - uuid: 12e2a15834444a168dbbd40bad5ca15f
+      name: 'service-mission: health'
+      type: HTTP_AGENT
+      key: game.health[mission]
+      delay: 1m
+      history: 7d
+      value_type: CHAR
+      trends: '0'
+      timeout: 10s
+      url: http://service-mission.{$K8S_NS}.svc:3000/api/health
+      description: /api/health de service-mission, dans le cluster.
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: UNREACHABLE
+      - type: JSONPATH
+        parameters:
+        - $.status
+        error_handler: CUSTOM_VALUE
+        error_handler_params: BAD_RESPONSE
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 7a4ad607de1244c8bcb20d2572cdeba1
+        expression: count(/DyingStar game services internal/game.health[mission],#2,"ne","ok")=2 or nodata(/DyingStar game services internal/game.health[mission],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/game.health[mission])="ok"
+        name: '{HOST.NAME}: service-mission: health down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: '/api/health de service-mission, dans le cluster. Attendu : ok, deux fois de suite.'
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    - uuid: c7d36a0836d745d3837d9b9dcee78c86
+      name: 'service-social: health'
+      type: HTTP_AGENT
+      key: game.health[social]
+      delay: 1m
+      history: 7d
+      value_type: CHAR
+      trends: '0'
+      timeout: 10s
+      url: http://service-social.{$K8S_NS}.svc:3000/api/health
+      description: /api/health de service-social, dans le cluster.
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: UNREACHABLE
+      - type: JSONPATH
+        parameters:
+        - $.status
+        error_handler: CUSTOM_VALUE
+        error_handler_params: BAD_RESPONSE
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 66a5c6324cbe4b4e812138ba3fc63d62
+        expression: count(/DyingStar game services internal/game.health[social],#2,"ne","ok")=2 or nodata(/DyingStar game services internal/game.health[social],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/game.health[social])="ok"
+        name: '{HOST.NAME}: service-social: health down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: '/api/health de service-social, dans le cluster. Attendu : ok, deux fois de suite.'
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    - uuid: 43a4829decaf449dbd51c076f9f98067
+      name: 'service-universesimulator: health'
+      type: HTTP_AGENT
+      key: game.health[universesimulator]
+      delay: 1m
+      history: 7d
+      value_type: CHAR
+      trends: '0'
+      timeout: 10s
+      url: http://service-universesimulator.{$K8S_NS}.svc:9600/healthz
+      description: /healthz de service-universesimulator, dans le cluster.
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: UNREACHABLE
+      - type: JSONPATH
+        parameters:
+        - $.status
+        error_handler: CUSTOM_VALUE
+        error_handler_params: BAD_RESPONSE
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 5f00e43a163947539466822a1aa1e005
+        expression: count(/DyingStar game services internal/game.health[universesimulator],#2,"ne","ok")=2 or nodata(/DyingStar game services internal/game.health[universesimulator],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/game.health[universesimulator])="ok"
+        name: '{HOST.NAME}: service-universesimulator: health down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: '/healthz de service-universesimulator, dans le cluster. Attendu : ok, deux fois de suite.'
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    - uuid: 69f4c76b7e7749bf9ea0fdfd2685785e
+      name: 'service-npc: health'
+      type: HTTP_AGENT
+      key: game.health[npc]
+      delay: 1m
+      history: 7d
+      value_type: CHAR
+      trends: '0'
+      timeout: 10s
+      url: http://service-npc.{$K8S_NS}.svc:9400/healthz
+      description: /healthz de service-npc, dans le cluster.
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: UNREACHABLE
+      - type: JAVASCRIPT
+        parameters:
+        - return value.trim();
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 42e86189ddff4c4686aadfbf73df540e
+        expression: count(/DyingStar game services internal/game.health[npc],#2,"ne","ok")=2 or nodata(/DyingStar game services internal/game.health[npc],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/game.health[npc])="ok"
+        name: '{HOST.NAME}: service-npc: health down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: '/healthz de service-npc, dans le cluster. Attendu : ok, deux fois de suite.'
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    - uuid: 1d6b08e094194dc58f9dc6fff543c4e1
+      name: 'service-weather: health'
+      type: HTTP_AGENT
+      key: game.health[weather]
+      delay: 1m
+      history: 7d
+      value_type: CHAR
+      trends: '0'
+      timeout: 10s
+      url: http://service-weather.{$K8S_NS}.svc:9400/health
+      description: /health de service-weather, dans le cluster.
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: UNREACHABLE
+      - type: JAVASCRIPT
+        parameters:
+        - return value.trim();
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 74c30c5a92d74743a49b179ead792898
+        expression: count(/DyingStar game services internal/game.health[weather],#2,"ne","ok")=2 or nodata(/DyingStar game services internal/game.health[weather],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/game.health[weather])="ok"
+        name: '{HOST.NAME}: service-weather: health down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: '/health de service-weather, dans le cluster. Attendu : ok, deux fois de suite.'
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    - uuid: 00dee8b6d47a4514864582aa3784aada
+      name: 'service-resourcesdynamic: health'
+      type: HTTP_AGENT
+      key: game.health[resourcesdynamic]
+      delay: 1m
+      history: 7d
+      value_type: CHAR
+      trends: '0'
+      timeout: 10s
+      url: http://service-resourcesdynamic.{$K8S_NS}.svc:3001/api/health
+      description: /api/health de service-resourcesdynamic (requis par Horizon), dans le cluster.
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: UNREACHABLE
+      - type: JSONPATH
+        parameters:
+        - $.status
+        error_handler: CUSTOM_VALUE
+        error_handler_params: BAD_RESPONSE
+      tags:
+      - tag: component
+        value: game
+      triggers:
+      - uuid: a3f468b0b5334cb9a379a63209f8871c
+        expression: count(/DyingStar game services internal/game.health[resourcesdynamic],#2,"ne","ok")=2 or nodata(/DyingStar game services internal/game.health[resourcesdynamic],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/game.health[resourcesdynamic])="ok"
+        name: '{HOST.NAME}: service-resourcesdynamic: health down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: HIGH
+        description: '/api/health de service-resourcesdynamic (requis par Horizon), dans le cluster. Attendu : ok, deux fois de suite.'
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_GAME}'
+        - tag: scope
+          value: availability
+    - uuid: dc5180d1821a48c3abff8ad26baadd13
+      name: 'LiveKit: health'
+      type: HTTP_AGENT
+      key: game.health[livekit]
+      delay: 1m
+      history: 7d
+      value_type: CHAR
+      trends: '0'
+      timeout: 10s
+      url: http://livekit.{$K8S_NS}.svc:7880/
+      description: Page racine de LiveKit, dans le cluster.
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: UNREACHABLE
+      - type: JAVASCRIPT
+        parameters:
+        - return value.trim();
+      tags:
+      - tag: component
+        value: voice
+      triggers:
+      - uuid: 62e5a4b70de345eaac9b73f03d3a867b
+        expression: count(/DyingStar game services internal/game.health[livekit],#2,"ne","OK")=2 or nodata(/DyingStar game services internal/game.health[livekit],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/game.health[livekit])="OK"
+        name: '{HOST.NAME}: LiveKit: health down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: HIGH
+        description: 'Page racine de LiveKit, dans le cluster. Attendu : OK, deux fois de suite.'
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_VOICE}'
+        - tag: scope
+          value: availability
+    - uuid: 894edcba395246c4905468c6d4da1676
+      name: 'dyingstar-admin: health'
+      type: HTTP_AGENT
+      key: game.health[admin]
+      delay: 1m
+      history: 7d
+      value_type: CHAR
+      trends: '0'
+      timeout: 10s
+      url: http://dyingstar-admin.{$K8S_NS}.svc:3000/health
+      description: /health de dyingstar-admin, dans le cluster.
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: UNREACHABLE
+      - type: JSONPATH
+        parameters:
+        - $.status
+        error_handler: CUSTOM_VALUE
+        error_handler_params: BAD_RESPONSE
+      tags:
+      - tag: component
+        value: admin
+      triggers:
+      - uuid: 74041dcb4d234a5e892d479f3aa5b1cb
+        expression: count(/DyingStar game services internal/game.health[admin],#2,"ne","ok")=2 or nodata(/DyingStar game services internal/game.health[admin],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/game.health[admin])="ok"
+        name: '{HOST.NAME}: dyingstar-admin: health down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: HIGH
+        description: '/health de dyingstar-admin, dans le cluster. Attendu : ok, deux fois de suite.'
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_ADMIN}'
+        - tag: scope
+          value: availability
+    - uuid: ac6b902b80be4c27985ec8da5e2ca992
+      name: 'economie-db (CNPG primary): TCP 5432'
+      type: SIMPLE
+      key: net.tcp.service[tcp,economie-db-rw.{$K8S_NS}.svc,5432]
+      delay: 1m
+      history: 7d
+      description: Primaire PostgreSQL de service-economie.
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 2431362afe114ab583b34babfbb7db25
+        expression: count(/DyingStar game services internal/net.tcp.service[tcp,economie-db-rw.{$K8S_NS}.svc,5432],#2,"eq",0)=2 or nodata(/DyingStar game services internal/net.tcp.service[tcp,economie-db-rw.{$K8S_NS}.svc,5432],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/net.tcp.service[tcp,economie-db-rw.{$K8S_NS}.svc,5432])=1
+        name: '{HOST.NAME}: economie-db (CNPG primary): TCP 5432 down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: Primaire PostgreSQL de service-economie. Le port ne répond pas deux fois de suite.
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    - uuid: ee1b3933bf4e463baa7e2ebe67e9bb85
+      name: 'inventory-db (CNPG primary): TCP 5432'
+      type: SIMPLE
+      key: net.tcp.service[tcp,inventory-db-rw.{$K8S_NS}.svc,5432]
+      delay: 1m
+      history: 7d
+      description: Primaire PostgreSQL de service-inventory.
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 69696b37cc364cc1a408d002a5498394
+        expression: count(/DyingStar game services internal/net.tcp.service[tcp,inventory-db-rw.{$K8S_NS}.svc,5432],#2,"eq",0)=2 or nodata(/DyingStar game services internal/net.tcp.service[tcp,inventory-db-rw.{$K8S_NS}.svc,5432],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/net.tcp.service[tcp,inventory-db-rw.{$K8S_NS}.svc,5432])=1
+        name: '{HOST.NAME}: inventory-db (CNPG primary): TCP 5432 down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: Primaire PostgreSQL de service-inventory. Le port ne répond pas deux fois de suite.
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    - uuid: c784fb296cdd4acabc09499249507846
+      name: 'market-db (CNPG primary): TCP 5432'
+      type: SIMPLE
+      key: net.tcp.service[tcp,market-db-rw.{$K8S_NS}.svc,5432]
+      delay: 1m
+      history: 7d
+      description: Primaire PostgreSQL de service-market.
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: bc7dfabb66c6455e9603a47adab566cc
+        expression: count(/DyingStar game services internal/net.tcp.service[tcp,market-db-rw.{$K8S_NS}.svc,5432],#2,"eq",0)=2 or nodata(/DyingStar game services internal/net.tcp.service[tcp,market-db-rw.{$K8S_NS}.svc,5432],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/net.tcp.service[tcp,market-db-rw.{$K8S_NS}.svc,5432])=1
+        name: '{HOST.NAME}: market-db (CNPG primary): TCP 5432 down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: Primaire PostgreSQL de service-market. Le port ne répond pas deux fois de suite.
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    - uuid: e30e3005d0ac47689cc8a5a7de0216a3
+      name: 'mission-db (CNPG primary): TCP 5432'
+      type: SIMPLE
+      key: net.tcp.service[tcp,mission-db-rw.{$K8S_NS}.svc,5432]
+      delay: 1m
+      history: 7d
+      description: Primaire PostgreSQL de service-mission.
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: feeff81bd2e7435d9854ff2828f5d17d
+        expression: count(/DyingStar game services internal/net.tcp.service[tcp,mission-db-rw.{$K8S_NS}.svc,5432],#2,"eq",0)=2 or nodata(/DyingStar game services internal/net.tcp.service[tcp,mission-db-rw.{$K8S_NS}.svc,5432],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/net.tcp.service[tcp,mission-db-rw.{$K8S_NS}.svc,5432])=1
+        name: '{HOST.NAME}: mission-db (CNPG primary): TCP 5432 down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: Primaire PostgreSQL de service-mission. Le port ne répond pas deux fois de suite.
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    - uuid: aff0e244f916412ab11a31a63b1bfc24
+      name: 'npc-db (CNPG primary): TCP 5432'
+      type: SIMPLE
+      key: net.tcp.service[tcp,npc-db-rw.{$K8S_NS}.svc,5432]
+      delay: 1m
+      history: 7d
+      description: Primaire PostgreSQL de service-npc.
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 75eab730fa9647e0b9898adc5339483d
+        expression: count(/DyingStar game services internal/net.tcp.service[tcp,npc-db-rw.{$K8S_NS}.svc,5432],#2,"eq",0)=2 or nodata(/DyingStar game services internal/net.tcp.service[tcp,npc-db-rw.{$K8S_NS}.svc,5432],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/net.tcp.service[tcp,npc-db-rw.{$K8S_NS}.svc,5432])=1
+        name: '{HOST.NAME}: npc-db (CNPG primary): TCP 5432 down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: Primaire PostgreSQL de service-npc. Le port ne répond pas deux fois de suite.
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    - uuid: e1df19a52d5441f9af06558979412a24
+      name: 'social-db (CNPG primary): TCP 5432'
+      type: SIMPLE
+      key: net.tcp.service[tcp,social-db-rw.{$K8S_NS}.svc,5432]
+      delay: 1m
+      history: 7d
+      description: Primaire PostgreSQL de service-social.
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 2f0e93c5999d4024a575719372ae43ec
+        expression: count(/DyingStar game services internal/net.tcp.service[tcp,social-db-rw.{$K8S_NS}.svc,5432],#2,"eq",0)=2 or nodata(/DyingStar game services internal/net.tcp.service[tcp,social-db-rw.{$K8S_NS}.svc,5432],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/net.tcp.service[tcp,social-db-rw.{$K8S_NS}.svc,5432])=1
+        name: '{HOST.NAME}: social-db (CNPG primary): TCP 5432 down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: Primaire PostgreSQL de service-social. Le port ne répond pas deux fois de suite.
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    - uuid: 1509eaf37f5e4a19a83523138d77b897
+      name: 'universesimulator-db (CNPG primary): TCP 5432'
+      type: SIMPLE
+      key: net.tcp.service[tcp,universesimulator-db-rw.{$K8S_NS}.svc,5432]
+      delay: 1m
+      history: 7d
+      description: Primaire PostgreSQL de service-universesimulator.
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 2a6437c7e64b4f058dbdfff91ca09bdb
+        expression: count(/DyingStar game services internal/net.tcp.service[tcp,universesimulator-db-rw.{$K8S_NS}.svc,5432],#2,"eq",0)=2 or nodata(/DyingStar game services internal/net.tcp.service[tcp,universesimulator-db-rw.{$K8S_NS}.svc,5432],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/net.tcp.service[tcp,universesimulator-db-rw.{$K8S_NS}.svc,5432])=1
+        name: '{HOST.NAME}: universesimulator-db (CNPG primary): TCP 5432 down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: Primaire PostgreSQL de service-universesimulator. Le port ne répond pas deux fois de suite.
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    - uuid: 9b99746302de4c6fb5d2eaa29a43af6b
+      name: 'weather-db (CNPG primary): TCP 5432'
+      type: SIMPLE
+      key: net.tcp.service[tcp,weather-db-rw.{$K8S_NS}.svc,5432]
+      delay: 1m
+      history: 7d
+      description: Primaire PostgreSQL de service-weather.
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 19e7abbfe4e047d1935f7ab84440dbd3
+        expression: count(/DyingStar game services internal/net.tcp.service[tcp,weather-db-rw.{$K8S_NS}.svc,5432],#2,"eq",0)=2 or nodata(/DyingStar game services internal/net.tcp.service[tcp,weather-db-rw.{$K8S_NS}.svc,5432],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/net.tcp.service[tcp,weather-db-rw.{$K8S_NS}.svc,5432])=1
+        name: '{HOST.NAME}: weather-db (CNPG primary): TCP 5432 down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: Primaire PostgreSQL de service-weather. Le port ne répond pas deux fois de suite.
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    - uuid: 48a0a58ab80a4cb9b088e127d778c92b
+      name: 'service-social Valkey: TCP 6379'
+      type: SIMPLE
+      key: net.tcp.service[tcp,service-social-valkey.{$K8S_NS}.svc,6379]
+      delay: 1m
+      history: 7d
+      description: Cache Valkey de service-social.
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: 10c323f13b674a61ac68d16bb450411c
+        expression: count(/DyingStar game services internal/net.tcp.service[tcp,service-social-valkey.{$K8S_NS}.svc,6379],#2,"eq",0)=2 or nodata(/DyingStar game services internal/net.tcp.service[tcp,service-social-valkey.{$K8S_NS}.svc,6379],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/net.tcp.service[tcp,service-social-valkey.{$K8S_NS}.svc,6379])=1
+        name: '{HOST.NAME}: service-social Valkey: TCP 6379 down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: Cache Valkey de service-social. Le port ne répond pas deux fois de suite.
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    - uuid: 2deddf0bdace441dbad27068bd5ca050
+      name: 'resourcesdynamic PostgreSQL: TCP 5432'
+      type: SIMPLE
+      key: net.tcp.service[tcp,service-resourcesdynamic-postgresql.{$K8S_NS}.svc,5432]
+      delay: 1m
+      history: 7d
+      description: PostgreSQL de service-resourcesdynamic.
+      tags:
+      - tag: component
+        value: game
+      triggers:
+      - uuid: 77aa75d90c5043388bab89f98758384d
+        expression: count(/DyingStar game services internal/net.tcp.service[tcp,service-resourcesdynamic-postgresql.{$K8S_NS}.svc,5432],#2,"eq",0)=2 or nodata(/DyingStar game services internal/net.tcp.service[tcp,service-resourcesdynamic-postgresql.{$K8S_NS}.svc,5432],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/net.tcp.service[tcp,service-resourcesdynamic-postgresql.{$K8S_NS}.svc,5432])=1
+        name: '{HOST.NAME}: resourcesdynamic PostgreSQL: TCP 5432 down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: HIGH
+        description: PostgreSQL de service-resourcesdynamic. Le port ne répond pas deux fois de suite.
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_GAME}'
+        - tag: scope
+          value: availability
+    - uuid: 6c8461f135064b7f988f81628410558f
+      name: 'service-persistence (WebSocket): TCP 9100'
+      type: SIMPLE
+      key: net.tcp.service[tcp,service-persistence.{$K8S_NS}.svc,9100]
+      delay: 1m
+      history: 7d
+      description: Port WebSocket de service-persistence (pas de route de santé HTTP).
+      tags:
+      - tag: component
+        value: game
+      triggers:
+      - uuid: 802c4a80692b45628ba013f966b89a9f
+        expression: count(/DyingStar game services internal/net.tcp.service[tcp,service-persistence.{$K8S_NS}.svc,9100],#2,"eq",0)=2 or nodata(/DyingStar game services internal/net.tcp.service[tcp,service-persistence.{$K8S_NS}.svc,9100],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/net.tcp.service[tcp,service-persistence.{$K8S_NS}.svc,9100])=1
+        name: '{HOST.NAME}: service-persistence (WebSocket): TCP 9100 down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: HIGH
+        description: Port WebSocket de service-persistence (pas de route de santé HTTP). Le port ne répond pas deux fois de suite.
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_GAME}'
+        - tag: scope
+          value: availability
+    - uuid: 799108c52ef64b6eb4e38073683b3ba4
+      name: 'service-persistence (HTTP): TCP 3001'
+      type: SIMPLE
+      key: net.tcp.service[tcp,service-persistence.{$K8S_NS}.svc,3001]
+      delay: 1m
+      history: 7d
+      description: Port HTTP de service-persistence.
+      tags:
+      - tag: component
+        value: game
+      triggers:
+      - uuid: 81a12201d9474b7e8b8efd02289ee96e
+        expression: count(/DyingStar game services internal/net.tcp.service[tcp,service-persistence.{$K8S_NS}.svc,3001],#2,"eq",0)=2 or nodata(/DyingStar game services internal/net.tcp.service[tcp,service-persistence.{$K8S_NS}.svc,3001],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/net.tcp.service[tcp,service-persistence.{$K8S_NS}.svc,3001])=1
+        name: '{HOST.NAME}: service-persistence (HTTP): TCP 3001 down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: HIGH
+        description: Port HTTP de service-persistence. Le port ne répond pas deux fois de suite.
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_GAME}'
+        - tag: scope
+          value: availability
+    - uuid: b5e057c976ea401d831d39e554d0411d
+      name: 'service-persistence ScyllaDB: TCP 9042'
+      type: SIMPLE
+      key: net.tcp.service[tcp,service-persistence-scylladb.{$K8S_NS}.svc,9042]
+      delay: 1m
+      history: 7d
+      description: ScyllaDB (CQL) de service-persistence.
+      tags:
+      - tag: component
+        value: game
+      triggers:
+      - uuid: 795f38669015405d95e2331bcb9d32c3
+        expression: count(/DyingStar game services internal/net.tcp.service[tcp,service-persistence-scylladb.{$K8S_NS}.svc,9042],#2,"eq",0)=2 or nodata(/DyingStar game services internal/net.tcp.service[tcp,service-persistence-scylladb.{$K8S_NS}.svc,9042],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/net.tcp.service[tcp,service-persistence-scylladb.{$K8S_NS}.svc,9042])=1
+        name: '{HOST.NAME}: service-persistence ScyllaDB: TCP 9042 down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: HIGH
+        description: ScyllaDB (CQL) de service-persistence. Le port ne répond pas deux fois de suite.
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_GAME}'
+        - tag: scope
+          value: availability
+    - uuid: 9f03ccc228914b72be97f355c12cfb1a
+      name: 'LiveKit Redis: TCP 6379'
+      type: SIMPLE
+      key: net.tcp.service[tcp,livekit-redis.{$K8S_NS}.svc,6379]
+      delay: 1m
+      history: 7d
+      description: Redis de LiveKit.
+      tags:
+      - tag: component
+        value: voice
+      triggers:
+      - uuid: 1c424de5272a44ec93095b285949db27
+        expression: count(/DyingStar game services internal/net.tcp.service[tcp,livekit-redis.{$K8S_NS}.svc,6379],#2,"eq",0)=2 or nodata(/DyingStar game services internal/net.tcp.service[tcp,livekit-redis.{$K8S_NS}.svc,6379],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/net.tcp.service[tcp,livekit-redis.{$K8S_NS}.svc,6379])=1
+        name: '{HOST.NAME}: LiveKit Redis: TCP 6379 down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: HIGH
+        description: Redis de LiveKit. Le port ne répond pas deux fois de suite.
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_VOICE}'
+        - tag: scope
+          value: availability
+    - uuid: f22c2d8a4fbc42cb9f32cf87e5de276d
+      name: 'Text chat Mosquitto (MQTT): TCP 1883'
+      type: SIMPLE
+      key: net.tcp.service[tcp,textchat-mosquitto.{$K8S_NS}.svc,1883]
+      delay: 1m
+      history: 7d
+      description: Broker MQTT du chat texte.
+      tags:
+      - tag: component
+        value: chat
+      triggers:
+      - uuid: cd8887a342be44848049a701cf1676a9
+        expression: count(/DyingStar game services internal/net.tcp.service[tcp,textchat-mosquitto.{$K8S_NS}.svc,1883],#2,"eq",0)=2 or nodata(/DyingStar game services internal/net.tcp.service[tcp,textchat-mosquitto.{$K8S_NS}.svc,1883],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/net.tcp.service[tcp,textchat-mosquitto.{$K8S_NS}.svc,1883])=1
+        name: '{HOST.NAME}: Text chat Mosquitto (MQTT): TCP 1883 down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: HIGH
+        description: Broker MQTT du chat texte. Le port ne répond pas deux fois de suite.
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_CHAT}'
+        - tag: scope
+          value: availability
+    macros:
+    - macro: '{$K8S_NS}'
+      value: dyingstar-preprod
+      description: Namespace Kubernetes des services (dyingstar-preprod ou dyingstar-prod).
+    - macro: '{$CACHET_GAME}'
+      value: ''
+      description: Id du composant Cachet « Serveur de jeu ». Vide = pas de mise à jour Cachet. Rempli par apply-status.py.
+    - macro: '{$CACHET_SERVICES}'
+      value: ''
+      description: Id du composant Cachet « Services de jeu ». Vide = pas de mise à jour Cachet. Rempli par apply-status.py.
+    - macro: '{$CACHET_VOICE}'
+      value: ''
+      description: Id du composant Cachet « Chat vocal ». Vide = pas de mise à jour Cachet. Rempli par apply-status.py.
+    - macro: '{$CACHET_CHAT}'
+      value: ''
+      description: Id du composant Cachet « Chat texte ». Vide = pas de mise à jour Cachet. Rempli par apply-status.py.
+    - macro: '{$CACHET_ADMIN}'
+      value: ''
+      description: Id du composant Cachet « Administration ». Vide = pas de mise à jour Cachet. Rempli par apply-status.py.
+  triggers:
+  - uuid: 31941f2c79494d5eae1e81626907634e
+    expression: count(/DyingStar game public endpoints/services.public[economie],#2,"ne","ok")=2 and count(/DyingStar game public endpoints/services.public[inventory],#2,"ne","ok")=2 and count(/DyingStar
+      game public endpoints/services.public[market],#2,"ne","ok")=2 and count(/DyingStar game public endpoints/services.public[mission],#2,"ne","ok")=2 and count(/DyingStar game public endpoints/services.public[social],#2,"ne","ok")=2
+      and count(/DyingStar game public endpoints/services.public[universesimulator],#2,"ne","ok")=2
+    name: '{HOST.NAME}: no public game API answers'
+    manual_close: 'YES'
+    priority: HIGH
+    description: 'Toutes les API publiques échouent : la route des API, Traefik, le DNS ou le certificat est en panne.'
+    tags:
+    - tag: cachet_component
+      value: '{$CACHET_SERVICES}'
+    - tag: scope
+      value: availability

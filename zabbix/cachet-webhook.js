@@ -2,9 +2,10 @@
 // de la page de statut Cachet 3 (status.dyingstar-game.com).
 //
 // Il est déclenché par l'action « Cachet status page » sur chaque événement de
-// trigger qui porte le tag `cachet_component=<id>` (hérité du tag de l'hôte) :
-// problème, résolution ou mise à jour (fermeture manuelle, changement de
-// sévérité).
+// trigger qui porte le tag `cachet_component=<id>` (tag de l'hôte, ou tag du
+// trigger dont la valeur est une macro {$CACHET_*} de l'hôte) : problème,
+// résolution ou mise à jour (fermeture manuelle, changement de sévérité).
+// Un tag vide (macro {$CACHET_*} non renseignée sur l'hôte) est ignoré.
 //
 // Le statut n'est PAS déduit de l'événement reçu. Le webhook relit à chaque fois
 // les problèmes encore ouverts qui portent ce tag, avec l'API Zabbix et le jeton
@@ -15,7 +16,7 @@
 //     qu'un autre problème reste ouvert.
 // Voir zabbix/README.md.
 //
-// Paramètres (définis par zabbix/apply-keycloak-status.py, jamais dans le dépôt
+// Paramètres (définis par zabbix/apply-status.py, jamais dans le dépôt
 // pour les jetons) :
 //   cachet_url     https://status.dyingstar-game.com
 //   cachet_token   jeton d'API Cachet, capacité components.manage
@@ -79,6 +80,11 @@ function cachetStatus(severity) {
 
 try {
     var params = JSON.parse(value);
+    // Hôte lié à un template de jeu sans macro {$CACHET_*} : pas de composant Cachet.
+    if (typeof params.component_id === 'string' && params.component_id.trim() === '') {
+        Zabbix.log(4, '[Cachet webhook] empty component_id, skipped');
+        return 'skipped: no Cachet component';
+    }
     ['cachet_url', 'cachet_token', 'zabbix_url', 'zabbix_token', 'component_id'].forEach(function (key) {
         if (typeof params[key] !== 'string' || params[key].trim() === '' || params[key].indexOf('{') === 0) {
             throw 'Missing or unresolved parameter "' + key + '"';
