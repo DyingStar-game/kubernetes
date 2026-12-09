@@ -178,10 +178,12 @@ sync with each service's `src/middleware/auth.ts` `SERVICE_ROLES`.
 > treasury), `inventory:read` + `inventory:hold` + `inventory:transfer` + `inventory:credit`
 > (warehouse stocks) and `inventory:poi:manage` (warehouse POIs, created the first time a
 > mission points at them) on `inventory-api`, `social:politics:read` + `social:politics:write`
-> (political hierarchy) and `social:notify:write` (notifying the players it pays) on
-> `social-api`, and `economie:wallet:ensure` + `economie:politics:read` +
-> `economie:politics:manage` + `economie:money:issue` (treasury, minting) and
-> `economie:wallet:credit` (paying a player) on `economie-api`.
+> (political hierarchy), `social:notify:write` (notifying the players it pays) and
+> `social:standing:write` (the unpaid part of a damage fine) on `social-api`, and
+> `economie:wallet:ensure` + `economie:politics:read` + `economie:politics:manage` +
+> `economie:money:issue` (treasury, minting), `economie:wallet:credit` (paying a player) and
+> `economie:wallet:read` + `economie:wallet:debit` (fining the player who damaged an object,
+> ADR 0022) on `economie-api`.
 > Its client carries those four audiences — and never `universesimulator-api`, which
 > `svc-game` (`usim:read`, `usim:deliver`), `svc-admin` and `svc-npc` (`usim:read`) carry.
 >
