@@ -493,10 +493,12 @@ def promotion_diff(name, apps_now, apps_next, tree_now, tree_next, tmp):
 # ─── Rapport ─────────────────────────────────────────────────────────────────
 
 def git_log(trees, a, b):
+    """Commits de `b` absents de `a`. Une branche lue dans l'arbre de travail est
+    prise à HEAD (en CI : le commit de merge de la PR)."""
     try:
-        _, x = trees.resolve(a)
-        _, y = trees.resolve(b)
-        if x == y or WORKTREE in (x, y):
+        x, y = (sha if sha != WORKTREE else run(["git", "rev-parse", "HEAD"], ROOT).strip()
+                for _, sha in (trees.resolve(a), trees.resolve(b)))
+        if x == y:
             return []
         return run(["git", "log", "--oneline", "--no-merges", f"{x}..{y}"], ROOT).splitlines()
     except Error:
