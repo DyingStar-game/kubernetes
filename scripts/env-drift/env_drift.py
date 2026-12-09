@@ -2,10 +2,12 @@
 """Rapport d'écarts preprod → prod.
 
 Rend chaque Application Argo CD des deux environnements (argocd/preprod/**,
-argocd/prod/**) à la révision qu'elle suit réellement (preprod : `develop`,
-prod : `main`), applique les écarts déclarés dans rules.yaml et liste ce qui
-reste : ce sont les modifications pas encore reportées en prod (ou les écarts
-voulus qui n'ont pas encore été déclarés).
+argocd/prod/**) telle qu'elle sera une fois `develop` promue dans `main`, applique
+les écarts déclarés dans rules.yaml et liste ce qui reste : ce sont les
+modifications pas encore reportées en prod (ou les écarts voulus qui n'ont pas
+encore été déclarés). Une modification commune faite dans `develop` n'est donc
+pas un écart : elle est listée à part, dans ce que la promotion changera en prod
+(la prod rendue depuis `main`, comparée à la prod rendue depuis `develop`).
 
     python3 -I scripts/env-drift/env_drift.py                  # rapport Markdown sur stdout
     python3 -I scripts/env-drift/env_drift.py --override develop=WORKTREE
@@ -52,11 +54,11 @@ def run(cmd, cwd=None, inp=None):
 class Trees:
     """Extrait le dépôt à une révision donnée (branche, tag, sha)."""
 
-    def __init__(self, overrides, tmp):
+    def __init__(self, overrides, tmp, cache=None, notes=None):
         self.overrides = overrides
         self.tmp = tmp
-        self.cache = {}
-        self.notes = []
+        self.cache = {} if cache is None else cache  # partagé entre les vues : sha → dossier
+        self.notes = [] if notes is None else notes
 
     def default_branch(self):
         try:
@@ -195,7 +197,19 @@ def read_directory(path, recurse):
     return "\n---\n".join(out)
 
 
+RENDERED = {}
+
+
 def render_app(name, app, trees, tmp, release_name=None):
+    """Comme _render_app, mais ne rend qu'une fois une même Application aux mêmes révisions."""
+    revs = tuple(trees.resolve(s.get("targetRevision")) for s in app["sources"] if OUR_REPO.search(s["repoURL"]))
+    key = (name, release_name, json.dumps(app["sources"], sort_keys=True), app["namespace"], revs)
+    if key not in RENDERED:
+        RENDERED[key] = _render_app(name, app, trees, tmp, release_name)
+    return RENDERED[key]
+
+
+def _render_app(name, app, trees, tmp, release_name=None):
     """→ (texte YAML rendu, versions {libellé: valeur}).
 
     release_name : nom de release Helm par défaut (sinon le nom de l'Application,
@@ -459,17 +473,40 @@ def compare(name_pre, name_prod, apps, rules, trees, tmp):
     return {"undeclared": undeclared, "declared": declared, "todo": todo, "versions": versions}
 
 
+def promotion_diff(name, apps_now, apps_next, tree_now, tree_next, tmp):
+    """Ce que la promotion changera en prod : prod rendue depuis `main` → depuis `develop`."""
+    now_text = render_app(name, apps_now[name], tree_now, tmp)[0] if name in apps_now else ""
+    next_text = render_app(name, apps_next[name], tree_next, tmp)[0] if name in apps_next else ""
+    now = parse(now_text, apps_now.get(name, apps_next.get(name))["namespace"])
+    nxt = parse(next_text, apps_next.get(name, apps_now.get(name))["namespace"])
+    out = []
+    for res in sorted(set(now) | set(nxt)):
+        a, b = now.get(res), nxt.get(res)
+        if a is None or b is None:
+            out.append({"resource": res, "path": "(ressource)", "now": "présente" if a else None,
+                        "next": "présente" if b else None})
+            continue
+        out += [{"resource": res, "path": p, "now": va, "next": vb} for p, va, vb in deep_diff(a, b)]
+    return out
+
+
 # ─── Rapport ─────────────────────────────────────────────────────────────────
 
-def pending_promotion(trees):
+def git_log(trees, a, b):
+    """Commits de `b` absents de `a`. Une branche lue dans l'arbre de travail est
+    prise à HEAD (en CI : le commit de merge de la PR)."""
     try:
-        _, dev = trees.resolve("develop")
-        _, main = trees.resolve("main")
-        if dev == main or dev == WORKTREE:
+        x, y = (sha if sha != WORKTREE else run(["git", "rev-parse", "HEAD"], ROOT).strip()
+                for _, sha in (trees.resolve(a), trees.resolve(b)))
+        if x == y:
             return []
-        return run(["git", "log", "--oneline", "--no-merges", f"{main}..{dev}"], ROOT).splitlines()
+        return run(["git", "log", "--oneline", "--no-merges", f"{x}..{y}"], ROOT).splitlines()
     except Error:
         return []
+
+
+def pending_promotion(trees):
+    return git_log(trees, "main", "develop")
 
 
 def flat_undeclared(result):
@@ -477,7 +514,7 @@ def flat_undeclared(result):
                   for e in r.get("undeclared", []))
 
 
-def markdown(result, notes, promotion, baseline=None):
+def markdown(result, notes, promotion, promo, baseline=None):
     L = []
     undeclared = {a: r["undeclared"] for a, r in result["apps"].items() if r.get("undeclared")}
     n_und = sum(len(v) for v in undeclared.values())
@@ -487,8 +524,8 @@ def markdown(result, notes, promotion, baseline=None):
         before = set(baseline.get("undeclared", []))
         added, fixed = sorted(now - before), sorted(before - now)
         if added:
-            L.append(f"> ⚠️ **Cette PR ajoute {len(added)} écart(s) non déclaré(s)** : à reporter de l'autre côté, "
-                     "ou à déclarer dans `scripts/env-drift/rules.yaml` s'ils sont voulus.\n")
+            L.append(f"> ⚠️ **Cette PR ajoute {len(added)} écart(s) non déclaré(s)** : à reporter dans "
+                     "l'autre environnement, ou à déclarer dans `scripts/env-drift/rules.yaml` s'ils sont voulus.\n")
             L += [f"> - `{x.replace('|', ' · ')}`" for x in added[:30]]
             L.append("")
         else:
@@ -503,7 +540,9 @@ def markdown(result, notes, promotion, baseline=None):
              f"**{len(result['only']['prod'])}** seulement en prod (non déclarés)")
     n_todo = sum(len(r.get("todo", [])) for r in result["apps"].values())
     L.append(f"- **{n_todo}** écart(s) connu(s) à reporter plus tard (`todo`)")
-    L.append(f"- **{len(promotion)}** commit(s) dans `develop` pas encore dans `main`\n")
+    n_promo = sum(len(v) for v in promo["apps"].values())
+    L.append(f"- **{len(promotion)}** commit(s) dans `develop` pas encore dans `main`"
+             f" ({n_promo} changement(s) en prod à la promotion)\n")
 
     L.append("### 1. Écarts non déclarés\n")
     if not undeclared:
@@ -512,7 +551,7 @@ def markdown(result, notes, promotion, baseline=None):
         L.append(f"<details><summary><b>{app}</b> — {len(entries)} écart(s)</summary>\n")
         L.append("| Ressource | Chemin | preprod | prod |\n|---|---|---|---|")
         for e in entries[:200]:
-            L.append(f"| `{e['resource']}` | `{e['path']}` | {cell(e['preprod'])} | {cell(e['prod'])} |")
+            L.append(f"| `{e['resource']}` | `{e['path']}` | {' | '.join(cells(e['preprod'], e['prod']))} |")
         if len(entries) > 200:
             L.append(f"| … | {len(entries) - 200} de plus | | |")
         L.append("\n</details>\n")
@@ -563,11 +602,31 @@ def markdown(result, notes, promotion, baseline=None):
     L.append("")
 
     L.append("### 6. Promotion en attente (`develop` → `main`)\n")
+    L.append("Ce n'est pas un écart : ces modifications sont dans `develop` et arriveront en prod avec "
+             "la PR « Promotion vers la prod ». Les sections 1 à 5 comparent déjà la prod *après* promotion.\n")
     if promotion:
         L.append("```")
         L += promotion[:100]
         L.append("```")
-    else:
+    if promo["back"]:
+        L.append("\n**Dans `main` mais pas dans `develop`** (correctif de prod à reporter dans `develop`) :\n")
+        L.append("```")
+        L += promo["back"][:100]
+        L.append("```")
+    if promo["apps"]:
+        L.append("\n**Ce que la promotion changera en prod** (rendu de `main` → rendu de `develop`) :\n")
+        for app, entries in sorted(promo["apps"].items()):
+            L.append(f"<details><summary><b>{app}</b> — {len(entries)} changement(s)</summary>\n")
+            L.append("| Ressource | Chemin | prod actuelle | après promotion |\n|---|---|---|---|")
+            for e in entries[:200]:
+                L.append(f"| `{e['resource']}` | `{e['path']}` | {' | '.join(cells(e['now'], e['next']))} |")
+            if len(entries) > 200:
+                L.append(f"| … | {len(entries) - 200} de plus | | |")
+            L.append("\n</details>\n")
+    if promo["errors"]:
+        L.append("**Rendu impossible :**\n")
+        L += [f"- `{a}` : {short(e, 300)}" for a, e in sorted(promo["errors"].items())]
+    if not (promotion or promo["back"] or promo["apps"] or promo["errors"]):
         L.append("Rien à promouvoir.")
     return "\n".join(L) + "\n"
 
@@ -576,6 +635,17 @@ def cell(v):
     if v is None:
         return "—"
     return "`" + short(v).replace("|", "\\|").replace("`", "'") + "`"
+
+
+def cells(a, b):
+    """Deux cellules ; pour deux listes de valeurs simples, seulement ce qui diffère."""
+    simple = (str, int, float, bool)
+    if isinstance(a, list) and isinstance(b, list) and all(isinstance(x, simple) for x in a + b):
+        only_a, only_b = [x for x in a if x not in b], [x for x in b if x not in a]
+        if only_a or only_b:
+            return (cell("−" + ", −".join(map(str, only_a))) if only_a else "—",
+                    cell("+" + ", +".join(map(str, only_b))) if only_b else "—")
+    return cell(a), cell(b)
 
 
 # ─── Programme ───────────────────────────────────────────────────────────────
@@ -592,9 +662,14 @@ def main():
 
     rules = Rules(RULES)
     with tempfile.TemporaryDirectory(prefix="env-drift-") as tmp:
+        # tree : chaque environnement à la révision qu'il suit aujourd'hui.
+        # tree_next : `main` lu comme `develop`, c.-à-d. la prod après promotion.
         tree = Trees(overrides, tmp)
-        trees = {"preprod": tree, "prod": tree}
-        apps = {env: load_apps(tree, env) for env in ENVS}
+        dev = overrides.get("develop") or tree.resolve("develop")[1]
+        tree_next = Trees(dict(overrides, main=dev), tmp, tree.cache, tree.notes)
+        trees = {"preprod": tree, "prod": tree_next}
+        apps = {env: load_apps(trees[env], env) for env in ENVS}
+        apps_prod_now = load_apps(tree, "prod")
         pairs = dict(rules.pairs)
         common, only = [], {"preprod": [], "prod": []}
         declared_only = {"preprod": {}, "prod": {}}
@@ -624,11 +699,22 @@ def main():
             except Error as e:
                 result["apps"][prod] = {"error": str(e)}
         promotion = pending_promotion(tree)
+        promo = {"apps": {}, "errors": {}, "back": git_log(tree, "develop", "main")}
+        for name in sorted(set(apps_prod_now) | set(apps["prod"])):
+            if args.only and name not in args.only:
+                continue
+            try:
+                diff = promotion_diff(name, apps_prod_now, apps["prod"], tree, tree_next, tmp)
+            except Error as e:
+                promo["errors"][name] = str(e)
+                continue
+            if diff:
+                promo["apps"][name] = diff
         baseline = None
         if args.baseline:
             with open(args.baseline) as f:
                 baseline = json.load(f)
-        sys.stdout.write(markdown(result, tree.notes, promotion, baseline))
+        sys.stdout.write(markdown(result, tree.notes, promotion, promo, baseline))
 
     bad = any(r.get("undeclared") or r.get("error") for r in result["apps"].values())
     if args.json:
@@ -637,8 +723,10 @@ def main():
             json.dump({"undeclared": flat_undeclared(result),
                        "errors": sorted(a for a, r in result["apps"].items() if r.get("error")),
                        "only": only, "todo": todo, "promotion": len(promotion),
+                       "promotion_changes": sum(len(v) for v in promo["apps"].values()),
                        # Rien en attente : ni écart, ni todo, ni composant manquant, ni promotion.
-                       "clean": not bad and not todo and not only["preprod"] and not only["prod"] and not promotion},
+                       "clean": not bad and not todo and not only["preprod"] and not only["prod"]
+                                and not promotion and not promo["apps"] and not promo["back"]},
                       f, indent=1)
     return 1 if bad else 0
 
