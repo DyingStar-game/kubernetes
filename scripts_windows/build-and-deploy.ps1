@@ -153,6 +153,9 @@ function Read-DevProjects {
         $hook = ''
         if ($e.ContainsKey('hook')) { $hook = $e['hook'] }
 
+        $target = ''
+        if ($e.ContainsKey('target')) { $target = $e['target'] }
+
         [void]$projects.Add([pscustomobject]@{
             Name          = $e['name']
             Path          = $e['path']
@@ -161,6 +164,7 @@ function Read-DevProjects {
             Image         = $image
             InitContainer = $init
             Hook          = $hook
+            Target        = $target
             Namespace     = $config['namespace']
             Tag           = $config['tag']
         })
@@ -237,6 +241,8 @@ function Invoke-BuildAndDeploy {
             finally { Pop-Location }
         }
 
+        # Etape du Dockerfile a builder (champ `target`) ; defaut : la derniere.
+        if ($Project.Target) { $buildOpts += @('--target', $Project.Target) }
         Write-Step "Build de l'image $imageRef..."
         docker build @buildOpts -t $imageRef -f $dockerfilePath $Project.Path
         Assert-LastExitCode "Le build de l'image $imageRef a echoue"

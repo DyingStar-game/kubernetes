@@ -166,6 +166,7 @@ spec:
                 [svc-chat]="social-api"
                 [svc-universesimulator]="mission-api inventory-api social-api economie-api"
                 [svc-npc]="universesimulator-api"
+                [npc-login]="social-api economie-api inventory-api market-api mission-api"
               )
 
               mpresent=0
@@ -343,6 +344,28 @@ spec:
                 "${KC}" delete "roles/asset-reviewer" -r "${KC_REALM}"
                 echo "asset-reviewer: removed from the players' realm"
               fi
+              # 5b. Client public du studio PNJ du client du cluster (`npc-studio`)
+              # ------------------------------------------------------------------
+              # Le studio du client du cluster (service-npc-cluster-client:9500) fait
+              # se connecter le staff ici (code + PKCE, client public, aucun secret) ;
+              # le client valide le jeton : lecture avec un rôle de modération,
+              # modification avec `admin` / `supervisor`. fullScopeAllowed : les
+              # rôles realm (realm_access) sont dans le jeton. Rejouable.
+              strip_id() { { grep -o '"id" *: *"[^"]*"' || true; } | head -1 | sed 's/.*: *"//; s/"$//'; }
+              sid=$("${KC}" get clients -r "${KC_REALM}" -q "clientId=npc-studio" | strip_id)
+              if [ -z "${sid}" ]; then
+                "${KC}" create clients -r "${KC_REALM}" -s clientId=npc-studio -s publicClient=true >/dev/null
+                sid=$("${KC}" get clients -r "${KC_REALM}" -q "clientId=npc-studio" | strip_id)
+                echo "npc-studio: created"
+              fi
+              "${KC}" update "clients/${sid}" -r "${KC_REALM}" \
+                -s name="Studio PNJ (client du cluster)" \
+                -s publicClient=true -s standardFlowEnabled=true -s implicitFlowEnabled=false \
+                -s directAccessGrantsEnabled=false -s serviceAccountsEnabled=false -s fullScopeAllowed=true \
+                -s "redirectUris=${NPC_STUDIO_REDIRECTS}" -s "webOrigins=${NPC_STUDIO_ORIGINS}" \
+                -s 'attributes."pkce.code.challenge.method"=S256' \
+                -s "attributes.\"post.logout.redirect.uris\"=${NPC_STUDIO_POST_LOGOUT}"
+              echo "npc-studio: attributes set"
 
               # ------------------------------------------------------------------
               # 6. Groupe `npcs` et son rôle realm `npc`
@@ -667,6 +690,13 @@ spec:
               value: "dyingstar"
             # Miroir de `post.logout.redirect.uris` du client `dyingstar-admin`
             # dans 04-realm-import.yaml (séparateur `##`).
+            # Client public `npc-studio` (section 5b) : le studio du client du cluster.
+            - name: NPC_STUDIO_REDIRECTS
+              value: '["http://localhost:9500/*","http://127.0.0.1:9500/*"]'
+            - name: NPC_STUDIO_ORIGINS
+              value: '["http://localhost:9500","http://127.0.0.1:9500"]'
+            - name: NPC_STUDIO_POST_LOGOUT
+              value: "http://localhost:9500/##http://127.0.0.1:9500/"
             - name: PANEL_POST_LOGOUT_URIS
               value: "https://{{ include "keycloak-managed.adminHost" . }}/"
             - name: KEYCLOAK_ADMIN

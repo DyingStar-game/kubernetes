@@ -76,21 +76,29 @@ fi
 echo "--- Starting cluster (k3d: $K3D_CLUSTER) ---"
 # k3d (k3s dans Docker) : demarrage ~15 s, pas de VM. Traefik est deploye par ArgoCD
 # (argocd/dev/infra/core/traefik-app.yaml) : on desactive celui embarque par k3s.
-# Les ports 80/443/8443 (telepresence) et 30101 (horizon, UDP/QUIC) sont publies sur
+# Les ports 80/443/8443 (telepresence), 30101 (horizon, UDP/QUIC) et 30102 (gateway PNJ,
+# UDP/WebTransport) sont publies sur
 # localhost : ni tunnel ni sudo, /etc/hosts pointe sur 127.0.0.1.
 # Le depot est monte dans chaque noeud sur /mnt/local-repo.git : la source ArgoCD
 # file:///mnt/local-repo.git y est lue telle quelle (aucun push, aucun serveur git).
 # La taille du cluster est celle de Docker (Docker Desktop : Settings > Resources).
 if k3d cluster list "$K3D_CLUSTER" > /dev/null 2>&1; then
     k3d cluster start "$K3D_CLUSTER" || true
+    # Un cluster cree avant la gateway PNJ : son port WebTransport est ajoute (le
+    # loadbalancer est recree, pas le cluster).
+    if ! docker port "k3d-$K3D_CLUSTER-serverlb" 2>/dev/null | grep -q '^30102/udp'; then
+        k3d cluster edit "$K3D_CLUSTER" --port-add "30102:30102/udp@loadbalancer" \
+            || echo "ATTENTION : port 30102/udp (gateway PNJ) non publie ; les clients PNJ passeront par ws://npc.dyingstar.local." >&2
+    fi
 else
     k3d cluster create "$K3D_CLUSTER" \
         --agents 0 --wait \
         --volume "$PWD:/mnt/local-repo.git@all" \
         -p "80:80@loadbalancer" -p "443:443@loadbalancer" \
         -p "8443:8443@loadbalancer" -p "30101:30101/udp@loadbalancer" \
+        -p "30102:30102/udp@loadbalancer" \
         --k3s-arg "--disable=traefik@server:*" \
-        || { echo "ERREUR : creation du cluster k3d impossible (port 80/443/8443/30101 deja pris ? voir : docker ps)." >&2; exit 1; }
+        || { echo "ERREUR : creation du cluster k3d impossible (port 80/443/8443/30101/30102 deja pris ? voir : docker ps)." >&2; exit 1; }
 fi
 kubectl config use-context "k3d-$K3D_CLUSTER"
 tick "cluster k3d pret"
@@ -105,6 +113,11 @@ provisioner: rancher.io/local-path
 volumeBindingMode: WaitForFirstConsumer
 reclaimPolicy: Delete
 EOF
+# Les pods resolvent *.dyingstar.local vers Traefik (issuer Keycloak, cf. le fichier).
+# CoreDNS ne relit pas un import apparu apres son demarrage : on le redemarre si ca change.
+if kubectl apply -f k3d/coredns-custom.yaml | grep -qv unchanged; then
+    kubectl -n kube-system rollout restart deploy coredns > /dev/null
+fi
 
 # Garde-fou : sans API joignable, tout ce qui suit echoue en cascade (helm, kubectl, attente
 # infinie de Traefik). On s'arrete ici avec un message clair.
