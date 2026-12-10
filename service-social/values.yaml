@@ -277,6 +277,11 @@ valkey:
   # Off by default: an empty VALKEY_URL disables the cache (the API falls back
   # to database-only, legacy behaviour). Each environment enables it.
   enabled: false
+  # Prometheus exporter as a second container of the Valkey pod (connections, memory, commands, keyspace, evictions).
+  # Off by default: it is one more container; enabled where the observability stack runs.
+  metrics:
+    enabled: false
+    image: "docker.io/oliver006/redis_exporter:v1.69.0"
   image:
     registry: docker.io
     repository: valkey/valkey
