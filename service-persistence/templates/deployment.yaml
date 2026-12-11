@@ -11,6 +11,10 @@ spec:
   selector:
     matchLabels:
       {{- include "service-persistence.selectorLabels" . | nindent 6 }}
+      # Sans ce label, le sélecteur attrape aussi le pod ScyllaDB du même chart, qui porte les mêmes
+      # name/instance. Le sélecteur d'un Deployment est immuable : le changer impose de recréer le
+      # Deployment (procédure dans la PR qui l'a ajouté).
+      app.kubernetes.io/component: server
   template:
     metadata:
       {{- with .Values.podAnnotations }}
@@ -19,6 +23,7 @@ spec:
       {{- end }}
       labels:
         {{- include "service-persistence.labels" . | nindent 8 }}
+        app.kubernetes.io/component: server
         {{- with .Values.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
