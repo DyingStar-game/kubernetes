@@ -15,17 +15,21 @@ What it sets up (see zabbix/README.md):
      from `rename_from` if needed, ordered inside their group).
   2. Zabbix: the templates of TEMPLATE_FILES (configuration.import).
   3. Zabbix: the hosts of HOSTS, with their templates, tags and macros. The
-     {$CACHET_*} macros get the Cachet component ids resolved in step 1. Host
-     macros that the script does not manage are left alone.
+     {$CACHET_*} macros get the Cachet component ids resolved in step 1. The
+     secret macros (`secret_macros`) are read from a Kubernetes Secret with
+     kubectl, never written anywhere else. Host macros that the script does not
+     manage are left alone.
   4. Zabbix: the read-only "cachet-bot" user (read on the DyingStar host group)
      and its API token, used by the webhook to read the open problems.
   5. Zabbix: the "Cachet" webhook media type.
   6. Zabbix: the "Cachet status page" action (trigger events tagged
      cachet_component: problem, recovery, update).
 """
+import base64
 import json
 import os
 import secrets
+import subprocess
 import sys
 import urllib.error
 import urllib.request
@@ -72,6 +76,8 @@ TEMPLATE_FILES = [
 #   host_component  Cachet component put in the host tag cachet_component
 #                   (Keycloak: all triggers of the host feed one component)
 #   cachet_macros   {$CACHET_*} macro -> Cachet component (per-trigger tags)
+#   secret_macros   macro -> (kube-context, namespace, Secret, key): set as a
+#                   Zabbix secret macro from the cluster (kubectl)
 HOSTS = [
     {
         "host": "keycloak-prod",
@@ -118,6 +124,10 @@ HOSTS = [
         "macros": {
             "{$HORIZON_METRICS_URL}": "http://service-monitoring.dyingstar-preprod.svc:9300/metrics",
             "{$K8S_NS}": "dyingstar-preprod",
+        },
+        "secret_macros": {
+            # The cluster NPC client's API token (its /api/status).
+            "{$NPC_CLIENT_TOKEN}": ("dyingstar", "dyingstar-preprod", "service-npc-cluster-client-api", "token"),
         },
         "cachet_macros": {
             "{$CACHET_GAME}": "preprod.game",
@@ -277,6 +287,7 @@ def ensure_host(z, spec, groupid, templateids, components):
     for macro, key in spec.get("cachet_macros", {}).items():
         macros[macro] = str(components[key])
     ensure_macros(z, hostid, macros)
+    ensure_secret_macros(z, hostid, spec.get("secret_macros", {}))
     return hostid
 
 
@@ -290,6 +301,41 @@ def ensure_macros(z, hostid, macros):
             z("usermacro.create", {"hostid": hostid, "macro": macro, "value": value})
         elif current["value"] != value or current["type"] != "0":
             z("usermacro.update", {"hostmacroid": current["hostmacroid"], "value": value, "type": 0})
+
+
+def kube_secret(context, namespace, name, key):
+    """One key of a Kubernetes Secret, or None (with a warning) if it is missing."""
+    try:
+        out = subprocess.run(
+            ["kubectl", "--context", context, "-n", namespace, "get", "secret", name,
+             "-o", f"jsonpath={{.data.{key}}}"],
+            capture_output=True, text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError) as e:
+        print(f"  warning: secret {namespace}/{name} unreadable ({getattr(e, 'stderr', e)!s})".rstrip())
+        return None
+    if not out:
+        print(f"  warning: secret {namespace}/{name} has no key {key!r}")
+        return None
+    return base64.b64decode(out).decode()
+
+
+def ensure_secret_macros(z, hostid, refs):
+    """Secret host macros (type 1) from Kubernetes Secrets. Zabbix never returns
+    their value, so they are rewritten on every run (a rotated Secret is picked up)."""
+    if not refs:
+        return
+    existing = {m["macro"]: m for m in z("usermacro.get", {
+        "output": ["hostmacroid", "macro"], "hostids": [hostid]})}
+    for macro, ref in refs.items():
+        value = kube_secret(*ref)
+        if value is None:
+            print(f"  zabbix: {macro} left as is")
+            continue
+        current = existing.get(macro)
+        if current is None:
+            z("usermacro.create", {"hostid": hostid, "macro": macro, "value": value, "type": 1})
+        else:
+            z("usermacro.update", {"hostmacroid": current["hostmacroid"], "value": value, "type": 1})
 
 
 def ensure_mediatype(z, cachet_token, bot_token):
