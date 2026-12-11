@@ -33,7 +33,13 @@ serviceAccount:
 
 # This is for setting Kubernetes Annotations to a Pod.
 # For more information checkout: https://kubernetes.io/docs/concepts/overview/working-with-objects/annotations/
-podAnnotations: {}
+# Métriques Prometheus (HTTP par route, runtime Node.js) sur un port à part, jamais exposé par l'ingress : voir
+# services/<service>/src/lib/metrics.ts. Collectées par le job `kubernetes-pods`. À fusionner APRÈS la version du service
+# qui expose /metrics, sinon la cible apparaît en erreur.
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "9464"
+
 # This is for setting Kubernetes Labels to a Pod.
 # For more information checkout: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/
 podLabels: {}
@@ -277,6 +283,11 @@ valkey:
   # Off by default: an empty VALKEY_URL disables the cache (the API falls back
   # to database-only, legacy behaviour). Each environment enables it.
   enabled: false
+  # Prometheus exporter as a second container of the Valkey pod (connections, memory, commands, keyspace, evictions).
+  # Off by default: it is one more container; enabled where the observability stack runs.
+  metrics:
+    enabled: false
+    image: "docker.io/oliver006/redis_exporter:v1.69.0"
   image:
     registry: docker.io
     repository: valkey/valkey

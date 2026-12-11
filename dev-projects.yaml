@@ -8,6 +8,8 @@
 #   image          (optionnel) nom de l'image locale buildée — défaut : `name`
 #   initContainer  (optionnel) si présent, on patche cet init container du Deployment
 #                  au lieu du container principal
+#   target         (optionnel) étape du Dockerfile à builder (docker build --target),
+#                  quand un même Dockerfile produit plusieurs images — défaut : la dernière
 #   hook           (optionnel) nom d'un script scripts_linux/hooks/<hook>.sh
 #                  (scripts_windows/hooks/<hook>.ps1) appelé avec `prepare` avant le
 #                  docker build et `cleanup` après — reproduit les traitements que
@@ -95,11 +97,22 @@ projects:
     dockerfile: docker/Dockerfile
     deployment: service-universesimulator
 
-  # Service des PNJ (chart service-npc) : comptes Keycloak du groupe `npcs`.
+  # PNJ (chart service-npc) : un seul Dockerfile, deux images.
+  #   npc         la gateway PNJ (service : comptes Keycloak, jetons, modération)
+  #   npc-client  le client PNJ du cluster (joue les PNJ du projet, son API pour
+  #               l'adminpanel) — Deployment service-npc-cluster-client, présent
+  #               quand clusterClient.enabled (values-dev)
   - name: npc
     path: ../services/npc
     dockerfile: docker/Dockerfile
+    target: runtime
     deployment: service-npc
+
+  - name: npc-client
+    path: ../services/npc
+    dockerfile: docker/Dockerfile
+    target: client
+    deployment: service-npc-cluster-client
 
   # Panneau d'admin : image unique (BFF + SPA), contexte = racine du dépôt.
   - name: dyingstar-admin

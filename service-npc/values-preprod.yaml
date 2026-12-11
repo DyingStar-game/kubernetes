@@ -74,3 +74,50 @@ npcLogin:
 passwordKey:
   secretName: "service-npc-password-key"
   create: false
+
+# The cluster client: plays the NPCs no player's client holds — all those the
+# service of `develop` played, taken over at the merge (their roles, shifts and
+# places, once: services npc/src/client/legacy.rs). Its key, its API token and its
+# database password are created out of band in `dyingstar-preprod` before sync:
+#   - `service-npc-cluster-key`      key `key`  (npcgw_ then 32+ random characters)
+#   - `service-npc-cluster-client-api` key `token` (16+ characters; for machines: the admin panel no longer calls the client, it links to its studio)
+#   - `npc-db-client-auth`           basic-auth `npc_client` / hex password
+clusterClient:
+  enabled: true
+  image:
+    tag: "develop"
+    pullPolicy: Always
+  existingSecret: service-npc-cluster-key
+  api:
+    existingSecret: service-npc-cluster-client-api
+  store:
+    postgres:
+      enabled: true
+  persistence:
+    enabled: false
+
+# The gateway, for NPC clients outside the cluster (the studio of a developer's
+# machine): the same key as for the cluster client, sent on this connection, hence TLS.
+#   - WebSocket: wss://services-preprod.dyingstar-game.space/gateway/control, through
+#     the `service` listener of the Traefik gateway (TLS already terminated there;
+#     the route only takes that exact path, the rest of the host belongs to the games'
+#     APIs).
+#   - WebTransport (UDP): https://services-preprod.dyingstar-game.space:30102/gateway/control,
+#     terminated by the service, like Horizon's 30101. The UDP port 30102 must be
+#     forwarded to the nodes by the home router, as 30101 is.
+gateway:
+  httpRoute:
+    enabled: true
+    parentRefs:
+      - name: traefik-gateway
+        namespace: traefik
+        sectionName: service
+    hostnames:
+      - services-preprod.dyingstar-game.space
+  webTransport:
+    enabled: true
+    nodePort: 30102
+    certificate:
+      issuerName: letsencrypt
+      dnsNames:
+        - services-preprod.dyingstar-game.space

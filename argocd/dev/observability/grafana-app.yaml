@@ -15,6 +15,9 @@ spec:
     - repoURL: 'file:///mnt/local-repo.git'
       targetRevision: HEAD
       ref: values
+    - repoURL: 'file:///mnt/local-repo.git'
+      targetRevision: HEAD
+      path: grafana/dashboards
   destination:
     server: 'https://kubernetes.default.svc'
     namespace: grafana

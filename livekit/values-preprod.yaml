@@ -52,6 +52,9 @@ service:
   rtcUdpNodePort: "30882"
 
 livekit:
+  # Métriques de LiveKit (salles, participants, pistes, pertes de paquets) sur prometheus_port 6789, collectées par ses annotations.
+  metrics:
+    enabled: true
   existingKeysSecret: livekit-keys
   logLevel: info
   turn:
@@ -63,6 +66,8 @@ livekit:
     # tlsSecretName: livekit-turn-tls
 
 redis:
+  metrics:
+    enabled: true
   enabled: true
   auth:
     existingSecret: livekit-redis
@@ -86,3 +91,8 @@ httpRoute:
         - path:
             type: PathPrefix
             value: /
+
+# Collecté par le job `kubernetes-pods` de Prometheus (annotations prometheus.io/*, chemin /metrics).
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "6789"
