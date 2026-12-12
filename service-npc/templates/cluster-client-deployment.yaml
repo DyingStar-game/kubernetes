@@ -83,6 +83,8 @@ spec:
             # Embodies universesimulator's notables (see `clusterClient.usim`).
             - name: NPC_USIM_URL
               value: {{ $.Values.universesimulator.url | quote }}
+            - name: NPC_SOCIAL_URL
+              value: {{ $.Values.gameServices.social | quote }}
             - name: NPC_USIM_TOKEN_URL
               value: "{{ $.Values.keycloak.url }}/realms/{{ $.Values.keycloak.realm }}/protocol/openid-connect/token"
             - name: NPC_USIM_CLIENT_ID
