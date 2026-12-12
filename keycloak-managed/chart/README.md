@@ -31,7 +31,7 @@ modèle d'opérateur) et dev-shared (chart Helm [`keycloak/`](../../keycloak),
 | `03-keycloak.yaml` | CR `Keycloak` (image custom, issuer, base CNPG) |
 | `04-realm-import.yaml` | `KeycloakRealmImport` du realm `dyingstar` (37 rôles + `npc`, groupe `npcs`, launcher, clients `svc-*` et `npc-login`) |
 | `05-httproute.yaml` | `HTTPRoute` de l'issuer (listener Traefik `keycloak`, HTTPS) ; `/admin`, `/realms/master` et `/health` filtrés par IP |
-| `06-service-clients.yaml` | `KeycloakOIDCClient` `svc-*` (`svc-game`, `svc-market`, `svc-inventory`, `svc-mission`, `svc-admin`, `svc-economie`, `svc-social`, `svc-chat`, `svc-universesimulator`, `svc-npc`) + `dyingstar-admin` + `npc-login` (direct grant des PNJ), secrets hors bande |
+| `06-service-clients.yaml` | `KeycloakOIDCClient` `svc-*` (`svc-game`, `svc-market`, `svc-inventory`, `svc-mission`, `svc-admin`, `svc-economie`, `svc-social`, `svc-chat`, `svc-universesimulator`, `svc-npc`, `svc-npc-client`) + `dyingstar-admin` + `npc-login` (direct grant des PNJ), secrets hors bande |
 | `07-discord-bootstrap-job.yaml` | Job PostSync : provider Discord via `bootstrap-discord-idp.sh` |
 | `08-role-bootstrap-job.yaml` | Job PostSync idempotent : (re)crée les rôles de capacité du realm, **les mappers d'audience** des clients `svc-*` **et réassigne les rôles de `svc-chat`** à son service account ; socle des comptes PNJ : groupe `npcs`, user profile, client `npc-login`, permission FGAP v2 de `svc-npc` (§ Wipe et `../dev/import/README.md` § NPC accounts) |
 | `10-network-policies.yaml` | NetworkPolicies du serveur et de la base (§ NetworkPolicies) |
@@ -119,7 +119,7 @@ kubectl --context "$CTX" -n "$NS" create secret generic keycloak-discord \
 # 4. Secrets des clients de service (clé `secret`), un par `svc-*`
 # + `dyingstar-admin` : client de connexion du panneau d'admin (flow standard)
 # + `npc-login` : connexion des PNJ (direct grant), lu aussi par service-npc
-for c in svc-game svc-market svc-inventory svc-mission svc-admin svc-economie svc-social svc-chat svc-universesimulator svc-npc dyingstar-admin npc-login; do
+for c in svc-game svc-market svc-inventory svc-mission svc-admin svc-economie svc-social svc-chat svc-universesimulator svc-npc svc-npc-client dyingstar-admin npc-login; do
   kubectl --context "$CTX" -n "$NS" create secret generic "${c}-client-secret" \
     --from-literal=secret="$(openssl rand -hex 32)"
   # Opérateur >= 26.8.0 : un Secret de `auth.secretRef` doit porter ce label.

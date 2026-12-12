@@ -695,6 +695,35 @@ spec:
               included.custom.audience: universesimulator-api
               access.token.claim: "true"
               id.token.claim: "false"
+      # Client du cluster de PNJ (`npc-client`, service-npc) -> universesimulator-api
+      # (incarnation des notables : `usim:read`, `usim:write`) et social-api
+      # (nomination du chef politique d'un village : `social:politics:write`).
+      # Mappers d'audience répliqués dans CLIENT_AUD du job de bootstrap.
+      - clientId: svc-npc-client
+        name: DyingStar npc cluster client (client_credentials)
+        description: Client du cluster de PNJ -> universesimulator-api + social-api.
+        enabled: true
+        protocol: openid-connect
+        publicClient: false
+        standardFlowEnabled: false
+        implicitFlowEnabled: false
+        directAccessGrantsEnabled: false
+        serviceAccountsEnabled: true
+        protocolMappers:
+          - name: universesimulator-api-audience
+            protocol: openid-connect
+            protocolMapper: oidc-audience-mapper
+            config:
+              included.custom.audience: universesimulator-api
+              access.token.claim: "true"
+              id.token.claim: "false"
+          - name: social-api-audience
+            protocol: openid-connect
+            protocolMapper: oidc-audience-mapper
+            config:
+              included.custom.audience: social-api
+              access.token.claim: "true"
+              id.token.claim: "false"
       # Connexion des PNJ (direct grant login + mot de passe, opéré par
       # svc-npc). Le secret est porté par la CR `npc-login` de
       # 06-service-clients.yaml. Miroir de la section 8 du job de bootstrap :
