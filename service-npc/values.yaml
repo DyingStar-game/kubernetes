@@ -328,6 +328,8 @@ gameServices:
   market: "http://service-market:3000"
   mission: "http://service-mission:3000"
   weather: "http://service-weather:9400"
+  # Read as a player does (`/api/villages`, `/api/resources`, `/api/prices`): the shortages and prices around a village.
+  universesimulator: "http://service-universesimulator:9600"
 # Planet the NPCs live on (internal name in resourcesDynamic).
 planetInternalName: "tarsis_3"
 
