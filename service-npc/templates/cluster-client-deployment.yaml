@@ -94,6 +94,10 @@ spec:
                   key: secret
             {{- end }}
             {{- end }}
+            {{- if .Values.clusterClient.weatherBody }}
+            - name: LLM_WEATHER_BODY
+              value: {{ .Values.clusterClient.weatherBody | quote }}
+            {{- end }}
             - name: RUST_LOG
               value: {{ .Values.clusterClient.rustLog | quote }}
             {{- if .Values.clusterClient.api.enabled }}

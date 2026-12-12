@@ -90,6 +90,7 @@ gateway:
 # The cluster client plays the project's NPCs (dev key, committed).
 clusterClient:
   enabled: true
+  weatherBody: "SandBox"
   # Embodies universesimulator's notables (DEV secret, same as keycloak-managed/dev/06-service-clients.yaml).
   usim:
     enabled: true
