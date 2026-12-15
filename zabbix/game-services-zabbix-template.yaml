@@ -504,7 +504,7 @@ zabbix_export:
     name: DyingStar game services internal
     description: 'Santé des services de jeu, vue de l''intérieur du cluster (hôte surveillé par le proxy
 
-      in-cluster de l''environnement). Macros d''hôte : {$K8S_NS} et ids des composants Cachet
+      in-cluster de l''environnement). Macros d''hôte : {$K8S_NS}, {$NPC_CLIENT_TOKEN} (secrète) et ids des composants Cachet
 
       ({$CACHET_*}). Voir zabbix/README.md.'
     groups:
@@ -788,6 +788,105 @@ zabbix_export:
           value: '{$CACHET_SERVICES}'
         - tag: scope
           value: availability
+    - uuid: 8572c9f603aa40a093b4890048babc75
+      name: 'npc-client (cluster): status (raw)'
+      type: HTTP_AGENT
+      key: game.npcclient.status.raw
+      delay: 1m
+      history: 1d
+      value_type: TEXT
+      trends: '0'
+      timeout: 10s
+      url: http://service-npc-cluster-client.{$K8S_NS}.svc:9500/api/status
+      status_codes: 200,401,403
+      headers:
+      - name: Authorization
+        value: Bearer {$NPC_CLIENT_TOKEN}
+      description: '/api/status du client PNJ du cluster (le npc-client qui joue les PNJ qu''aucun joueur ne tient), avec le jeton de son API ({$NPC_CLIENT_TOKEN}, macro secrète posée par apply-status.py). 401/403 : corps vide, jeton refusé.'
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: UNREACHABLE
+      tags:
+      - tag: component
+        value: services
+    - uuid: cd515013fe4243cabbfe9d91251b5160
+      name: 'npc-client (cluster): state'
+      type: DEPENDENT
+      key: game.npcclient.state
+      history: 7d
+      value_type: CHAR
+      trends: '0'
+      master_item:
+        key: game.npcclient.status.raw
+      description: 'ok, ou la raison : UNREACHABLE (pod ou Service), UNAUTHORIZED (jeton refusé), BAD_RESPONSE, NOT_CONFIGURED, GATEWAY_UNREACHABLE (service-npc injoignable), NO_NPC_PLAYING.'
+      preprocessing:
+      - type: JAVASCRIPT
+        parameters:
+        - |
+          var v = value.trim();
+          if (v === 'UNREACHABLE') return v;
+          if (v === '') return 'UNAUTHORIZED';
+          var s;
+          try { s = JSON.parse(v); } catch (e) { return 'BAD_RESPONSE'; }
+          if (s.setup) return 'NOT_CONFIGURED';
+          if (!s.gateway || !s.gateway.reachable) return 'GATEWAY_UNREACHABLE';
+          if (!s.npcs || !s.npcs.playing) return 'NO_NPC_PLAYING';
+          return 'ok';
+      tags:
+      - tag: component
+        value: services
+      triggers:
+      - uuid: ef5d7898f44347f8b67a61b93059b990
+        expression: count(/DyingStar game services internal/game.npcclient.state,#3,"ne","ok")=3 or nodata(/DyingStar game services internal/game.npcclient.state,5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/game.npcclient.state)="ok"
+        name: '{HOST.NAME}: npc-client (cluster): NPCs not played'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: AVERAGE
+        description: 'Le client PNJ du cluster ne joue aucun PNJ, ne joint pas la gateway de service-npc, ou ne répond pas. Attendu : ok, trois fois de suite (il lui faut une minute ou deux au démarrage pour déclarer ses PNJ).'
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_SERVICES}'
+        - tag: scope
+          value: availability
+    - uuid: f506aaa7428444c0b8356688816d7c2a
+      name: 'npc-client (cluster): NPCs playing'
+      type: DEPENDENT
+      key: game.npcclient.npcs.playing
+      history: 7d
+      units: NPC
+      master_item:
+        key: game.npcclient.status.raw
+      description: PNJ que le client du cluster joue en ce moment.
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.npcs.playing
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: services
+    - uuid: aad8b161d1bd4d28ae8c9f7cb3883f16
+      name: 'npc-client (cluster): NPCs held'
+      type: DEPENDENT
+      key: game.npcclient.npcs.held
+      history: 7d
+      units: NPC
+      master_item:
+        key: game.npcclient.status.raw
+      description: PNJ que le client du cluster tient (déclarés auprès de la gateway).
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.npcs.held
+        error_handler: DISCARD_VALUE
+      tags:
+      - tag: component
+        value: services
     - uuid: 1d6b08e094194dc58f9dc6fff543c4e1
       name: 'service-weather: health'
       type: HTTP_AGENT
@@ -1323,6 +1422,9 @@ zabbix_export:
     - macro: '{$K8S_NS}'
       value: dyingstar-preprod
       description: Namespace Kubernetes des services (dyingstar-preprod ou dyingstar-prod).
+    - macro: '{$NPC_CLIENT_TOKEN}'
+      value: ''
+      description: Jeton de l'API du client PNJ du cluster (Secret service-npc-cluster-client-api, clé token). Posé en macro secrète d'hôte par apply-status.py, jamais dans git.
     - macro: '{$CACHET_GAME}'
       value: ''
       description: Id du composant Cachet « Serveur de jeu ». Vide = pas de mise à jour Cachet. Rempli par apply-status.py.
