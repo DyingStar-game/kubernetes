@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       chart:
-        description: "Chart to restart (its Deployment in dyingstar-preprod)"
+        description: "Chart to restart (its Deployment in dyingstar-preprod; service-npc-cluster-client: the NPC cluster client of service-npc)"
         required: true
         type: choice
         options:
@@ -19,6 +19,7 @@ on:
           - dyingstar-admin
           - service-universesimulator
           - service-npc
+          - service-npc-cluster-client
           - service-social
           - service-economie
           - service-inventory
@@ -52,7 +53,7 @@ jobs:
       - name: Validate chart name
         run: |
           CHART="${{ steps.inputs.outputs.chart }}"
-          if [[ ! "$CHART" =~ ^(godotserver|horizon|service-resourcesdynamic|keycloak|livekit|service-persistence|dyingstar-admin|service-universesimulator|service-npc|service-social|service-economie|service-inventory|service-market|service-mission|service-monitoring|service-weather)$ ]]; then
+          if [[ ! "$CHART" =~ ^(godotserver|horizon|service-resourcesdynamic|keycloak|livekit|service-persistence|dyingstar-admin|service-universesimulator|service-npc|service-npc-cluster-client|service-social|service-economie|service-inventory|service-market|service-mission|service-monitoring|service-weather)$ ]]; then
             echo "::error::Invalid chart name: $CHART"
             exit 1
           fi

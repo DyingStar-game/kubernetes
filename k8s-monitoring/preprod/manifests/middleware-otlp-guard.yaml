@@ -1,0 +1,33 @@
+# Protège le récepteur OTLP public (voir OBSERVABILITY.md) : un client légitime envoie environ une requête par signal toutes les 5 à 15 s,
+# donc ces plafonds par adresse source ne gênent personne et arrêtent une inondation. Ce sont des compteurs en mémoire : coût négligeable.
+# Derrière un équilibreur, l'adresse source peut être celle de l'équilibreur : voir ipStrategy dans la doc de Traefik.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: otlp-ratelimit
+  namespace: k8s-monitoring
+spec:
+  rateLimit:
+    average: 20
+    period: 1s
+    burst: 100
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: otlp-inflight
+  namespace: k8s-monitoring
+spec:
+  inFlightReq:
+    amount: 64
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: otlp-guard
+  namespace: k8s-monitoring
+spec:
+  chain:
+    middlewares:
+      - name: otlp-ratelimit
+      - name: otlp-inflight

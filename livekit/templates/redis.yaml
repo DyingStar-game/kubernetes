@@ -47,6 +47,11 @@ spec:
       app.kubernetes.io/component: redis
   template:
     metadata:
+      {{- if .Values.redis.metrics.enabled }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9121"
+      {{- end }}
       labels:
         {{- include "livekit.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: redis
@@ -92,6 +97,30 @@ spec:
                 - 'redis-cli -a "$REDIS_PASSWORD" ping | grep -q PONG'
             initialDelaySeconds: 3
             periodSeconds: 5
+        {{- if .Values.redis.metrics.enabled }}
+        # Prometheus exporter: the engine has no metrics endpoint of its own.
+        - name: metrics
+          image: "{{ .Values.redis.metrics.image }}"
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: REDIS_ADDR
+              value: "redis://localhost:6379"
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "livekit.redisSecretName" . }}
+                  key: password
+          ports:
+            - name: metrics
+              containerPort: 9121
+              protocol: TCP
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+        {{- end }}
       volumes:
         - name: data
           {{- if .Values.redis.primary.persistence.enabled }}

@@ -24,6 +24,11 @@ server:
     # https://ingest.dyingstar-game.space:4443/api/v1/write, see
     # k8s-monitoring/preprod/manifests/ingest-prod.yaml).
     - web.enable-remote-write-receiver
+    # Application metrics of the clients and services, on /api/v1/otlp.
+    - web.enable-otlp-receiver
+    # Clients send their histograms as deltas: Prometheus sums them into cumulative series, one per
+    # combination of bounded labels (all the players of one machine class accumulate together).
+    - enable-feature=otlp-deltatocumulative
   tsdb:
     # Alloy keeps up to 8h of samples in its WAL while the link to the house
     # is down; accept them when they arrive late instead of dropping them.
@@ -35,3 +40,69 @@ server:
     limits:
       cpu: "500m"
       memory: "1Gi"
+
+# Attributs de ressource OTLP promus en labels : UNIQUEMENT des valeurs bornées (voir Obs.machine_attributes côté jeu).
+# Tout le reste (modèle de GPU, pilote, session...) reste dans target_info ou dans les logs.
+serverFiles:
+  prometheus.yml:
+    otlp:
+      promote_resource_attributes:
+        - build.version
+        - os.name
+        - gpu.vendor
+        - gpu.tier
+        - gpu.integrated
+        - render.method
+        - ram.class
+        - cpu.class
+        - screen.class
+        - origin
+
+# Bases PostgreSQL (CloudNativePG) : chaque instance expose ses métriques en HTTP sur le port 9187, mais ses pods n'ont pas
+# d'annotations prometheus.io/* (et il n'y a pas de Prometheus Operator, donc pas de PodMonitor). On les trouve par le label
+# cnpg.io/cluster que CNPG pose sur chaque pod.
+extraScrapeConfigs: |
+  - job_name: cnpg
+    kubernetes_sd_configs:
+      - role: pod
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_cnpg_io_cluster]
+        action: keep
+        regex: .+
+      - source_labels: [__meta_kubernetes_pod_container_port_number]
+        action: keep
+        regex: "9187"
+      - source_labels: [__meta_kubernetes_namespace]
+        target_label: namespace
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+      - source_labels: [__meta_kubernetes_pod_label_cnpg_io_cluster]
+        target_label: cnpg_cluster
+  - job_name: keycloak
+    kubernetes_sd_configs:
+      - role: pod
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app]
+        action: keep
+        regex: keycloak
+      - source_labels: [__meta_kubernetes_pod_container_port_name]
+        action: keep
+        regex: management
+      - source_labels: [__meta_kubernetes_namespace]
+        target_label: namespace
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+  - job_name: scylladb
+    kubernetes_sd_configs:
+      - role: pod
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_component]
+        action: keep
+        regex: scylladb
+      - source_labels: [__meta_kubernetes_pod_ip]
+        target_label: __address__
+        replacement: "$1:9180"
+      - source_labels: [__meta_kubernetes_namespace]
+        target_label: namespace
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod

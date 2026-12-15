@@ -1,0 +1,18 @@
+# The cluster client's database (preprod). ⚠ Its Secret `npc-db-client-auth`
+# (type kubernetes.io/basic-auth, `username: npc_client`, hex `password`) is created
+# out of band in `dyingstar-preprod`, like `npc-db-auth`, before this is synced.
+#
+# The cluster client's database (npc-client: its NPCs' roles, notes, settings),
+# owned by its own role `npc_client` (Cluster `npc-db`, `managed.roles`). The NPC
+# gateway (role `npc`, database `npc`) cannot read it.
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: npc-db-client
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  name: npc_client
+  owner: npc_client
+  cluster:
+    name: npc-db

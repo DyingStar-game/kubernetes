@@ -33,6 +33,27 @@ spec:
     enabled:
       - client-admin-api:v2
 
+  # Métriques Prometheus sur l'interface de gestion (port 9000, /metrics), avec les histogrammes de durée des requêtes
+  # HTTP : échecs de login, sessions, latence. Collectées par le job `keycloak` de prometheus/values-*.yaml.
+  additionalOptions:
+    - name: metrics-enabled
+      value: "true"
+    - name: http-metrics-histograms-enabled
+      value: "true"
+    # Compteurs d'événements utilisateur (login, login_error, logout, register...) : les échecs de connexion.
+    - name: event-metrics-user-enabled
+      value: "true"
+    # Traces : Keycloak ne trace que les requêtes dont le `traceparent` entrant est échantillonné (parentbased_always_off : jamais de lui-même).
+    # Elles arrivent donc comme enfants du span du client, via le span de Traefik. Export direct vers Tempo.
+    - name: tracing-enabled
+      value: "true"
+    - name: tracing-endpoint
+      value: "http://tempo.observability.svc.cluster.local:4317"
+    - name: tracing-protocol
+      value: grpc
+    - name: tracing-sampler-type
+      value: parentbased_always_off
+
   db:
     vendor: postgres
     # Service -rw créé par CloudNativePG (00-cnpg-cluster.yaml).

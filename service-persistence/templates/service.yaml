@@ -17,3 +17,5 @@ spec:
       name: http
   selector:
     {{- include "service-persistence.selectorLabels" . | nindent 4 }}
+    # Le pod ScyllaDB porte aussi name/instance : sans ce label, il était sélectionné.
+    app.kubernetes.io/component: server

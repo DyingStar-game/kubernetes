@@ -37,6 +37,10 @@ env:
     value: "0"
   - name: DS_MOVEMENT
     value: "0"
+  # L'observabilité est coupée en dev par défaut. Pour exporter les métriques du serveur (tick, physique, mémoire) quand la pile est
+  # démarrée, décommenter :
+  # - name: DS_OBS_COLLECTOR
+  #   value: "http://k8s-monitoring-receiver.k8s-monitoring.svc.cluster.local:4317"
 
 # Tiles + prebaked collision shared by every pod. The dev cluster (k3d) has ONE node and its
 # `standard` class is local-path, which only hands out ReadWriteOnce volumes (a ReadWriteMany

@@ -64,3 +64,16 @@ gateway:
         - group: ""
           kind: Secret
           name: traefik-default-cert
+
+# Traces : Traefik ne trace QUE les requêtes dont l'en-tête `traceparent` dit « échantillonnée » (le client du jeu l'envoie quand son span est
+# retenu). sampleRate 0 = jamais de lui-même : aucun coût sans client qui trace, même quand la pile d'observabilité est éteinte. Export direct
+# vers Tempo (trafic interne : il ne passe pas par le récepteur public et sa liste blanche).
+tracing:
+  serviceName: traefik
+  sampleRate: 0
+  otlp:
+    enabled: true
+    grpc:
+      enabled: true
+      endpoint: "tempo.tempo.svc.cluster.local:4317"
+      insecure: true

@@ -16,12 +16,24 @@ collectors:
 destinations:
   prometheus:
     type: prometheus
-    url: http://prometheus-server.observability.svc.cluster.local:80/api/v1/push
+    # Remote write de Prometheus (récepteur activé par server.extraFlags dans prometheus/values-preprod.yaml). Ce n'était
+    # pas /api/v1/push : cette route n'existe pas dans Prometheus (404, données jetées).
+    url: http://prometheus-server.observability.svc.cluster.local:80/api/v1/write
 
   loki:
     type: loki
     # URL de push pour Loki (port 80 de la gateway Loki)
     url: http://loki.observability.svc.cluster.local:3100/loki/api/v1/push
+
+  # Métriques des APPLICATIONS (clients Godot, services) : envoyées en OTLP au récepteur natif de Prometheus, qui sait
+  # additionner les deltas et promouvoir des attributs en labels. Les métriques du cluster restent sur `prometheus`.
+  prometheus-otlp:
+    type: otlp
+    metrics: { enabled: true }
+    logs:    { enabled: false }
+    traces:  { enabled: false }
+    protocol: http
+    url: http://prometheus-server.observability.svc.cluster.local:80/api/v1/otlp
 
   tempo:
     type: otlp
@@ -29,7 +41,9 @@ destinations:
     logs:    { enabled: false }
     traces:  { enabled: true }
     protocol: http
-    url: http://tempo.observability.svc.cluster.local:4318/v1/traces
+    # URL de BASE : l'exporteur OTLP/HTTP ajoute lui-même /v1/traces (avec /v1/traces ici, la requête partait sur
+    # .../v1/traces/v1/traces : 404, traces jetées).
+    url: http://tempo.observability.svc.cluster.local:4318
 
 # Activation et configuration de la collecte
 # Collecte des Pods annotés `k8s.grafana.com/scrape` : désactivée. La destination
@@ -43,6 +57,7 @@ annotationAutodiscovery:
 
 clusterMetrics:
   enabled: true
+  destinations: [prometheus]
   collector: metrics-collector # References the collector defined above
 
 podLogsViaLoki:
@@ -51,6 +66,7 @@ podLogsViaLoki:
 
 nodeMetrics:
   enabled: true
+  destinations: [prometheus]
   collector: metrics-collector
 
 nodeLogs:
@@ -67,12 +83,78 @@ telemetryServices:
     
 applicationObservability:
   enabled: true
+  # Les métriques d'application vont au récepteur OTLP de Prometheus, pas au remote write.
+  destinations: [prometheus-otlp, loki, tempo]
+  processors:
+    k8sattributes:
+      # Clients connect from outside the cluster: k8sattributes would stamp their logs and metrics with the namespace and
+      # pod of whatever relayed the connection (Traefik). Pass the signals through untouched.
+      passthrough: true
+    # Garde-fou mémoire du récepteur : au-delà, il refuse de nouvelles données au lieu de grossir (il n'a pas de limite de conteneur).
+    memoryLimiter:
+      enabled: true
+      checkInterval: 1s
+      limit: 400MiB
   collector: receiver
   receivers:
     otlp:
       grpc:
         enabled: true
         port: 4317
+        # Un lot légitime tient en quelques centaines de Ko (512 lignes de log, 11 histogrammes) : 1 MiB laisse de la marge.
+        maxReceivedMessageSize: 1MiB
       http:
         enabled: true
         port: 4318
+        maxRequestBodySize: 1MiB
+
+  # ─── Liste blanche : ce récepteur est public, donc tout ce qu'il reçoit est non fiable ─────────────────────────────────────
+  # Un client peut envoyer n'importe quel nom de métrique, n'importe quelle clé et n'importe quelle valeur d'attribut : c'est une
+  # attaque de cardinalité sur Prometheus (labels promus) et sur Loki (labels de flux). On ne garde donc que ce que le jeu envoie,
+  # et toute valeur hors de l'ensemble connu devient "other". Quand un nouveau label légitime apparaît côté jeu, l'ajouter ICI.
+  # (OTTL ; aucune barre oblique inverse dans les expressions : le chart les réécrit.)
+  metrics:
+    filters:
+      metric:
+        - 'resource.attributes["service.name"] != "DyingStar"'
+        - 'not(IsMatch(name, "^dyingstar[.](client|server)[.]"))'
+    transforms:
+      resource: &resource_allowlist
+        - 'keep_keys(attributes, ["service.name", "service.namespace", "service.instance.id", "origin", "environment", "build.version", "os.name", "gpu.vendor", "gpu.tier", "gpu.integrated", "render.method", "ram.class", "cpu.class", "screen.class", "telemetry.sdk.name", "telemetry.sdk.language", "telemetry.sdk.version"])'
+        - 'set(attributes["service.namespace"], "other") where attributes["service.namespace"] != nil and not IsMatch(String(attributes["service.namespace"]), "^GameEngine$")'
+        - 'set(attributes["service.instance.id"], "other") where attributes["service.instance.id"] != nil and not IsMatch(String(attributes["service.instance.id"]), "^[a-z0-9][a-z0-9-]{0,62}$")'
+        - 'set(attributes["origin"], "other") where attributes["origin"] != nil and not IsMatch(String(attributes["origin"]), "^(client|server)$")'
+        - 'set(attributes["environment"], "other") where attributes["environment"] != nil and not IsMatch(String(attributes["environment"]), "^(dev|preprod|prod|test)$")'
+        - 'set(attributes["build.version"], "other") where attributes["build.version"] != nil and not IsMatch(String(attributes["build.version"]), "^.{1,64}$")'
+        - 'set(attributes["os.name"], "other") where attributes["os.name"] != nil and not IsMatch(String(attributes["os.name"]), "^(Linux|Windows|macOS|Android|iOS|Web|FreeBSD|NetBSD|OpenBSD|BSD)$")'
+        - 'set(attributes["gpu.vendor"], "other") where attributes["gpu.vendor"] != nil and not IsMatch(String(attributes["gpu.vendor"]), "^(nvidia|amd|intel|apple|other)$")'
+        - 'set(attributes["gpu.tier"], "other") where attributes["gpu.tier"] != nil and not IsMatch(String(attributes["gpu.tier"]), "^(low|medium|high|ultra)$")'
+        - 'set(attributes["gpu.integrated"], "other") where attributes["gpu.integrated"] != nil and not IsMatch(String(attributes["gpu.integrated"]), "^(true|false)$")'
+        - 'set(attributes["render.method"], "other") where attributes["render.method"] != nil and not IsMatch(String(attributes["render.method"]), "^(forward_plus|mobile|gl_compatibility|dummy)$")'
+        - 'set(attributes["ram.class"], "other") where attributes["ram.class"] != nil and not IsMatch(String(attributes["ram.class"]), "^(<8|8-16|16-32|32[+])$")'
+        - 'set(attributes["cpu.class"], "other") where attributes["cpu.class"] != nil and not IsMatch(String(attributes["cpu.class"]), "^(<=4|5-8|9-16|17[+])$")'
+        - 'set(attributes["screen.class"], "other") where attributes["screen.class"] != nil and not IsMatch(String(attributes["screen.class"]), "^(<=800p|1080p|1440p|4k[+])$")'
+      datapoint:
+        - 'keep_keys(attributes, ["state", "stage", "result", "http_status", "close_kind", "close_code", "is_npc", "reason", "service"])'
+        - 'set(attributes["state"], "other") where attributes["state"] != nil and not IsMatch(String(attributes["state"]), "^(UNIVERSE_MENU|GAME_MENU|PAUSE_MENU|PLAYING|SERVER_UNIVERS_CREATION|SERVER_PLAYING|TROLL|CONNEXION_ERROR|NONE|UNKNOWN)$")'
+        - 'set(attributes["stage"], "other") where attributes["stage"] != nil and not IsMatch(String(attributes["stage"]), "^[%][%][A-Z_]{1,40}$")'
+        - 'set(attributes["result"], "other") where attributes["result"] != nil and not IsMatch(String(attributes["result"]), "^(ok|failed|start_failed|cancelled)$")'
+        - 'set(attributes["http_status"], "other") where attributes["http_status"] != nil and not IsMatch(String(attributes["http_status"]), "^[0-9]{3}$")'
+        - 'set(attributes["close_kind"], "other") where attributes["close_kind"] != nil and not IsMatch(String(attributes["close_kind"]), "^[A-Za-z_]{1,24}$")'
+        - 'set(attributes["close_code"], "other") where attributes["close_code"] != nil and not IsMatch(String(attributes["close_code"]), "^[0-9]{1,5}$")'
+        - 'set(attributes["is_npc"], "other") where attributes["is_npc"] != nil and not IsMatch(String(attributes["is_npc"]), "^(true|false)$")'
+        - 'set(attributes["service"], "other") where attributes["service"] != nil and not IsMatch(String(attributes["service"]), "^(social|mission|economie|market|inventory|resourcesdynamic|universesimulator|persistence|npc|other)$")'
+        - 'set(attributes["reason"], "other") where attributes["reason"] != nil and not IsMatch(String(attributes["reason"]), "^(unknown_handle|stale_epoch|stale_seq|stale_seq_repeat|stale_seq_late|stale_seq_other_event|stale_seq_move_unseen|unknown_event|bad_payload)$")'
+  logs:
+    filters:
+      log_record:
+        - 'resource.attributes["service.name"] != "DyingStar"'
+    transforms:
+      resource: *resource_allowlist
+  traces:
+    filters:
+      span:
+        - 'resource.attributes["service.name"] != "DyingStar"'
+        - 'not(IsMatch(name, "^(client|server)[.][a-z_]{1,40}$"))'
+    transforms:
+      resource: *resource_allowlist

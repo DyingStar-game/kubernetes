@@ -51,7 +51,7 @@ usage() {
 
 # Parse le YAML avec Python (pas de dépendance externe type yq).
 # Sortie : une ligne par projet retenu, champs séparés par '|' :
-#   name|path|dockerfile|deployment|image|initContainer|namespace|tag|hook
+#   name|path|dockerfile|deployment|image|initContainer|namespace|tag|hook|target
 # Code de sortie 2 si la cible demandée n'existe pas.
 parse_projects() {
   local target=$1
@@ -73,8 +73,9 @@ for p in data.get('projects', []):
         image = p.get('image', name)
         init = p.get('initContainer', '')
         hook = p.get('hook', '')
+        build_target = p.get('target', '')
         print('|'.join([name, p['path'], p['dockerfile'], p['deployment'],
-                        image, init, ns, tag, hook]))
+                        image, init, ns, tag, hook, build_target]))
         found_any = True
 
 if not found_any:
@@ -84,7 +85,7 @@ PY_EOF
 
 # Liste courte pour le menu et l'usage : name|deployment|initContainer
 list_targets() {
-  parse_projects all | while IFS='|' read -r name path dockerfile deployment image init ns tag hook; do
+  parse_projects all | while IFS='|' read -r name path dockerfile deployment image init ns tag hook build_target; do
     echo "$name|$deployment|$init"
   done
 }
@@ -92,7 +93,7 @@ list_targets() {
 # Build et déploiement d'une cible.
 build_and_deploy() {
   local name=$1 proj_dir=$2 dockerfile=$3 deployment=$4
-  local image=$5 init_container=$6 namespace=$7 tag=$8 hook=$9
+  local image=$5 init_container=$6 namespace=$7 tag=$8 hook=$9 build_target=${10}
 
   echo "=================================================="
   echo "🚀 Traitement de : $name"
@@ -137,6 +138,10 @@ build_and_deploy() {
   local -a build_opts=()
   if [ "${NO_CACHE:-0}" = "1" ]; then
     build_opts+=(--no-cache)
+  fi
+  # Étape du Dockerfile à builder (champ `target`) — défaut : la dernière.
+  if [ -n "$build_target" ]; then
+    build_opts+=(--target "$build_target")
   fi
 
   echo "📦 Build de l'image $image:$tag..."
@@ -279,10 +284,10 @@ fi
 # de resourcesDynamic déclare une directive « # syntax= ».
 export DOCKER_BUILDKIT=1
 
-while IFS='|' read -r name proj_dir dockerfile deployment image init namespace tag hook; do
+while IFS='|' read -r name proj_dir dockerfile deployment image init namespace tag hook build_target; do
   [ -z "$name" ] && continue
   build_and_deploy "$name" "$proj_dir" "$dockerfile" "$deployment" \
-                   "$image" "$init" "$namespace" "$tag" "$hook"
+                   "$image" "$init" "$namespace" "$tag" "$hook" "$build_target"
 done <<< "$FOUND"
 
 echo "🎉 Opération terminée avec succès !"

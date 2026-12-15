@@ -69,7 +69,7 @@ python3 -I zabbix/apply-status.py
 Le script crée ce qui manque et met à jour le reste :
 - les composants Cachet (`CACHET_COMPONENTS` : nom, groupe, ordre, ancien nom à renommer) ;
 - l'import des templates (`TEMPLATE_FILES`) ;
-- les hôtes (`HOSTS`), avec leurs macros. Les ids Cachet des macros `{$CACHET_*}` sont résolus par nom. Les macros d'hôte que le script ne gère pas ne sont pas touchées ;
+- les hôtes (`HOSTS`), avec leurs macros. Les ids Cachet des macros `{$CACHET_*}` sont résolus par nom. Les macros secrètes (`secret_macros`, comme `{$NPC_CLIENT_TOKEN}`) sont lues dans un Secret Kubernetes avec `kubectl` (contexte indiqué dans `HOSTS`) et réécrites à chaque exécution : relancer le script après la rotation d'un de ces Secrets. Les macros d'hôte que le script ne gère pas ne sont pas touchées ;
 - l'utilisateur `cachet-bot` et son jeton (régénéré à chaque exécution) ;
 - le media type ;
 - l'action.
@@ -92,7 +92,7 @@ Tous les composants sont dans le groupe Cachet « Testing (preprod) servers » (
 | Composant Cachet | Checks | Sévérité |
 | --- | --- | --- |
 | Serveur de jeu (id 3) | WebSocket public d'Horizon (101 attendu) ; au moins `{$MIN_GODOT_SERVERS}` serveur Godot actif (métriques de service-monitoring) ; `/api/health` de resourcesdynamic et sa Postgres ; ports de service-persistence (9100, 3001) et ScyllaDB (9042) | High |
-| Services de jeu (id 6) | `/api/health` ou `/healthz` d'economie, inventory, market, mission, social, universesimulator, npc, weather, de l'intérieur ; les mêmes API par `services-preprod.dyingstar-game.space` ; port des primaires CNPG et du Valkey de social | Average par service, High si aucune API publique ne répond |
+| Services de jeu (id 6) | `/api/health` ou `/healthz` d'economie, inventory, market, mission, social, universesimulator, npc, weather, de l'intérieur ; `/api/status` du client PNJ du cluster (`service-npc-cluster-client`, jeton `{$NPC_CLIENT_TOKEN}`) : gateway joignable et au moins un PNJ joué ; les mêmes API par `services-preprod.dyingstar-game.space` ; port des primaires CNPG et du Valkey de social | Average par service, High si aucune API publique ne répond |
 | Chat vocal (id 7) | route publique de LiveKit ; LiveKit et son Redis, de l'intérieur | High |
 | Chat texte (id 8) | WebSocket MQTT public de Mosquitto (101 attendu) ; port MQTT 1883 | High |
 | Administration (id 9) | `/health` de dyingstar-admin, public et interne | High |

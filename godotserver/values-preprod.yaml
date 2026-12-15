@@ -51,6 +51,10 @@ env:
     value: "0"
   - name: DS_MOVEMENT
     value: "0"
+  # Métriques du serveur (tick, physique, arbre de scène, mémoire) envoyées en OTLP/gRPC à Alloy, sans les logs du serveur (les
+  # transférer coûterait du temps de tick). Retirer la variable coupe tout l'export. Voir tools/observability/server_perf.gd.
+  - name: DS_OBS_COLLECTOR
+    value: "http://k8s-monitoring-receiver.k8s-monitoring.svc.cluster.local:4317"
   - name: DS_AUTH_URL
     value: "https://auth-preprod.dyingstar-game.com"
   - name: DS_AUTH_REALM

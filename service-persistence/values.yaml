@@ -33,7 +33,13 @@ serviceAccount:
 
 # This is for setting Kubernetes Annotations to a Pod.
 # For more information checkout: https://kubernetes.io/docs/concepts/overview/working-with-objects/annotations/
-podAnnotations: {}
+# Métriques Prometheus (HTTP par route, processus) sur un port à part, jamais exposé par l'ingress : voir
+# services/persistence/src/metrics.rs. Collectées par le job `kubernetes-pods`. À fusionner APRÈS la version du service qui expose
+# /metrics, sinon la cible apparaît en erreur.
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "9464"
+
 # This is for setting Kubernetes Labels to a Pod.
 # For more information checkout: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/
 podLabels: {}

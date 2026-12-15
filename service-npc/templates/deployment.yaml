@@ -56,6 +56,11 @@ spec:
             - name: http
               containerPort: {{ .Values.service.port }}
               protocol: TCP
+            {{- if .Values.gateway.webTransport.enabled }}
+            - name: gateway-wt
+              containerPort: {{ .Values.gateway.webTransport.port }}
+              protocol: UDP
+            {{- end }}
           env:
             # The service binds ADMIN_BIND itself: drive it from the single
             # source of truth so container/Service ports stay aligned.
@@ -130,8 +135,29 @@ spec:
               value: {{ .Values.universesimulator.url | quote }}
             - name: RESOURCES_DYNAMIC_HTTP
               value: {{ .Values.resourcesDynamic.httpUrl | quote }}
+            # The game's services the gateway calls as an NPC (player routes,
+            # within its client token's grants). Empty: that service is not relayed.
+            {{- range $name, $url := .Values.gameServices }}
+            - name: {{ printf "%s_URL" ($name | upper) }}
+              value: {{ $url | quote }}
+            {{- end }}
             - name: PLANET_INTERNAL_NAME
               value: {{ .Values.planetInternalName | quote }}
+            {{- if .Values.gateway.webTransport.enabled }}
+            - name: GATEWAY_WT_BIND
+              value: "0.0.0.0:{{ .Values.gateway.webTransport.port }}"
+            - name: GATEWAY_WT_CERT
+              value: /app/gateway-tls/tls.crt
+            - name: GATEWAY_WT_KEY
+              value: /app/gateway-tls/tls.key
+            {{- end }}
+            {{- if .Values.clusterClient.enabled }}
+            - name: GATEWAY_CLUSTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "service-npc.clusterKeySecret" . }}
+                  key: key
+            {{- end }}
             {{- with .Values.env }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -151,13 +177,28 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          {{- with .Values.volumeMounts }}
+          {{- if or .Values.volumeMounts .Values.gateway.webTransport.enabled }}
           volumeMounts:
+            {{- if .Values.gateway.webTransport.enabled }}
+            # A directory, not a subPath: the service reloads a renewed certificate.
+            - name: gateway-tls
+              mountPath: /app/gateway-tls
+              readOnly: true
+            {{- end }}
+            {{- with .Values.volumeMounts }}
             {{- toYaml . | nindent 12 }}
+            {{- end }}
           {{- end }}
-      {{- with .Values.volumes }}
+      {{- if or .Values.volumes .Values.gateway.webTransport.enabled }}
       volumes:
+        {{- if .Values.gateway.webTransport.enabled }}
+        - name: gateway-tls
+          secret:
+            secretName: {{ include "service-npc.gatewaySecret" . }}
+        {{- end }}
+        {{- with .Values.volumes }}
         {{- toYaml . | nindent 8 }}
+        {{- end }}
       {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:

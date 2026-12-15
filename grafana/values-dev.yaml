@@ -48,3 +48,14 @@ datasources:
         type: tempo
         url: http://tempo.tempo.svc.cluster.local:3200
         access: proxy
+
+# Dashboards : ConfigMaps labellisées grafana_dashboard (source ajoutée dans argocd/dev/observability/grafana-app.yaml),
+# chargées à chaud par le sidecar. Le JSON se modifie dans grafana/dashboards/, pas dans l'UI.
+sidecar:
+  dashboards:
+    enabled: true
+    label: grafana_dashboard
+    labelValue: "1"
+    folderAnnotation: grafana_folder
+    provider:
+      foldersFromFilesStructure: true

@@ -47,6 +47,11 @@ spec:
       app.kubernetes.io/component: valkey
   template:
     metadata:
+      {{- if .Values.valkey.metrics.enabled }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9121"
+      {{- end }}
       labels:
         {{- include "service-social.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: valkey
@@ -92,6 +97,30 @@ spec:
                 - 'valkey-cli -a "$VALKEY_PASSWORD" ping | grep -q PONG'
             initialDelaySeconds: 3
             periodSeconds: 5
+        {{- if .Values.valkey.metrics.enabled }}
+        # Prometheus exporter (Valkey speaks the Redis protocol): the engine has no metrics endpoint of its own.
+        - name: metrics
+          image: "{{ .Values.valkey.metrics.image }}"
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: REDIS_ADDR
+              value: "redis://localhost:6379"
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "service-social.valkeySecretName" . }}
+                  key: password
+          ports:
+            - name: metrics
+              containerPort: 9121
+              protocol: TCP
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+        {{- end }}
       volumes:
         - name: data
           {{- if .Values.valkey.primary.persistence.enabled }}

@@ -97,6 +97,10 @@ services:
   universesimulatorUrl: ""
   # npc service admin API (chart service-npc, internal only, port 9400).
   npcUrl: ""
+  # The cluster NPC client's studio, its PUBLIC address (chart service-npc,
+  # clusterClient.studioRoute): the panel links to it, where how the NPCs it
+  # plays live is managed (adminpanel ADR 0027). Empty: no links.
+  npcStudioUrl: ""
   # mission service API (chart service-mission, port 3000).
   missionUrl: ""
 

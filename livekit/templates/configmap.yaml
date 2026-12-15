@@ -20,6 +20,10 @@ data:
       use_external_ip: true
       {{- end }}
 
+    {{- if .Values.livekit.metrics.enabled }}
+    prometheus_port: 6789
+    {{- end }}
+
     {{- if .Values.livekit.turn.enabled }}
     turn:
       enabled: true

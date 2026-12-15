@@ -3,7 +3,6 @@
 # faite dans Grafana est perdue au redémarrage du pod.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-namespace: observability
 generatorOptions:
   disableNameSuffixHash: true
   labels:
@@ -20,3 +19,12 @@ configMapGenerator:
   - name: grafana-dashboard-horizon
     files:
       - horizon.json
+  - name: grafana-dashboard-client-telemetry
+    files:
+      - client-telemetry.json
+  - name: grafana-dashboard-platform
+    files:
+      - platform.json
+  - name: grafana-dashboard-player
+    files:
+      - player.json

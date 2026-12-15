@@ -125,6 +125,10 @@ envFrom: []
 
 # ─── LiveKit-specific configuration ────────────────────────────────────────────
 livekit:
+  # Metrics endpoint of LiveKit itself (rooms, participants, tracks, packet loss, quality...) on prometheus_port 6789.
+  # Off by default. Scraped through podAnnotations (prometheus.io/*), set in the environments that enable it.
+  metrics:
+    enabled: false
   # API key/secret used by horizonserver (Server SDK) to mint participant tokens
   # and call RoomService. Same Secret is mounted into LiveKit and exposed to
   # horizonserver via a SecretRef in the horizon chart.
@@ -154,6 +158,11 @@ livekit:
 # Same pattern as keycloak's bundled PostgreSQL. For HA / managed Redis, set
 # redis.enabled=false and point LiveKit at an external instance via redis.externalAddress.
 redis:
+  # Prometheus exporter as a second container of the Redis pod (connections, memory, commands, keyspace, evictions).
+  # Off by default: it is one more container; enabled where the observability stack runs.
+  metrics:
+    enabled: false
+    image: "docker.io/oliver006/redis_exporter:v1.69.0"
   enabled: true
   image:
     registry: docker.io

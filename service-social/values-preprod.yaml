@@ -36,6 +36,8 @@ internalServiceClients: "svc-game,svc-market,svc-inventory,svc-economie,svc-miss
 # Dedicated Valkey cache for live presence + playtime (see values.yaml).
 # Persistence on: preprod keeps its cache across pod restarts.
 valkey:
+  metrics:
+    enabled: true
   enabled: true
 
 # MQTT publisher. The preprod broker (textchat chart) is still in anonymous

@@ -10,3 +10,9 @@ serviceMonitor:
 extraEnv:
   - name: RUST_LOG
     value: "monitoring=debug"
+
+# Collecté par le job `kubernetes-pods` de Prometheus (annotations prometheus.io/*, chemin /metrics) : sans elles,
+# les métriques horizon_* (joueurs connectés, serveurs Godot, authentifications) n'existent pas en dev.
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "9300"

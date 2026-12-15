@@ -19,6 +19,15 @@ spec:
   # minikube's default StorageClass (hostpath) is enough for a dev database.
   storage:
     size: 1Gi
+  # The cluster client's own role and database (02-client-database.yaml): its NPCs'
+  # notes and roles. Not the service's: the NPC gateway keeps no data of theirs.
+  managed:
+    roles:
+      - name: npc_client
+        ensure: present
+        login: true
+        passwordSecret:
+          name: npc-db-client-auth
   bootstrap:
     initdb:
       database: npc

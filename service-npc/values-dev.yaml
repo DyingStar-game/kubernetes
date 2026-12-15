@@ -65,3 +65,52 @@ passwordKey:
 # Wait for the CloudNativePG database before starting (see values.yaml).
 waitForDatabase:
   enabled: true
+
+# NPC gateway, for a client on the host: https://npc.dyingstar.local:30102/gateway/control
+# (WebTransport over UDP, like Horizon's 30101; self-signed: NPC_GATEWAY_INSECURE=1, or
+# "accept an unverified certificate" in the studio), or ws://npc.dyingstar.local/gateway/control
+# (WebSocket through Traefik, plain, dev only).
+gateway:
+  httpRoute:
+    enabled: true
+    parentRefs:
+      - name: traefik-gateway
+        namespace: traefik
+        sectionName: web
+    hostnames:
+      - npc.dyingstar.local
+  webTransport:
+    enabled: true
+    nodePort: 30102
+    certificate:
+      issuerName: local-selfsigned-issuer
+      dnsNames:
+        - npc.dyingstar.local
+
+# The cluster client plays the project's NPCs (dev key, committed).
+clusterClient:
+  enabled: true
+  # Its own database in npc-db (DEV credentials: database/01-db-secret.yaml).
+  store:
+    postgres:
+      enabled: true
+  persistence:
+    enabled: false
+  # The admin panel (chart dyingstar-admin, publicUrl), linked from the studio.
+  adminUrl: "http://admin.dyingstar.local"
+  # Its studio at http://npc-studio.dyingstar.local (staff sign in with Keycloak).
+  studioRoute:
+    enabled: true
+    parentRefs:
+      - name: traefik-gateway
+        namespace: traefik
+        sectionName: web
+    hostnames:
+      - npc-studio.dyingstar.local
+  key: "npcgw_CUstuj1X_d_zkiA2_XdUXC9Fj_ThOO4yOcu9lqs-7wE"
+  # DEV ONLY (for machines; the admin panel no longer reads it, ADR 0027 of the panel).
+  api:
+    token: "npccli_nL2Vzpdqdf9xA-slpIdPT58Wu6yl3Ui7"
+  env:
+    - name: LLM_ENABLED
+      value: "false"
