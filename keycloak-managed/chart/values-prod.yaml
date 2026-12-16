@@ -16,7 +16,7 @@ image:
   # d'abord en preprod, puis on la promeut ici volontairement. Le tag vient du
   # workflow `build-prod-keycloak.yaml` de services (tag git `keycloak-vX.Y.Z`
   # → image `vX.Y.Z`). README.md, § Montée de version.
-  tag: v26.8.2
+  tag: v26.8.2-2
 
 # Traefik tourne dans le RÉSEAU HÔTE de dyingstarnode3/4
 # (traefik/values-prod.yaml) : ce n'est pas un pod pour Calico, un
