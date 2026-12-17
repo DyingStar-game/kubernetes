@@ -35,6 +35,7 @@ only_prod:
   etcd-backup: "Sauvegarde etcd propre au cluster kubeadm de prod (cluster-prod/)."
   gateway-api-crds: "CRD Gateway API installées à part sur le cluster prod."
   local-path-provisioner: "Stockage local du cluster prod (la maison a son propre provisioner)."
+  zabbix: "Proxy Zabbix de la prod ; celui de la preprod est une release Helm manuelle (ns monitoring)."
 
 # Écarts déclarés, pour tous les composants (`ignore`) ou par composant
 # (`apps.<nom de l'Application de prod>.ignore`). Chaque règle a :

@@ -1271,7 +1271,7 @@ zabbix_export:
     - uuid: 2deddf0bdace441dbad27068bd5ca050
       name: 'resourcesdynamic PostgreSQL: TCP 5432'
       type: SIMPLE
-      key: net.tcp.service[tcp,service-resourcesdynamic-postgresql.{$K8S_NS}.svc,5432]
+      key: net.tcp.service[tcp,{$RESOURCESDYNAMIC_DB_HOST}.{$K8S_NS}.svc,5432]
       delay: 1m
       history: 7d
       description: PostgreSQL de service-resourcesdynamic.
@@ -1280,9 +1280,9 @@ zabbix_export:
         value: game
       triggers:
       - uuid: 77aa75d90c5043388bab89f98758384d
-        expression: count(/DyingStar game services internal/net.tcp.service[tcp,service-resourcesdynamic-postgresql.{$K8S_NS}.svc,5432],#2,"eq",0)=2 or nodata(/DyingStar game services internal/net.tcp.service[tcp,service-resourcesdynamic-postgresql.{$K8S_NS}.svc,5432],5m)=1
+        expression: count(/DyingStar game services internal/net.tcp.service[tcp,{$RESOURCESDYNAMIC_DB_HOST}.{$K8S_NS}.svc,5432],#2,"eq",0)=2 or nodata(/DyingStar game services internal/net.tcp.service[tcp,{$RESOURCESDYNAMIC_DB_HOST}.{$K8S_NS}.svc,5432],5m)=1
         recovery_mode: RECOVERY_EXPRESSION
-        recovery_expression: last(/DyingStar game services internal/net.tcp.service[tcp,service-resourcesdynamic-postgresql.{$K8S_NS}.svc,5432])=1
+        recovery_expression: last(/DyingStar game services internal/net.tcp.service[tcp,{$RESOURCESDYNAMIC_DB_HOST}.{$K8S_NS}.svc,5432])=1
         name: '{HOST.NAME}: resourcesdynamic PostgreSQL: TCP 5432 down'
         opdata: '{ITEM.LASTVALUE1}'
         manual_close: 'YES'
@@ -1422,6 +1422,9 @@ zabbix_export:
     - macro: '{$K8S_NS}'
       value: dyingstar-preprod
       description: Namespace Kubernetes des services (dyingstar-preprod ou dyingstar-prod).
+    - macro: '{$RESOURCESDYNAMIC_DB_HOST}'
+      value: service-resourcesdynamic-postgresql
+      description: Service Kubernetes de la base de service-resourcesdynamic (resourcesdynamic-db-rw quand elle est sur CNPG).
     - macro: '{$NPC_CLIENT_TOKEN}'
       value: ''
       description: Jeton de l'API du client PNJ du cluster (Secret service-npc-cluster-client-api, clé token). Posé en macro secrète d'hôte par apply-status.py, jamais dans git.

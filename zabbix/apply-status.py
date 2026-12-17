@@ -50,6 +50,8 @@ PREPROD = "Testing (preprod) servers"
 
 # Cachet components, by key. `order` is the position inside the group.
 CACHET_COMPONENTS = {
+    "prod.game": {"group": PROD, "name": "Serveur de jeu", "order": 1,
+                  "description": "Horizon et les serveurs Godot : connexion au jeu, chargement et sauvegarde."},
     "prod.auth": {"group": PROD, "name": "Authentification", "order": 2},
     "preprod.game": {"group": PREPROD, "name": "Serveur de jeu", "order": 1,
                      "rename_from": "Horizon server",
@@ -78,6 +80,10 @@ TEMPLATE_FILES = [
 #   cachet_macros   {$CACHET_*} macro -> Cachet component (per-trigger tags)
 #   secret_macros   macro -> (kube-context, namespace, Secret, key): set as a
 #                   Zabbix secret macro from the cluster (kubectl)
+#   only_items      item keys to enable; every other item of the host is
+#                   disabled. For an environment where only some of the services
+#                   of a template are deployed. Absent: item statuses are left
+#                   alone.
 HOSTS = [
     {
         "host": "keycloak-prod",
@@ -137,6 +143,25 @@ HOSTS = [
             "{$CACHET_ADMIN}": "preprod.admin",
         },
         "description": "Preprod game services checked from inside the cluster (in-cluster proxy); see zabbix/README.md.",
+    },
+    {
+        "host": "game-prod-internal",
+        "env": "prod",
+        "proxy": "dyingstar-prod-proxy",
+        "templates": ["DyingStar game services internal"],
+        "macros": {
+            "{$K8S_NS}": "dyingstar-prod",
+            "{$RESOURCESDYNAMIC_DB_HOST}": "resourcesdynamic-db-rw",
+        },
+        "cachet_macros": {
+            "{$CACHET_GAME}": "prod.game",
+        },
+        # Add the items of each service when it goes to prod.
+        "only_items": [
+            "game.health[resourcesdynamic]",
+            "net.tcp.service[tcp,{$RESOURCESDYNAMIC_DB_HOST}.{$K8S_NS}.svc,5432]",
+        ],
+        "description": "Prod game services checked from inside the cluster (in-cluster proxy); see zabbix/README.md.",
     },
 ]
 
@@ -288,7 +313,22 @@ def ensure_host(z, spec, groupid, templateids, components):
         macros[macro] = str(components[key])
     ensure_macros(z, hostid, macros)
     ensure_secret_macros(z, hostid, spec.get("secret_macros", {}))
+    if "only_items" in spec:
+        ensure_only_items(z, spec["host"], hostid, spec["only_items"])
     return hostid
+
+
+def ensure_only_items(z, host, hostid, keys):
+    """Enable the listed items of the host and disable all the others."""
+    items = z("item.get", {"output": ["itemid", "key_", "status"], "hostids": [hostid]})
+    unknown = set(keys) - {i["key_"] for i in items}
+    if unknown:
+        sys.exit(f"{host}: only_items not found on the host: {sorted(unknown)}")
+    for item in items:
+        status = "0" if item["key_"] in keys else "1"  # 0 = enabled
+        if item["status"] != status:
+            z("item.update", {"itemid": item["itemid"], "status": int(status)})
+    print(f"  zabbix: {host}: {len(keys)} of {len(items)} items enabled")
 
 
 def ensure_macros(z, hostid, macros):

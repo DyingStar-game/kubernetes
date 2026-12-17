@@ -4,7 +4,7 @@ Le serveur Zabbix est hors des clusters : https://monitoring.dyingstar-game.com 
 
 | Fichier | Rôle |
 | --- | --- |
-| `Chart.yaml`, `values*.yaml` | Chart parapluie : proxy Zabbix et Agent2 in-cluster (pas déployé par ArgoCD aujourd'hui) |
+| `Chart.yaml`, `values*.yaml` | Chart parapluie : proxy Zabbix in-cluster. En prod, déployé par Argo CD (`argocd/prod/observability/zabbix-app.yaml`), sans Agent2. En preprod, release Helm manuelle `zabbix-preprod` (namespace `monitoring`), avec Agent2 |
 | `horizon-zabbix-template.xml` | Template des métriques métier Horizon (via le proxy in-cluster) |
 | `keycloak-zabbix-template.yaml` | Templates « DyingStar Keycloak » et « DyingStar Keycloak Traefik nodes » : supervision externe de Keycloak |
 | `game-services-zabbix-template.yaml` | Templates « DyingStar game public endpoints » et « DyingStar game services internal » : supervision des services de jeu |
@@ -69,7 +69,7 @@ python3 -I zabbix/apply-status.py
 Le script crée ce qui manque et met à jour le reste :
 - les composants Cachet (`CACHET_COMPONENTS` : nom, groupe, ordre, ancien nom à renommer) ;
 - l'import des templates (`TEMPLATE_FILES`) ;
-- les hôtes (`HOSTS`), avec leurs macros. Les ids Cachet des macros `{$CACHET_*}` sont résolus par nom. Les macros secrètes (`secret_macros`, comme `{$NPC_CLIENT_TOKEN}`) sont lues dans un Secret Kubernetes avec `kubectl` (contexte indiqué dans `HOSTS`) et réécrites à chaque exécution : relancer le script après la rotation d'un de ces Secrets. Les macros d'hôte que le script ne gère pas ne sont pas touchées ;
+- les hôtes (`HOSTS`), avec leurs macros et, si `only_items` est défini, la liste des items actifs. Les ids Cachet des macros `{$CACHET_*}` sont résolus par nom. Les macros secrètes (`secret_macros`, comme `{$NPC_CLIENT_TOKEN}`) sont lues dans un Secret Kubernetes avec `kubectl` (contexte indiqué dans `HOSTS`) et réécrites à chaque exécution : relancer le script après la rotation d'un de ces Secrets. Les macros d'hôte que le script ne gère pas ne sont pas touchées ;
 - l'utilisateur `cachet-bot` et son jeton (régénéré à chaque exécution) ;
 - le media type ;
 - l'action.
@@ -103,9 +103,28 @@ Ne vont pas sur Cachet :
 
 Non supervisé : l'UDP 30101 (WebTransport d'Horizon). Zabbix ne sait pas le tester simplement.
 
-Pour la prod, le moment venu :
-1. Ajouter dans `HOSTS` deux hôtes `game-prod` et `game-prod-internal`, avec les mêmes templates et les URL et namespace de prod. L'hôte interne demande un proxy dans le cluster de prod.
-2. Ajouter dans `CACHET_COMPONENTS` les composants du groupe « Production servers ».
+### Services de jeu (prod)
+
+Les services arrivent en prod un par un. Un seul hôte pour l'instant :
+
+| Hôte | Surveillé par | Template | Composant Cachet |
+| --- | --- | --- | --- |
+| `game-prod-internal` | le proxy in-cluster `dyingstar-prod-proxy` | « DyingStar game services internal » | « Serveur de jeu », groupe « Production servers » |
+
+Le template couvre tous les services. Sur cet hôte, `apply-status.py` n'active que les items listés dans `only_items` et désactive les autres. Sans ce filtre, un service pas encore déployé mettrait la page de statut en « Major outage ».
+
+| Service en prod | Items actifs |
+| --- | --- |
+| service-resourcesdynamic | `/api/health` et port 5432 de sa base CNPG (`{$RESOURCESDYNAMIC_DB_HOST}` = `resourcesdynamic-db-rw`) |
+
+**Quand un service arrive en prod** :
+1. Ajouter les clés de ses items à `only_items`.
+2. Ajouter son composant Cachet (groupe « Production servers ») à `CACHET_COMPONENTS` et sa macro `{$CACHET_*}` à `cachet_macros`, s'ils n'y sont pas. Sans la macro, ses pannes n'arrivent pas sur Cachet.
+3. Relancer `apply-status.py` une fois le service sain.
+
+L'hôte `game-prod` (routes publiques, vues de l'extérieur) viendra avec Horizon.
+
+**Proxy de prod.** Il se connecte au serveur Zabbix (94.76.229.155) sur 10051/tcp. Le pare-feu du serveur Zabbix doit donc accepter l'IP publique de chaque node de prod. Sa clé est dans le Secret `zabbix-psk` du namespace `zabbix`, créé à la main (voir `values-prod.yaml`).
 
 ### Brancher un autre composant (Website, Wiki, Horizon…)
 
