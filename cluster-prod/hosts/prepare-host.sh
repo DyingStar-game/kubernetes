@@ -55,6 +55,10 @@ cat > /etc/sysctl.d/90-k8s.conf <<'EOF'
 net.ipv4.ip_forward                 = 1
 net.bridge.bridge-nf-call-iptables  = 1
 net.bridge.bridge-nf-call-ip6tables = 1
+# ScyllaDB (service-persistence) : chaque shard réserve des requêtes d'I/O
+# asynchrones. Avec la valeur par défaut (65536), Scylla peut refuser de
+# démarrer (« Could not setup Async I/O »). Valeur recommandée par Scylla.
+fs.aio-max-nr                       = 1048576
 EOF
 sysctl -q --system
 
