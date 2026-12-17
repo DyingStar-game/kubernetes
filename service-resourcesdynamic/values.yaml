@@ -132,20 +132,16 @@ resources: {}
   #   memory: 128Mi
 
 # This is to setup the liveness and readiness probes more information can be found here: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
-# livenessProbe:
-#   httpGet:
-#     path: /health
-#     port: http
-#   initialDelaySeconds: 10
-#   periodSeconds: 30
-#   timeoutSeconds: 10
-# readinessProbe:
-#   httpGet:
-#     path: /health
-#     port: http
-#   initialDelaySeconds: 5
-#   periodSeconds: 10
-#   timeoutSeconds: 5
+# Readiness only: during an update, the old pod stays until the new one has applied
+# the migrations, imported the system and answers. No liveness probe: Horizon opens
+# its WebSocket once and never reconnects, so a restart here must stay rare.
+readinessProbe:
+  httpGet:
+    path: /api/health
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  timeoutSeconds: 5
 
 # This section is for setting up autoscaling more information can be found here: https://kubernetes.io/docs/concepts/workloads/autoscaling/
 autoscaling:
@@ -200,6 +196,16 @@ envFrom: []
   #     name: resources-dynamic-secrets
   # - configMapRef:
   #     name: resources-dynamic-config
+
+# CloudNativePG database declared by this chart (templates/cnpg-cluster.yaml), for
+# the environments that run the operator. With it: postgresql.enabled false,
+# database.host `<name>-rw` and database.existingSecret (created out of band).
+cnpg:
+  enabled: false
+  name: resourcesdynamic-db
+  instances: 1
+  storage:
+    size: 1Gi
 
 # PostgreSQL configuration (standalone deployment, not subchart)
 postgresql:

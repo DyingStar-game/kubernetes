@@ -1,11 +1,19 @@
-# Production overrides for service-resourcesdynamic
-# Usage: helm upgrade --install -n dyingstar-prod service-resourcesdynamic ./service-resourcesdynamic -f service-resourcesdynamic/values-prod.yaml
+# Production overrides for service-resourcesdynamic (dyingstar-prod, cluster-prod/),
+# deployed by ArgoCD: argocd/prod/game/service-resourcesdynamic-app.yaml
+#
+# No httpRoute: the API can create, change and delete planets without any
+# authentication, it must stay reachable from inside the cluster only.
+#
+# Do not set NODE_ENV=production: the service would then create /app/logs, in a
+# directory its user cannot write to, and crash at startup.
 
 replicaCount: 1
 
 image:
   repository: harbor.dyingstar-game.space/dyingstar/resourcesdynamic
   pullPolicy: IfNotPresent
+  # Built by the tag `resourcesdynamic-v0.1.0-alpha.1` of the services repository.
+  tag: "v0.1.0-alpha.1"
 
 resources:
   requests:
@@ -15,18 +23,21 @@ resources:
     cpu: 1
     memory: 512Mi
 
-postgresql:
+# CloudNativePG database (templates/cnpg-cluster.yaml). The Secret is created out
+# of band, with a password that is safe in a URL (DATABASE_URL):
+#   kubectl --context dyingstar-prod -n dyingstar-prod create secret generic resourcesdynamic-db-auth \
+#     --from-literal=username=resources_dynamic --from-literal=password="$(openssl rand -hex 24)"
+cnpg:
   enabled: true
-  auth:
-    password: "CHANGE_ME_IN_PRODUCTION"
-  primary:
-    persistence:
-      enabled: true
-      size: 5Gi
-    resources:
-      requests:
-        cpu: 200m
-        memory: 512Mi
-      limits:
-        cpu: 1
-        memory: 1Gi
+  storage:
+    size: 2Gi
+
+database:
+  host: resourcesdynamic-db-rw
+  existingSecret: resourcesdynamic-db-auth
+
+postgresql:
+  enabled: false
+
+waitForDatabase:
+  enabled: true

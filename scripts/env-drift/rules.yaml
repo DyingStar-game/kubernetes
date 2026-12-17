@@ -133,6 +133,28 @@ apps:
         path: spec.ingress[*].from[*].namespaceSelector.matchLabels.kubernetes.io/metadata.name
         why: "Alloy : namespace observability à la maison, k8s-monitoring en prod."
 
+  service-resourcesdynamic:
+    ignore:
+      - resource: "Deployment/service-resourcesdynamic"
+        path: spec.template.spec.containers[service-resourcesdynamic].resources.*
+        why: "Dimensionnement propre à chaque environnement."
+      - resource: "Deployment/service-resourcesdynamic"
+        path: spec.template.spec.containers[service-resourcesdynamic].imagePullPolicy
+        why: "Preprod : tag `develop` réécrit à chaque build ; prod : tag de release fixe."
+      - resource: "Cluster/resourcesdynamic-db"
+        todo: "Migrer la base de la preprod vers CloudNativePG (cnpg.enabled), par dump/restore pour garder les UUID des planètes."
+      - resource: "*/service-resourcesdynamic-postgresql"
+        todo: "Migrer la base de la preprod vers CloudNativePG (cnpg.enabled), par dump/restore pour garder les UUID des planètes."
+      - resource: "Deployment/service-resourcesdynamic"
+        path: spec.template.spec.containers[service-resourcesdynamic].env[POSTGRES_HOST].value
+        todo: "Migrer la base de la preprod vers CloudNativePG (cnpg.enabled), par dump/restore pour garder les UUID des planètes."
+      - resource: "Deployment/service-resourcesdynamic"
+        path: spec.template.spec.containers[service-resourcesdynamic].env[POSTGRES_PASSWORD].valueFrom.secretKeyRef.name
+        todo: "Migrer la base de la preprod vers CloudNativePG (cnpg.enabled), par dump/restore pour garder les UUID des planètes."
+      - resource: "Deployment/service-resourcesdynamic"
+        path: spec.template.spec.initContainers
+        todo: "Migrer la base de la preprod vers CloudNativePG (cnpg.enabled), par dump/restore pour garder les UUID des planètes."
+
   traefik:
     ignore:
       - resource: Deployment/traefik
