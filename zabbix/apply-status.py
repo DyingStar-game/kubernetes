@@ -160,6 +160,9 @@ HOSTS = [
         "only_items": [
             "game.health[resourcesdynamic]",
             "net.tcp.service[tcp,{$RESOURCESDYNAMIC_DB_HOST}.{$K8S_NS}.svc,5432]",
+            "net.tcp.service[tcp,service-persistence.{$K8S_NS}.svc,9100]",
+            "net.tcp.service[tcp,service-persistence.{$K8S_NS}.svc,3001]",
+            "net.tcp.service[tcp,service-persistence-scylladb.{$K8S_NS}.svc,9042]",
         ],
         "description": "Prod game services checked from inside the cluster (in-cluster proxy); see zabbix/README.md.",
     },
