@@ -188,7 +188,9 @@ scylladb:
   image:
     registry: docker.io
     repository: scylladb/scylla
-    tag: "6.2"
+    # Pinned patch version: "6.2" moves, and the preprod and prod nodes would
+    # pull different versions. 6.2.3 is what the preprod ran with "6.2".
+    tag: "6.2.3"
     pullPolicy: IfNotPresent
   auth:
     # Default ScyllaDB superuser. ScyllaDB starts with cassandra/cassandra when
