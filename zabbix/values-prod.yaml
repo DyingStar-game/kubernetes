@@ -1,5 +1,36 @@
-# Production overrides for Zabbix chart.
+# Production overrides for the Zabbix chart (cluster dyingstar-prod, deployed by
+# argocd/prod/observability/zabbix-app.yaml).
+#
+# Only the proxy runs here: Zabbix checks the game services from inside the
+# cluster through it. Node and pod metrics already reach the home Prometheus
+# through k8s-monitoring, so there is no Agent2.
+#
+# Before the first sync:
+#   - the Secret `zabbix-psk` (keys PSK and PSK_IDENTITY, see values.yaml) must
+#     exist in the namespace `zabbix`;
+#   - the firewall of the Zabbix server must accept 10051/tcp from the public IP
+#     of every prod node;
+#   - no other running proxy may use the name dyingstar-prod-proxy.
 zabbix:
+  # Same version as the Zabbix server: upgrade them together.
+  zabbixImageTag: ubuntu-7.4.15
+
+  # The chart's ClusterRole (nodes/proxy…) only serves the agent.
+  rbac:
+    create: false
+
   zabbixProxy:
-    ZBX_SERVER_HOST: "monitoring.dyingstar-game.com"   # Replace with your Zabbix server FQDN/IP
+    ZBX_SERVER_HOST: "monitoring.dyingstar-game.com"
     ZBX_HOSTNAME: "dyingstar-prod-proxy"
+
+  # The chart mounts the agent's extraVolumes in the proxy pod even when the
+  # agent is disabled: empty them, or the pod gets `zabbix-psk` twice.
+  zabbixAgent:
+    enabled: false
+    extraEnv: []
+    extraVolumes: []
+    extraVolumeMounts: []
+
+  # The proxy does not call the Kubernetes API.
+  serviceAccount:
+    automountServiceAccountToken: false
