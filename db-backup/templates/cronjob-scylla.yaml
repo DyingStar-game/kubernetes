@@ -94,7 +94,14 @@ spec:
                   ex sh -c 'cd "$1/$2" && tar -cf - */snapshots/"$3"' _ "${DATA_DIR}" "${KEYSPACE}" "${TAG}" \
                     | gzip -6 > "${OUT}.part"
                   files="$(tar -tzf "${OUT}.part" | grep -c 'Data.db$' || true)"
-                  [ "${files}" -gt 0 ] || { echo "no sstable in archive"; exit 1; }
+                  if [ "${files}" -eq 0 ]; then
+                    # No sstable is only normal for a keyspace that holds no data yet (a
+                    # new world): accept it only when Scylla reports 0 live bytes for every
+                    # table, after the flush done by the snapshot. The schema is still kept.
+                    live="$(ex nodetool tablestats "${KEYSPACE}" | awk -F: '/Space used \(live\)/ {s += $2} END {print s + 0}')"
+                    [ "${live}" = "0" ] || { echo "no sstable in archive, but ${live} live bytes in ${KEYSPACE}"; exit 1; }
+                    echo "    keyspace ${KEYSPACE} is empty: the archive only holds the schema"
+                  fi
                   mv "${OUT}.part" "${OUT}"
                   echo "    ok  $(ls -lh "${OUT}" | awk '{print $5}')  ${files} sstable(s)"
 
