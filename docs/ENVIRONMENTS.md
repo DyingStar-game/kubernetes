@@ -16,7 +16,7 @@ Les règles ci-dessous font en sorte que **la prod ne reçoive que ce qui a ét�
 | Interface Argo CD (accès admin, `ip-allowlists/`) | https://argocd-preprod.dyingstar-game.space | https://argocd.dyingstar-game.space |
 | Namespace du jeu | `dyingstar-preprod` | `dyingstar-prod` |
 | Config | base commune + `values-preprod.yaml` | base commune + `values-prod.yaml` |
-| Images | `develop` | tags de release `vX.Y.Z` |
+| Images | `develop` | tags de release `vX.Y.Z` (ou `vX.Y.Z-alpha.N`) |
 
 Les autres environnements :
 - **dev-shared** (Keycloak et sauvegardes de dev, sur le cluster maison) suit aussi `develop`, par `argocd/preprod/infra/*-dev-shared-app.yaml`.
@@ -93,7 +93,7 @@ newMatchmaking:
 - **Namespaces** : `dyingstar-preprod` et `dyingstar-prod`.
 - **Images** :
   - preprod : tag `develop`, reconstruit par le dépôt `services` ;
-  - prod : tag de release `vX.Y.Z`, construit à partir d'un tag git (par exemple `keycloak-v26.8.2` → `keycloak:v26.8.2`). Jamais `develop` ni `latest`.
+  - prod : tag de release `vX.Y.Z` (ou `vX.Y.Z-alpha.N`), construit à partir d'un tag git (par exemple `keycloak-v26.8.2` → `keycloak:v26.8.2`). Jamais `develop` ni `latest`.
   - Passer une version en prod = une PR qui change le tag dans `values-prod.yaml`, puis la promotion.
 - **`targetRevision`** : `develop` ou `main` en toutes lettres, **jamais `HEAD`**. `HEAD` suit la branche par défaut du dépôt, qui est `develop` : une app de prod en `HEAD` suivrait donc la preprod.
 

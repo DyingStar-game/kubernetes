@@ -4,5 +4,8 @@
 # Zabbix pre-shared keys — secrets, keep them out of the repository
 *.psk
 
+# Python
+__pycache__/
+
 # graphify (graphe de connaissance local)
 graphify-out/

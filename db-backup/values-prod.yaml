@@ -25,3 +25,10 @@ postgres:
       host: keycloak-db-rw
       database: keycloak
       secretName: keycloak-db-secret
+    # service-resourcesdynamic (service-resourcesdynamic/templates/cnpg-cluster.yaml):
+    # small, but its planet UUIDs are referenced by the world that
+    # service-persistence saves. They cannot be regenerated.
+    - name: resourcesdynamic
+      host: resourcesdynamic-db-rw
+      database: resources_dynamic
+      secretName: resourcesdynamic-db-auth

@@ -35,6 +35,7 @@ only_prod:
   etcd-backup: "Sauvegarde etcd propre au cluster kubeadm de prod (cluster-prod/)."
   gateway-api-crds: "CRD Gateway API installées à part sur le cluster prod."
   local-path-provisioner: "Stockage local du cluster prod (la maison a son propre provisioner)."
+  zabbix: "Proxy Zabbix de la prod ; celui de la preprod est une release Helm manuelle (ns monitoring)."
 
 # Écarts déclarés, pour tous les composants (`ignore`) ou par composant
 # (`apps.<nom de l'Application de prod>.ignore`). Chaque règle a :
@@ -132,6 +133,28 @@ apps:
       - resource: NetworkPolicy/keycloak-db
         path: spec.ingress[*].from[*].namespaceSelector.matchLabels.kubernetes.io/metadata.name
         why: "Alloy : namespace observability à la maison, k8s-monitoring en prod."
+
+  service-resourcesdynamic:
+    ignore:
+      - resource: "Deployment/service-resourcesdynamic"
+        path: spec.template.spec.containers[service-resourcesdynamic].resources.*
+        why: "Dimensionnement propre à chaque environnement."
+      - resource: "Deployment/service-resourcesdynamic"
+        path: spec.template.spec.containers[service-resourcesdynamic].imagePullPolicy
+        why: "Preprod : tag `develop` réécrit à chaque build ; prod : tag de release fixe."
+      - resource: "Cluster/resourcesdynamic-db"
+        todo: "Migrer la base de la preprod vers CloudNativePG (cnpg.enabled), par dump/restore pour garder les UUID des planètes."
+      - resource: "*/service-resourcesdynamic-postgresql"
+        todo: "Migrer la base de la preprod vers CloudNativePG (cnpg.enabled), par dump/restore pour garder les UUID des planètes."
+      - resource: "Deployment/service-resourcesdynamic"
+        path: spec.template.spec.containers[service-resourcesdynamic].env[POSTGRES_HOST].value
+        todo: "Migrer la base de la preprod vers CloudNativePG (cnpg.enabled), par dump/restore pour garder les UUID des planètes."
+      - resource: "Deployment/service-resourcesdynamic"
+        path: spec.template.spec.containers[service-resourcesdynamic].env[POSTGRES_PASSWORD].valueFrom.secretKeyRef.name
+        todo: "Migrer la base de la preprod vers CloudNativePG (cnpg.enabled), par dump/restore pour garder les UUID des planètes."
+      - resource: "Deployment/service-resourcesdynamic"
+        path: spec.template.spec.initContainers
+        todo: "Migrer la base de la preprod vers CloudNativePG (cnpg.enabled), par dump/restore pour garder les UUID des planètes."
 
   traefik:
     ignore:
