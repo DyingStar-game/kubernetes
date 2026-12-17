@@ -1,11 +1,16 @@
-# Production overrides for service-persistence
-# Usage: helm upgrade --install -n dyingstar-prod service-persistence ./service-persistence -f service-persistence/values-prod.yaml
+# Production overrides for service-persistence (cluster dyingstar-prod,
+# deployed by argocd/prod/game/service-persistence-app.yaml).
+#
+# The prod world started empty (alpha 1): Horizon imports its
+# startup_items.json itself on first start.
 
 replicaCount: 1
 
 image:
   repository: harbor.dyingstar-game.space/dyingstar/persistence
   pullPolicy: IfNotPresent
+  # Built by the services repo tag persistence-v0.1.0-alpha.1.
+  tag: v0.1.0-alpha.1
 
 resources:
   requests:
@@ -13,17 +18,25 @@ resources:
     memory: 128Mi
   limits:
     cpu: 2
-    memory: 2Gi
+    # Same as preprod: the service peaked at 1.6 GiB there (30 days to
+    # 2026-12-18) and was OOMKilled at 1Gi.
+    memory: 4Gi
 
 scylladb:
   auth:
-    password: "CHANGE_ME_IN_PRODUCTION"
+    # Created by hand before the first sync, never in git. The init container
+    # sets this password on the `cassandra` superuser at first start:
+    #   kubectl --context dyingstar-prod -n dyingstar-prod create secret generic service-persistence-scylladb \
+    #     --from-literal=username=cassandra --from-literal=password="$(openssl rand -hex 24)"
+    existingSecret: "service-persistence-scylladb"
+  # Scylla needs fs.aio-max-nr above the kernel default on the node
+  # (cluster-prod/hosts/prepare-host.sh).
   args:
     - "--smp"
     - "2"
   persistence:
     enabled: true
-    size: 10Gi
+    size: 50Gi
   resources:
     requests:
       cpu: 500m
