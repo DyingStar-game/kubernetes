@@ -43,7 +43,7 @@ ssh root@<ip> bash /root/cluster-prod-hosts/prepare-host.sh <hostname> <public-i
 ```
 
 `prepare-host.sh` is idempotent. It handles the hostname, key-only SSH, SELinux
-permissive, swap off, modules and sysctl, containerd 2.3.6, kubeadm/kubelet/kubectl
+permissive, swap off, modules and sysctl (including `fs.aio-max-nr` for ScyllaDB), containerd 2.3.6, kubeadm/kubelet/kubectl
 1.36.2, HAProxy, public-guard and wg0.
 
 OPNsense side (instance `wg_k8s`): one peer per node, AllowedIPs `/32`, endpoint

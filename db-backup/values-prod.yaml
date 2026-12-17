@@ -32,3 +32,10 @@ postgres:
       host: resourcesdynamic-db-rw
       database: resources_dynamic
       secretName: resourcesdynamic-db-auth
+
+# service-persistence's ScyllaDB: the game world. Shipped over SFTP like the
+# PostgreSQL dumps (templates/cronjob-scylla.yaml).
+scylla:
+  enabled: true
+  deployment: service-persistence-scylladb
+  keyspace: dyingstar

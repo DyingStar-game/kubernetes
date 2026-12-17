@@ -20,6 +20,10 @@ metadata:
   name: {{ include "service-persistence.fullname" . }}-scylladb
   labels:
     {{- include "service-persistence.labels" . | nindent 4 }}
+  annotations:
+    # The game world lives here, and the local-path StorageClass deletes the
+    # data with the claim: Argo CD must never prune or delete it.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   accessModes:
     - ReadWriteOnce

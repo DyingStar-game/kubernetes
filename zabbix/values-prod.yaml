@@ -22,6 +22,9 @@ zabbix:
   zabbixProxy:
     ZBX_SERVER_HOST: "monitoring.dyingstar-game.com"
     ZBX_HOSTNAME: "dyingstar-prod-proxy"
+    # 3 = warnings. The chart's default, 4 (debug), logs every SQL query of the
+    # proxy, and these logs are shipped to Loki.
+    ZBX_DEBUGLEVEL: 3
 
   # The chart mounts the agent's extraVolumes in the proxy pod even when the
   # agent is disabled: empty them, or the pod gets `zabbix-psk` twice.

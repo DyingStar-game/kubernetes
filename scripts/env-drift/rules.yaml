@@ -134,6 +134,21 @@ apps:
         path: spec.ingress[*].from[*].namespaceSelector.matchLabels.kubernetes.io/metadata.name
         why: "Alloy : namespace observability à la maison, k8s-monitoring en prod."
 
+  service-persistence:
+    ignore:
+      - resource: "Deployment/service-persistence"
+        path: spec.template.spec.containers[service-persistence].resources.requests.*
+        why: "Prod : réservation plus haute, le service ne doit pas être affamé par les autres pods."
+      - resource: "Deployment/service-persistence-scylladb"
+        path: spec.template.spec.containers[scylladb].resources.requests.*
+        why: "Prod : réservation plus haute pour ScyllaDB."
+      - resource: "Deployment/service-persistence"
+        path: spec.template.spec.containers[service-persistence].imagePullPolicy
+        why: "Preprod : tag `develop` réécrit à chaque build ; prod : tag de release fixe."
+      - resource: "PersistentVolumeClaim/service-persistence-scylladb"
+        path: spec.resources.requests.storage
+        why: "Prod : 50Gi réservés pour le monde ; la preprod n'occupe que quelques Mo."
+
   service-resourcesdynamic:
     ignore:
       - resource: "Deployment/service-resourcesdynamic"

@@ -113,9 +113,10 @@ Les services arrivent en prod un par un. Un seul hôte pour l'instant :
 
 Le template couvre tous les services. Sur cet hôte, `apply-status.py` n'active que les items listés dans `only_items` et désactive les autres. Sans ce filtre, un service pas encore déployé mettrait la page de statut en « Major outage ».
 
-| Service en prod | Items actifs |
-| --- | --- |
-| service-resourcesdynamic | `/api/health` et port 5432 de sa base CNPG (`{$RESOURCESDYNAMIC_DB_HOST}` = `resourcesdynamic-db-rw`) |
+| Service en prod | Items actifs | Composant Cachet |
+| --- | --- | --- |
+| service-resourcesdynamic | `/api/health` et port 5432 de sa base CNPG (`{$RESOURCESDYNAMIC_DB_HOST}` = `resourcesdynamic-db-rw`) | Serveur de jeu |
+| service-persistence | ports 9100 (WebSocket) et 3001 (REST), port 9042 de sa ScyllaDB | Serveur de jeu |
 
 **Quand un service arrive en prod** :
 1. Ajouter les clés de ses items à `only_items`.
