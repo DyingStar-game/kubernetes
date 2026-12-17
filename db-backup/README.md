@@ -12,7 +12,7 @@ written to a TrueNAS NFS dataset whose ZFS snapshots keep the history.
 |---|---|---|---|
 | `db-backup` + `values-preprod.yaml` | `dyingstar-preprod` | ArgoCD `argocd/preprod/infra/db-backup-app.yaml` | 9 CNPG clusters, `service-resourcesdynamic-postgresql`, ScyllaDB keyspace `dyingstar` |
 | `db-backup` + `values-dev-shared.yaml` | `dyingstar-dev-shared` | ArgoCD (`argocd/preprod/infra/db-backup-dev-shared-app.yaml`) | PostGIS `planets` (+ roles), Keycloak `keycloak` |
-| `db-backup` + `values-prod.yaml` (cluster `dyingstar-prod`) | `dyingstar-prod` | ArgoCD prod `argocd/prod/infra/db-backup-app.yaml` | Keycloak `keycloak` (prod), **SFTP** mode (§ Destination sftp) |
+| `db-backup` + `values-prod.yaml` (cluster `dyingstar-prod`) | `dyingstar-prod` | ArgoCD prod `argocd/prod/infra/db-backup-app.yaml` | Keycloak `keycloak`, `resourcesdynamic-db` (CNPG), ScyllaDB keyspace `dyingstar` of `service-persistence`, **SFTP** mode (§ Destination sftp) |
 
 ## Layout on the NAS
 
@@ -186,9 +186,14 @@ home link drops. With `destination: sftp`:
   script, same `pg_restore --list` check);
 - the `ship` container (rclone) copies `postgresql/` to `<sftp.path>/postgresql/`
   on TrueNAS, then deletes the remote dumps older than `keepDays`;
+- ScyllaDB, same pattern: `scylla-backup` (snapshot, schema, tar.gz) then
+  `ship` run as init containers, and `ship` copies `scylladb/` to
+  `<sftp.path>/scylladb/`. The `clear-snapshots` container comes last: the
+  snapshots of the keyspace are cleared only once the archive is on TrueNAS,
+  as in nfs mode;
 - a cut tunnel only fails the Job (connect timeout 15 s); a failed dump fails
   the init container, so nothing is shipped that day;
-- no PV/PVC is rendered; ScyllaDB is not supported in this mode (render fails).
+- no PV/PVC is rendered.
 
 TrueNAS side (once): directory `/mnt/storage1/dyingstar/db-backups/prod`,
 owned by the SFTP user `etcd-backup` (the etcd backup's user, see

@@ -13,6 +13,12 @@ Daily ScyllaDB backup:
      up forever (1039 of them / 390 MB after a few weeks). They still protect
      against a bad TRUNCATE during the day; tonight's archive replaces them.
      Skipped when the backup fails, so they are only dropped once covered.
+
+destination sftp (prod): steps 1-4 run as an init container into an emptyDir,
+then `ship` (rclone, init container too) copies scylladb/ to
+<sftp.path>/scylladb/ on TrueNAS and deletes the remote archives older than
+keepDays. Step 5 runs last, in the `clear-snapshots` container: only once the
+archive is on the NAS, as with nfs.
 */}}
 apiVersion: batch/v1
 kind: CronJob
@@ -35,7 +41,11 @@ spec:
         spec:
           restartPolicy: Never
           serviceAccountName: {{ include "db-backup.fullname" . }}-scylla
+          {{- if eq .Values.destination "sftp" }}
+          initContainers:
+          {{- else }}
           containers:
+          {{- end }}
             - name: scylla-backup
               image: "{{ .Values.scylla.image.repository }}:{{ .Values.scylla.image.tag }}"
               imagePullPolicy: {{ .Values.scylla.image.pullPolicy }}
@@ -91,6 +101,9 @@ spec:
                   echo "==> pruning backups older than ${KEEP_DAYS} days"
                   find "${DIR}" -type f \( -name '*.tar.gz' -o -name '*.cql' -o -name '*.part' \) \
                     -mtime "+${KEEP_DAYS}" -print -delete
+                  {{- if eq .Values.destination "sftp" }}
+                  echo "==> ScyllaDB archive ready, shipped by the next container"
+                  {{- else }}
                   {{- if .Values.scylla.clearAutoSnapshots }}
 
                   # Only reached when the archive above is complete (set -e).
@@ -99,6 +112,7 @@ spec:
                   ex nodetool clearsnapshot "${KEYSPACE}"
                   {{- end }}
                   echo "==> ScyllaDB backup OK"
+                  {{- end }}
               volumeMounts:
                 - name: backup
                   mountPath: /backup
@@ -106,5 +120,36 @@ spec:
               resources:
                 {{- toYaml . | nindent 16 }}
               {{- end }}
+          {{- if eq .Values.destination "sftp" }}
+            {{- include "db-backup.shipContainer" (dict "ctx" . "dir" "scylladb" "include" (list "*.tar.gz" "*.cql")) | nindent 12 }}
+          containers:
+            # Runs only once the archive is on TrueNAS (init containers above).
+            - name: clear-snapshots
+              image: "{{ .Values.scylla.image.repository }}:{{ .Values.scylla.image.tag }}"
+              imagePullPolicy: {{ .Values.scylla.image.pullPolicy }}
+              env:
+                - name: SCYLLA_DEPLOYMENT
+                  value: {{ .Values.scylla.deployment | quote }}
+                - name: SCYLLA_CONTAINER
+                  value: {{ .Values.scylla.container | quote }}
+                - name: KEYSPACE
+                  value: {{ .Values.scylla.keyspace | quote }}
+              command:
+                - /bin/bash
+                - -c
+                - |
+                  set -euo pipefail
+                  {{- if .Values.scylla.clearAutoSnapshots }}
+                  ex() { kubectl exec -i "deploy/${SCYLLA_DEPLOYMENT}" -c "${SCYLLA_CONTAINER}" -- "$@"; }
+                  n="$(ex nodetool listsnapshots | grep -c " ${KEYSPACE} " || true)"
+                  echo "==> clearing all ${n} snapshot(s) of keyspace ${KEYSPACE} (auto-snapshots included)"
+                  ex nodetool clearsnapshot "${KEYSPACE}"
+                  {{- end }}
+                  echo "==> ScyllaDB backup OK"
+              {{- with .Values.scylla.resources }}
+              resources:
+                {{- toYaml . | nindent 16 }}
+              {{- end }}
+          {{- end }}
           {{- include "db-backup.podCommon" . | trim | nindent 10 }}
 {{- end }}
