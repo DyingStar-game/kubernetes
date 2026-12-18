@@ -26,8 +26,7 @@ chatAuth:
     existingSecret: textchat-social-client
 
 # Clients connect with wss://chat-preprod.dyingstar-game.space (listener
-# `chat`, HTTPS). The `web` listener (ws:// on port 80) stays until the Zabbix
-# check of the preprod chat moves to https (zabbix/apply-status.py), then goes.
+# `chat`, HTTPS): the player's token is the MQTT username, never over ws://.
 httpRoute:
   enabled: true
   annotations: {}
@@ -35,9 +34,6 @@ httpRoute:
     - name: traefik-gateway
       namespace: traefik
       sectionName: chat
-    - name: traefik-gateway
-      namespace: traefik
-      sectionName: web
   hostnames:
     - "chat-preprod.dyingstar-game.space"
   rules:
