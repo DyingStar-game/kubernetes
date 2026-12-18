@@ -134,6 +134,44 @@ apps:
         path: spec.ingress[*].from[*].namespaceSelector.matchLabels.kubernetes.io/metadata.name
         why: "Alloy : namespace observability à la maison, k8s-monitoring en prod."
 
+  livekit:
+    ignore:
+      - resource: "ConfigMap/livekit-config"
+        path: data.livekit.yaml
+        why: "Prod : IP publique de node4 annoncée (node_ip) et seule l'interface publique donne des candidats ICE ; la preprod passe par la redirection de l'OPNsense (use_external_ip)."
+      - resource: "Deployment/livekit"
+        path: spec.template.spec.hostNetwork
+        why: "Prod : réseau de l'hôte, le média arrive sans NAT sur 213.246.57.140:7882/udp ; preprod : NodePort derrière l'OPNsense."
+      - resource: "Deployment/livekit"
+        path: spec.template.spec.dnsPolicy
+        why: "Suit hostNetwork (ClusterFirstWithHostNet)."
+      - resource: "Deployment/livekit"
+        path: spec.strategy
+        why: "Suit hostNetwork : deux pods ne peuvent pas prendre les mêmes ports de l'hôte (Recreate)."
+      - resource: "Deployment/livekit"
+        path: spec.template.spec.nodeSelector
+        why: "Prod : fixé sur node4, dont l'IP publique est annoncée aux clients."
+      - resource: "Deployment/livekit"
+        path: spec.template.spec.containers[livekit].resources.*
+        why: "Dimensionnement propre à chaque environnement."
+      - resource: "Deployment/livekit-redis"
+        path: spec.template.spec.containers[redis].resources.*
+        why: "Dimensionnement propre à chaque environnement."
+      - resource: "Deployment/livekit-redis"
+        path: spec.template.spec.volumes[data].*
+        why: "Prod : Redis sans volume (état de routage éphémère, reconstruit par LiveKit) ; le PVC de la preprod est historique."
+      - resource: "PersistentVolumeClaim/livekit-redis"
+        why: "Idem : pas de volume Redis en prod."
+      - resource: "Service/livekit"
+        path: spec.type
+        why: "Preprod : NodePort derrière l'OPNsense ; prod : ClusterIP, le média passe par le réseau de l'hôte."
+      - resource: "Service/livekit"
+        path: spec.ports[*].nodePort
+        why: "Idem : NodePorts de la preprod seulement."
+      - resource: "HTTPRoute/livekit"
+        path: spec.parentRefs[traefik-gateway].sectionName
+        why: "Preprod : ws:// sur le listener web ; prod : wss:// sur son listener HTTPS `livekit`."
+
   service-monitoring:
     ignore:
       - resource: "ServiceMonitor/service-monitoring"
