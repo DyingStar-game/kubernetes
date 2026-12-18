@@ -11,7 +11,13 @@ data:
     # Mosquitto config for the DyingStar text chat broker.
     # Log to stdout so kubectl logs / Freelens can read it.
     log_dest stdout
+    {{- if eq .Values.mosquitto.auth.mode "jwt" }}
+    # Off in jwt mode: the "New client connected" line prints the username,
+    # which is the player's Keycloak access token.
+    connection_messages false
+    {{- else }}
     connection_messages true
+    {{- end }}
 
     # Native MQTT (TCP).
     listener {{ .Values.mosquitto.service.mqttPort }}
@@ -30,8 +36,10 @@ data:
     auth_plugin /mosquitto/go-auth.so
     auth_opt_log_level info
     {{- if .Values.mosquitto.metrics.enabled }}
-    # jwt first (every player); `files` only knows the metrics exporter, which may read $SYS/# and nothing else.
-    auth_opt_backends jwt,files
+    # `files` first: it only knows the metrics exporter, which may read $SYS/# and nothing else. A player (username = a JWT)
+    # misses it in memory and goes on to jwt. With jwt first, every $SYS message delivered to the exporter cost an ACL call
+    # to chatauth (~3/s) and an "invalid token" log line.
+    auth_opt_backends files,jwt
     auth_opt_files_password_path /etc/mosquitto-auth/passwd
     auth_opt_files_acl_path /etc/mosquitto-auth/acls
     {{- else }}
