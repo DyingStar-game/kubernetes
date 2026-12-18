@@ -1,0 +1,39 @@
+# godotserver: the Godot game servers (image of the DyingStar repo). Horizon sizes
+# the pool (horizon chart, gameServerAutoscale) and reaches them through the
+# headless Service `godotserver`.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: godotserver
+  namespace: argocd
+spec:
+  project: game
+  source:
+    repoURL: 'https://github.com/DyingStar-game/kubernetes.git'
+    targetRevision: main
+    path: godotserver
+    helm:
+      valueFiles:
+        - values-prod.yaml
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: dyingstar-prod
+  # Horizon sets the replicas: selfHeal must not put them back.
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/replicas
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 5m
