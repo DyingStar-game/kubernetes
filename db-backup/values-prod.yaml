@@ -52,6 +52,10 @@ postgres:
       host: social-db-rw
       database: social
       secretName: social-db-auth
+    - name: universesimulator
+      host: universesimulator-db-rw
+      database: universesimulator
+      secretName: universesimulator-db-auth
 
 # service-persistence's ScyllaDB: the game world. Shipped over SFTP like the
 # PostgreSQL dumps (templates/cronjob-scylla.yaml).
