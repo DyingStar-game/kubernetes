@@ -190,6 +190,9 @@ apps:
         path: spec.template.spec.containers[service-social].env[MQTT_CLIENT_ID]
         todo: "Idem : MQTT après textchat."
       - resource: "Deployment/service-social"
+        path: spec.template.spec.containers[service-social].env[MQTT_CLIENT_SECRET]
+        todo: "Idem : MQTT après textchat (Secret `service-social-mqtt-client`, déjà prévu en prod)."
+      - resource: "Deployment/service-social"
         path: spec.template.spec.containers[service-social].resources.limits.*
         why: "Prod : plafonds plus hauts (1 CPU, 1Gi) pour les joueurs de l'alpha."
       - resource: "Deployment/service-social"
