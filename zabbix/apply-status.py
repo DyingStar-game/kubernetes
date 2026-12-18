@@ -168,6 +168,7 @@ HOSTS = [
             "voice.public",
             "services.public[social]",
             "chat.public.ws",
+            "services.public[economie]",
         ],
         "description": "Prod game entry points checked from outside the cluster; see zabbix/README.md.",
     },
@@ -206,6 +207,9 @@ HOSTS = [
             # textchat: the broker's MQTT port and chatauth (both « Chat texte »).
             "net.tcp.service[tcp,textchat-mosquitto.{$K8S_NS}.svc,1883]",
             "game.health[chatauth]",
+            # service-economie (« Services de jeu »).
+            "game.health[economie]",
+            "net.tcp.service[tcp,economie-db-rw.{$K8S_NS}.svc,5432]",
         ],
         "description": "Prod game services checked from inside the cluster (in-cluster proxy); see zabbix/README.md.",
     },
