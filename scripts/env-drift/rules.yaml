@@ -28,7 +28,6 @@ only_preprod:
   db-backup-dev-shared: "Sauvegardes de l'environnement dev-shared (cluster maison)."
   grafana: "L'observabilité est centralisée à la maison : la prod y envoie sa télémétrie."
   loki: "Idem : Loki central à la maison."
-  prometheus: "Idem : Prometheus central à la maison."
   tempo: "Idem : Tempo central à la maison."
 
 only_prod:
@@ -172,7 +171,7 @@ apps:
     ignore:
       - resource: ConfigMap/k8s-monitoring-*
         path: data.config.alloy
-        why: "Maison = collecte centrale (Prometheus, Loki, Tempo locaux) ; prod = expédition vers la maison par ingest.dyingstar-game.space."
+        why: "Maison = collecte centrale (Prometheus, Loki, Tempo locaux) ; prod = expédition vers la maison par ingest.dyingstar-game.space, plus une copie des métriques vers le Prometheus local (Freelens)."
       - resource: ConfigMap/k8s-monitoring-release-info
         why: "Nom du cluster dans la télémétrie (preprod / prod)."
       - resource: "*/k8s-monitoring-node-exporter"
@@ -237,6 +236,27 @@ apps:
       - resource: "HTTPRoute/livekit"
         path: spec.parentRefs[traefik-gateway].sectionName
         why: "Preprod : ws:// sur le listener web ; prod : wss:// sur son listener HTTPS `livekit`."
+
+  prometheus:
+    ignore:
+      - resource: ConfigMap/prometheus-server
+        path: data.prometheus.yml
+        why: "Maison = Prometheus central (scrape des pods, CNPG, OTLP des clients) ; prod = Prometheus local pour Freelens, sans scrape, alimenté par l'Alloy de prod (remote-write)."
+      - resource: Deployment/prometheus-server
+        path: spec.template.spec.containers[prometheus-server].args
+        why: "Maison : rétention 15 j et réception OTLP ; prod : rétention 3 j / 3 GB, remote-write seulement."
+      - resource: Deployment/prometheus-server
+        path: spec.template.spec.containers[prometheus-server].resources.*
+        why: "Prod : ~15 000 séries seulement (la maison reçoit preprod + prod + OTLP)."
+      - resource: Deployment/prometheus-server
+        path: spec.template.spec.volumes[storage-volume].*
+        why: "Prod : emptyDir, l'historique de référence est à la maison ; maison : PVC."
+      - resource: PersistentVolumeClaim/prometheus-server
+        why: "Prod : emptyDir, l'historique de référence est à la maison ; maison : PVC."
+      - resource: "*/prometheus-prometheus-node-exporter"
+        why: "Prod : node-exporter fourni par k8s-monitoring."
+      - resource: "*/prometheus-prometheus-pushgateway"
+        why: "Pushgateway inutile en prod."
 
   service-social:
     ignore:
