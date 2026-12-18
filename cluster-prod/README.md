@@ -38,9 +38,20 @@ ssh root@<ip> 'dnf -y install wireguard-tools; install -d -m 700 /etc/wireguard;
   (umask 077; wg genkey > /etc/wireguard/server.key); wg pubkey < /etc/wireguard/server.key'
 # Add hosts/wireguard/wg0-<hostname>.conf with that public key in the other peers' files, then:
 scp -r cluster-prod/hosts root@<ip>:/root/cluster-prod-hosts
-ssh root@<ip> bash /root/cluster-prod-hosts/prepare-host.sh <hostname> <public-iface> [public-tcp-ports]
-# e.g. dyingstarnode4 enp5s0 "80, 443" | dyingstarcp1 eth0
+ssh root@<ip> bash /root/cluster-prod-hosts/prepare-host.sh <hostname> <public-iface> [public-tcp-ports] [public-udp-ports]
 ```
+
+Arguments per node (public ports beyond 22/tcp and 51820/udp):
+
+| Node | Command arguments | Why |
+|---|---|---|
+| dyingstarnode4 | `dyingstarnode4 enp5s0 "80, 443, 7881" "7882"` | Traefik (80, 443); LiveKit media, hostNetwork (7882/udp, ICE/TCP fallback 7881) |
+| dyingstarnode3 | `dyingstarnode3 enp5s0 "80, 443"` | Traefik |
+| dyingstarcp1 | `dyingstarcp1 eth0` | control plane only |
+
+To change only the firewall of a running node, without the rest of the script:
+regenerate `/etc/nftables/public-guard.nft` with the same `sed` as the script,
+check it with `nft -c -f`, then load it with `nft -f` (atomic).
 
 `prepare-host.sh` is idempotent. It handles the hostname, key-only SSH, SELinux
 permissive, swap off, modules and sysctl (including `fs.aio-max-nr` for ScyllaDB), containerd 2.3.6, kubeadm/kubelet/kubectl
