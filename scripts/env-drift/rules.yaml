@@ -213,6 +213,18 @@ apps:
         path: spec.template.spec.initContainers
         why: "Prod : la base CNPG est créée avec l'app, le pod attend qu'elle réponde ; en preprod, elle existait déjà."
 
+  service-inventory:
+    ignore:
+      - resource: "Deployment/service-inventory"
+        path: spec.template.spec.containers[service-inventory].resources.limits.*
+        why: "Prod : plafonds plus hauts (1 CPU, 1Gi) pour les joueurs de l'alpha."
+      - resource: "Deployment/service-inventory"
+        path: spec.template.spec.containers[service-inventory].imagePullPolicy
+        why: "Preprod : tag `develop` réécrit à chaque build ; prod : tag de release fixe."
+      - resource: "Deployment/service-inventory"
+        path: spec.template.spec.initContainers
+        why: "Prod : la base CNPG est créée avec l'app, le pod attend qu'elle réponde ; en preprod, elle existait déjà."
+
   service-monitoring:
     ignore:
       - resource: "ServiceMonitor/service-monitoring"

@@ -25,6 +25,10 @@ postgres:
       host: economie-db-rw
       database: economie
       secretName: economie-db-auth
+    - name: inventory
+      host: inventory-db-rw
+      database: inventory
+      secretName: inventory-db-auth
     - name: keycloak
       host: keycloak-db-rw
       database: keycloak
