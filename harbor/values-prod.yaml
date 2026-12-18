@@ -1,0 +1,97 @@
+# Harbor — container registry for dyingstar-game.space, on the dedicated prod
+# cluster (cluster-prod/), replacing the install on dyingstarnode2
+# (values-preprod.yaml, node2 is cancelled on 2027-01-19).
+#
+# Pinned to dyingstarnode4: its volumes are local-path, so the pods cannot
+# move anyway. Exposed by the prod Traefik Gateway (listener `harbor` in
+# traefik/values-prod.yaml, routes in harbor/manifests-prod/). TLS terminates
+# at Traefik, so Harbor serves plain HTTP internally — do not enable
+# expose.tls.
+#
+# Same chart version and same secrets as the node2 install: the database and
+# the registry blobs are copied from there (see harbor/MIGRATION.md), and the
+# DB holds data encrypted with `secretKey`.
+
+expose:
+  # `clusterIP` deploys Harbor's nginx in front of core/portal/registry; the
+  # HTTPRoute targets its `harbor` Service.
+  type: clusterIP
+  tls:
+    enabled: false
+  clusterIP:
+    name: harbor
+    ports:
+      httpPort: 80
+
+# Must match the public URL clients use, otherwise docker login / push break.
+externalURL: https://harbor.dyingstar-game.space
+
+# ---------------------------------------------------------------------------
+# Secrets — pinned to pre-existing secrets so Argo CD renders are
+# deterministic (full rationale in values-preprod.yaml). harbor-bootstrap and
+# harbor-token-ca were copied as-is from the node2 install (namespace harbor
+# of the home cluster), never committed.
+# ---------------------------------------------------------------------------
+existingSecretSecretKey: harbor-bootstrap
+existingSecretAdminPassword: harbor-bootstrap
+existingSecretAdminPasswordKey: HARBOR_ADMIN_PASSWORD
+
+core:
+  existingSecret: harbor-bootstrap
+  existingXsrfSecret: harbor-bootstrap
+  existingXsrfSecretKey: CSRF_KEY
+  secretName: harbor-token-ca
+  # Anchor reused by every component, see "Scheduling" below.
+  nodeSelector: &node4Selector
+    kubernetes.io/hostname: dyingstarnode4
+
+registry:
+  existingSecret: harbor-bootstrap
+  existingSecretKey: REGISTRY_HTTP_SECRET
+  credentials:
+    existingSecret: harbor-bootstrap
+  nodeSelector: *node4Selector
+
+jobservice:
+  existingSecret: harbor-bootstrap
+  existingSecretKey: JOBSERVICE_SECRET
+  nodeSelector: *node4Selector
+
+# ---------------------------------------------------------------------------
+# Storage — local-path on dyingstarnode4 (/opt/local-path-provisioner, ~900 GB
+# free). local-path does not enforce sizes; they are the claim's nominal size.
+# ---------------------------------------------------------------------------
+persistence:
+  enabled: true
+  persistentVolumeClaim:
+    registry:
+      # 5.8 GB used on node2 (December 2026).
+      size: 50Gi
+    jobservice:
+      jobLog:
+        size: 1Gi
+    database:
+      size: 5Gi
+    redis:
+      size: 1Gi
+    trivy:
+      size: 5Gi
+
+# ---------------------------------------------------------------------------
+# Scheduling — every component on dyingstarnode4 (core, registry and
+# jobservice above). The node has no taint: no tolerations needed.
+# ---------------------------------------------------------------------------
+nginx:
+  nodeSelector: *node4Selector
+portal:
+  nodeSelector: *node4Selector
+trivy:
+  nodeSelector: *node4Selector
+database:
+  internal:
+    nodeSelector: *node4Selector
+redis:
+  internal:
+    nodeSelector: *node4Selector
+exporter:
+  nodeSelector: *node4Selector
