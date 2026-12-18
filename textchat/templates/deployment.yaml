@@ -66,6 +66,9 @@ spec:
               mountPath: {{ $confDir }}
             - name: bin-data
               mountPath: /opt/mosquitto
+            - name: www
+              mountPath: /mosquitto/www
+              readOnly: true
             {{- if and $jwt .Values.mosquitto.metrics.enabled }}
             - name: metrics-auth
               mountPath: /etc/mosquitto-auth
@@ -121,6 +124,12 @@ spec:
           emptyDir: {}
         - name: bin-data
           emptyDir: {}
+        - name: www
+          configMap:
+            name: {{ include "textchat.fullname" . }}-mosquitto
+            items:
+              - key: index.html
+                path: index.html
         {{- if and $jwt .Values.mosquitto.metrics.enabled }}
         - name: metrics-auth
           secret:
