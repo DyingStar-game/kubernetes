@@ -236,6 +236,18 @@ apps:
         path: spec.template.spec.containers[service-monitoring].imagePullPolicy
         why: "Preprod : tag `develop` réécrit à chaque build ; prod : tag de release fixe."
 
+  service-market:
+    ignore:
+      - resource: "Deployment/service-market"
+        path: spec.template.spec.containers[service-market].resources.limits.*
+        why: "Prod : plafonds plus hauts (1 CPU, 1Gi) pour les joueurs de l'alpha."
+      - resource: "Deployment/service-market"
+        path: spec.template.spec.containers[service-market].imagePullPolicy
+        why: "Preprod : tag `develop` réécrit à chaque build ; prod : tag de release fixe."
+      - resource: "Deployment/service-market"
+        path: spec.template.spec.initContainers
+        why: "Prod : la base CNPG est créée avec l'app, le pod attend qu'elle réponde ; en preprod, elle existait déjà."
+
   service-mission:
     ignore:
       - resource: "Deployment/service-mission"
