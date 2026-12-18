@@ -19,6 +19,8 @@ mosquitto:
 chatAuth:
   image:
     tag: "develop"
+    # `develop` is rewritten by every build: pull it at each pod start.
+    pullPolicy: Always
   oidcIssuer: "https://auth-preprod.dyingstar-game.com/realms/dyingstar"
   socialApi:
     existingSecret: textchat-social-client
