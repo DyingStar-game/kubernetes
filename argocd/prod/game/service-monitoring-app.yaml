@@ -1,0 +1,31 @@
+# service-monitoring: the metrics bridge Horizon feeds (ds_bridge), read by
+# Prometheus (through the prod Alloy) and Zabbix. Stateless, no Secret.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: service-monitoring
+  namespace: argocd
+spec:
+  project: game
+  source:
+    repoURL: 'https://github.com/DyingStar-game/kubernetes.git'
+    targetRevision: main
+    path: service-monitoring
+    helm:
+      valueFiles:
+        - values-prod.yaml
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: dyingstar-prod
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 5m

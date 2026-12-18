@@ -7,12 +7,10 @@ image:
 serviceMonitor:
   enabled: true
 
-# Collecté par le job `kubernetes-pods` du Prometheus d'observability (annotations
-# prometheus.io/*, chemin /metrics par défaut). k8s.grafana.com/scrape est l'équivalent
-# pour Alloy (annotationAutodiscovery, désactivé tant qu'Alloy ne livre pas ses métriques).
+# prometheus.io/* : dans values.yaml. k8s.grafana.com/scrape est l'équivalent pour
+# Alloy (annotationAutodiscovery, désactivé à la maison) : lu par personne aujourd'hui,
+# gardé pour ne pas redémarrer le pod.
 podAnnotations:
-  prometheus.io/scrape: "true"
-  prometheus.io/port: "9300"
   k8s.grafana.com/scrape: "true"
 
 resources:

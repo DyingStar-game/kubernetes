@@ -15,7 +15,13 @@ serviceAccount:
   annotations: {}
   name: ""
 
-podAnnotations: {}
+# Prometheus annotations, read by every environment: the home Prometheus job
+# `kubernetes-pods` (dev, preprod) and the prod Alloy (annotationAutodiscovery
+# of k8s-monitoring/prod/values.yaml). Without them the horizon_* metrics
+# (players connected, Godot servers, authentications) are never collected.
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "9300"
 podLabels: {}
 
 podSecurityContext: {}
