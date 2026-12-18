@@ -9,8 +9,9 @@ replicaCount: 1
 image:
   repository: harbor.dyingstar-game.space/dyingstar/persistence
   pullPolicy: IfNotPresent
-  # Built by the services repo tag persistence-v0.1.0-alpha.1.
-  tag: v0.1.0-alpha.1
+  # Built by the services repo tag persistence-v0.1.0-alpha.2 (alpha.1 logged
+  # the ScyllaDB password at startup).
+  tag: v0.1.0-alpha.2
 
 resources:
   requests:
