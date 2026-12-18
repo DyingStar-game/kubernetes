@@ -190,6 +190,9 @@ apps:
         path: spec.template.spec.containers[service-social].env[MQTT_CLIENT_ID]
         todo: "Idem : MQTT après textchat."
       - resource: "Deployment/service-social"
+        path: spec.template.spec.containers[service-social].resources.limits.*
+        why: "Prod : plafonds plus hauts (1 CPU, 1Gi) pour les joueurs de l'alpha."
+      - resource: "Deployment/service-social"
         path: spec.template.spec.containers[service-social].imagePullPolicy
         why: "Preprod : tag `develop` réécrit à chaque build ; prod : tag de release fixe."
       - resource: "Deployment/service-social"

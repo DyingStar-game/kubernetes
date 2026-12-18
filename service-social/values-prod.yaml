@@ -20,8 +20,8 @@ resources:
     cpu: 100m
     memory: 128Mi
   limits:
-    cpu: 500m
-    memory: 512Mi
+    cpu: 1
+    memory: 1Gi
 
 # CloudNativePG database (templates/cnpg-cluster.yaml). The password must be safe
 # in a URL (DATABASE_URL): hexadecimal.
