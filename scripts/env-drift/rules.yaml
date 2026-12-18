@@ -134,6 +134,17 @@ apps:
         path: spec.ingress[*].from[*].namespaceSelector.matchLabels.kubernetes.io/metadata.name
         why: "Alloy : namespace observability à la maison, k8s-monitoring en prod."
 
+  service-monitoring:
+    ignore:
+      - resource: "ServiceMonitor/service-monitoring"
+        why: "La prod n'a pas de prometheus-operator (ni le CRD) : son Alloy collecte par les annotations prometheus.io/*. En preprod, le ServiceMonitor existe mais ne sert pas (job kubernetes-pods)."
+      - resource: "Deployment/service-monitoring"
+        path: spec.template.metadata.annotations.k8s.grafana.com/scrape
+        why: "Annotation lue par personne (autodécouverte Alloy désactivée à la maison, l'Alloy de prod lit prometheus.io/*), gardée en preprod pour ne pas redémarrer le pod."
+      - resource: "Deployment/service-monitoring"
+        path: spec.template.spec.containers[service-monitoring].imagePullPolicy
+        why: "Preprod : tag `develop` réécrit à chaque build ; prod : tag de release fixe."
+
   service-persistence:
     ignore:
       - resource: "Deployment/service-persistence"
