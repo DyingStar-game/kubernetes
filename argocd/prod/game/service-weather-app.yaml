@@ -1,0 +1,32 @@
+# service-weather: planetary weather, read by Horizon over ds_bridge
+# (ws://service-weather:9400/ws). Its CNPG database (the atmosphere model's
+# checkpoints) is rendered by the chart.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: service-weather
+  namespace: argocd
+spec:
+  project: game
+  source:
+    repoURL: 'https://github.com/DyingStar-game/kubernetes.git'
+    targetRevision: main
+    path: service-weather
+    helm:
+      valueFiles:
+        - values-prod.yaml
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: dyingstar-prod
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 5m
