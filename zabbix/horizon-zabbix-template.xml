@@ -12,6 +12,10 @@
                                 service-monitoring, which exposes the horizon_* metrics)
     {$MIN_GODOT_SERVERS}     →  1   (trigger threshold: minimum expected servers)
     {$CACHET_GAME}           →  Cachet component id of "Serveur de jeu"
+    {$CACHET_METRIC_PLAYERS_ID} → Cachet metric that charts the players connected
+                                (empty = not pushed)
+    {$CACHET_API_TOKEN}      →  Cachet API token allowed to add metric points
+                                (secret macro, from ~/.config/dyingstar/cachet-metrics-token)
 
   Only the "fewer than N Godot servers" trigger feeds Cachet: "no players" is
   normal on an idle preprod, and "metrics endpoint not reachable" is a
@@ -48,6 +52,16 @@
           <macro>{$CACHET_GAME}</macro>
           <value/>
           <description>Cachet component id of "Serveur de jeu". Empty = no Cachet update. Set by zabbix/apply-status.py.</description>
+        </macro>
+        <macro>
+          <macro>{$CACHET_API_TOKEN}</macro>
+          <type>SECRET_TEXT</type>
+          <description>Cachet API token that may add metric points. Set by zabbix/apply-status.py (secret macro).</description>
+        </macro>
+        <macro>
+          <macro>{$CACHET_METRIC_PLAYERS_ID}</macro>
+          <value/>
+          <description>Cachet metric id of the players connected. Empty = not pushed. Set by zabbix/apply-status.py.</description>
         </macro>
         <macro>
           <macro>{$HORIZON_METRICS_URL}</macro>
@@ -100,6 +114,43 @@
             </step>
           </preprocessing>
           <description>Current number of players connected to Horizon.</description>
+        </item>
+
+        <!-- Players connected, pushed to the Cachet status page (metric chart) -->
+        <item>
+          <uuid>9e9eed7506eb4cdc9f96065d0a6887e9</uuid>
+          <name>Push players connected to Cachet</name>
+          <type>DEPENDENT</type>
+          <key>horizon.players_connected.cachet</key>
+          <master_item>
+            <key>horizon.players_connected</key>
+          </master_item>
+          <history>1d</history>
+          <value_type>TEXT</value_type>
+          <preprocessing>
+            <step>
+              <type>JAVASCRIPT</type>
+              <parameters>
+                <parameter>var metric = '{$CACHET_METRIC_PLAYERS_ID}';
+if (metric === '') {
+    return 'not pushed: {$CACHET_METRIC_PLAYERS_ID} is empty';
+}
+var players = Math.round(parseFloat(value));
+var req = new HttpRequest();
+req.addHeader('Content-Type: application/json');
+req.addHeader('Accept: application/json');
+req.addHeader('Authorization: Bearer {$CACHET_API_TOKEN}');
+var body = req.post('https://status.dyingstar-game.com/api/metrics/' + metric + '/points/',
+    JSON.stringify({ value: players }));
+var status = req.getStatus();
+if (status &lt; 200 || status &gt;= 300) {
+    throw 'Cachet answered HTTP ' + status + ': ' + String(body).substring(0, 200);
+}
+return players + ' player(s) pushed to Cachet metric ' + metric;</parameter>
+              </parameters>
+            </step>
+          </preprocessing>
+          <description>Posts each value of horizon.players_connected (every 30 s) as a point of the Cachet metric {$CACHET_METRIC_PLAYERS_ID} (status page chart). An error shows up as "not supported".</description>
         </item>
 
         <!-- Active Godot servers -->

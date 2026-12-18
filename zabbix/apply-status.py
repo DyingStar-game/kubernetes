@@ -9,6 +9,9 @@ again after editing a template, cachet-webhook.js or the lists below.
 Tokens are read from files outside the repo, never from the command line:
     ~/.config/dyingstar/zabbix-token   Zabbix API token (Super admin user)
     ~/.config/dyingstar/cachet-token   Cachet API token, ability components.manage
+    ~/.config/dyingstar/cachet-metrics-token
+                                       Cachet API token that may add metric points
+                                       (secret host macro {$CACHET_API_TOKEN})
 
 What it sets up (see zabbix/README.md):
   1. Cachet: the components of CACHET_COMPONENTS (created if missing, renamed
@@ -16,9 +19,10 @@ What it sets up (see zabbix/README.md):
   2. Zabbix: the templates of TEMPLATE_FILES (configuration.import).
   3. Zabbix: the hosts of HOSTS, with their templates, tags and macros. The
      {$CACHET_*} macros get the Cachet component ids resolved in step 1. The
-     secret macros (`secret_macros`) are read from a Kubernetes Secret with
-     kubectl, never written anywhere else. Host macros that the script does not
-     manage are left alone.
+     secret macros are read from a Kubernetes Secret with kubectl
+     (`secret_macros`) or from a token file (`file_secret_macros`), never
+     written anywhere else. Host macros that the script does not manage are
+     left alone. The hand-made items of LEGACY_ITEMS are deleted.
   4. Zabbix: the read-only "cachet-bot" user (read on the DyingStar host group)
      and its API token, used by the webhook to read the open problems.
   5. Zabbix: the "Cachet" webhook media type.
@@ -86,6 +90,9 @@ TEMPLATE_FILES = [
 #   cachet_macros   {$CACHET_*} macro -> Cachet component (per-trigger tags)
 #   secret_macros   macro -> (kube-context, namespace, Secret, key): set as a
 #                   Zabbix secret macro from the cluster (kubectl)
+#   file_secret_macros
+#                   macro -> token file in ~/.config/dyingstar: set as a
+#                   Zabbix secret macro
 #   only_items      item keys to enable; every other item of the host is
 #                   disabled. For an environment where only some of the services
 #                   of a template are deployed. Absent: item statuses are left
@@ -136,11 +143,14 @@ HOSTS = [
         "macros": {
             "{$HORIZON_METRICS_URL}": "http://service-monitoring.dyingstar-preprod.svc:9300/metrics",
             "{$K8S_NS}": "dyingstar-preprod",
+            # Cachet metric "Testing (preprod)": players connected (status page chart).
+            "{$CACHET_METRIC_PLAYERS_ID}": "2",
         },
         "secret_macros": {
             # The cluster NPC client's API token (its /api/status).
             "{$NPC_CLIENT_TOKEN}": ("dyingstar", "dyingstar-preprod", "service-npc-cluster-client-api", "token"),
         },
+        "file_secret_macros": {"{$CACHET_API_TOKEN}": "cachet-metrics-token"},
         "cachet_macros": {
             "{$CACHET_GAME}": "preprod.game",
             "{$CACHET_SERVICES}": "preprod.services",
@@ -196,7 +206,10 @@ HOSTS = [
             "{$HORIZON_METRICS_URL}": "http://service-monitoring.dyingstar-prod.svc:9300/metrics",
             "{$K8S_NS}": "dyingstar-prod",
             "{$RESOURCESDYNAMIC_DB_HOST}": "resourcesdynamic-db-rw",
+            # Cachet metric "Production": players connected (status page chart).
+            "{$CACHET_METRIC_PLAYERS_ID}": "1",
         },
+        "file_secret_macros": {"{$CACHET_API_TOKEN}": "cachet-metrics-token"},
         "cachet_macros": {
             "{$CACHET_GAME}": "prod.game",
             "{$CACHET_SERVICES}": "prod.services",
@@ -220,6 +233,8 @@ HOSTS = [
             "horizon.players_connected",
             "horizon.players_connect_rate",
             "horizon.auth_success_rate",
+            # The players connected, pushed to the Cachet metric "Production".
+            "horizon.players_connected.cachet",
             "game.health[livekit]",
             "net.tcp.service[tcp,livekit-redis.{$K8S_NS}.svc,6379]",
             "game.health[social]",
@@ -251,6 +266,12 @@ HOSTS = [
         "description": "Prod game services checked from inside the cluster (in-cluster proxy); see zabbix/README.md.",
     },
 ]
+
+# Items once made by hand on the hosts, now in a template: deleted from every
+# host of HOSTS (only the host's own copy, never a template item).
+#   cachet.push.players.connected.push  game-preprod-internal, replaced by
+#                                       horizon.players_connected.cachet
+LEGACY_ITEMS = ["cachet.push.players.connected.push"]
 
 EVENT_SOURCE_TRIGGERS = 0
 BOT_TOKEN = "cachet-webhook"
@@ -399,10 +420,23 @@ def ensure_host(z, spec, groupid, templateids, components):
     for macro, key in spec.get("cachet_macros", {}).items():
         macros[macro] = str(components[key])
     ensure_macros(z, hostid, macros)
-    ensure_secret_macros(z, hostid, spec.get("secret_macros", {}))
+    secret_values = {macro: kube_secret(*ref) for macro, ref in spec.get("secret_macros", {}).items()}
+    secret_values.update({macro: read_token(name) for macro, name in spec.get("file_secret_macros", {}).items()})
+    ensure_secret_macros(z, hostid, secret_values)
+    delete_legacy_items(z, spec["host"], hostid)
     if "only_items" in spec:
         ensure_only_items(z, spec["host"], hostid, spec["only_items"])
     return hostid
+
+
+def delete_legacy_items(z, host, hostid):
+    """Delete the host's own (hand-made) items whose key is in LEGACY_ITEMS."""
+    items = z("item.get", {"output": ["itemid", "key_", "templateid"], "hostids": [hostid],
+                           "filter": {"key_": LEGACY_ITEMS}})
+    own = [i for i in items if i["templateid"] == "0"]
+    if own:
+        z("item.delete", [i["itemid"] for i in own])
+        print(f"  zabbix: {host}: deleted legacy item(s) {sorted(i['key_'] for i in own)}")
 
 
 def ensure_only_items(z, host, hostid, keys):
@@ -446,15 +480,16 @@ def kube_secret(context, namespace, name, key):
     return base64.b64decode(out).decode()
 
 
-def ensure_secret_macros(z, hostid, refs):
-    """Secret host macros (type 1) from Kubernetes Secrets. Zabbix never returns
-    their value, so they are rewritten on every run (a rotated Secret is picked up)."""
-    if not refs:
+def ensure_secret_macros(z, hostid, values):
+    """Secret host macros (type 1), macro -> value (None: unreadable, left as is).
+    Zabbix never returns their value, so they are rewritten on every run (a
+    rotated Secret or token file is picked up). A plain macro of the same name
+    becomes secret."""
+    if not values:
         return
     existing = {m["macro"]: m for m in z("usermacro.get", {
         "output": ["hostmacroid", "macro"], "hostids": [hostid]})}
-    for macro, ref in refs.items():
-        value = kube_secret(*ref)
+    for macro, value in values.items():
         if value is None:
             print(f"  zabbix: {macro} left as is")
             continue
