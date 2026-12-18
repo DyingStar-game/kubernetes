@@ -109,8 +109,8 @@ Les services arrivent en prod un par un. Deux hôtes, comme en preprod :
 
 | Hôte | Surveillé par | Template | Composant Cachet |
 | --- | --- | --- | --- |
-| `game-prod` | le serveur Zabbix | « DyingStar game public endpoints » | « Services de jeu », « Chat vocal » et « Chat texte », groupe « Production servers » |
-| `game-prod-internal` | le proxy in-cluster `dyingstar-prod-proxy` | « DyingStar Horizon », « DyingStar game services internal » | « Serveur de jeu », « Services de jeu », « Chat vocal » et « Chat texte », groupe « Production servers » |
+| `game-prod` | le serveur Zabbix | « DyingStar game public endpoints » | « Services de jeu », « Chat vocal », « Chat texte » et « Administration », groupe « Production servers » |
+| `game-prod-internal` | le proxy in-cluster `dyingstar-prod-proxy` | « DyingStar Horizon », « DyingStar game services internal » | « Serveur de jeu », « Services de jeu », « Chat vocal », « Chat texte » et « Administration », groupe « Production servers » |
 
 Les templates couvrent tous les services. Sur ces deux hôtes, `apply-status.py` n'active que les items listés dans `only_items` et désactive les autres. Sans ce filtre, un service pas encore déployé mettrait la page de statut en « Major outage ».
 
@@ -127,6 +127,7 @@ Les templates couvrent tous les services. Sur ces deux hôtes, `apply-status.py`
 | service-mission | `game.health[mission]` et port 5432 de `mission-db` (`game-prod-internal`) ; `services.public[mission]`, `https://services.dyingstar-game.space/mission/api/health` (`game-prod`). Chaque panne : Average (Partial outage) | Services de jeu |
 | service-universesimulator | `game.health[universesimulator]` (`/healthz`, port 9600) et port 5432 de `universesimulator-db` (`game-prod-internal`) ; `services.public[universesimulator]`, `https://services.dyingstar-game.space/universesimulator/healthz` (`game-prod`). Chaque panne : Average (Partial outage). Le service reste inerte tant que le monde n'est pas importé : `/healthz` ne le voit pas | Services de jeu |
 | service-weather | `game.health[weather]` (`/health`, port 9400) et port 5432 de `weather-db` (`game-prod-internal`). Pas de sonde publique : le service n'a pas de route, Horizon le lit sur `ws://service-weather:9400/ws`. Chaque panne : Average (Partial outage). La base ne garde que les points de reprise du modèle d'atmosphère : la perdre relance le modèle à froid | Services de jeu |
+| dyingstar-admin | `game.health[admin]` (`/health`, port 3000, `game-prod-internal`) ; `admin.public`, `https://admin.dyingstar-game.space/health` (`game-prod`). La route publique est derrière `admin-allowlist`, sauf `/health`, ouvert à `monitoring-allowlist` : l'IP du serveur Zabbix doit y rester. Chaque panne : High (Major outage) | Administration |
 | textchat | port 1883 de Mosquitto et `game.health[chatauth]` (`game-prod-internal`) ; `chat.public.ws`, route publique `https://chat.dyingstar-game.space/` (`game-prod`). Chaque panne : High (Major outage) : sans broker ni chatauth, plus de chat | Chat texte |
 
 **Quand un service arrive en prod** :

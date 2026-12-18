@@ -57,6 +57,8 @@ CACHET_COMPONENTS = {
                       "description": "Économie, inventaire, marché, missions, social, PNJ, météo, univers."},
     "prod.voice": {"group": PROD, "name": "Chat vocal", "order": 4},
     "prod.chat": {"group": PROD, "name": "Chat texte", "order": 5},
+    "prod.admin": {"group": PROD, "name": "Administration", "order": 6,
+                   "description": "Console d'administration de l'équipe."},
     "preprod.game": {"group": PREPROD, "name": "Serveur de jeu", "order": 1,
                      "rename_from": "Horizon server",
                      "description": "Horizon et les serveurs Godot : connexion au jeu, chargement et sauvegarde."},
@@ -156,11 +158,13 @@ HOSTS = [
             "{$VOICE_URL}": "https://vocal.dyingstar-game.space/",
             "{$SERVICES_URL}": "https://services.dyingstar-game.space",
             "{$CHAT_WS_URL}": "https://chat.dyingstar-game.space/",
+            "{$ADMIN_URL}": "https://admin.dyingstar-game.space",
         },
         "cachet_macros": {
             "{$CACHET_SERVICES}": "prod.services",
             "{$CACHET_VOICE}": "prod.voice",
             "{$CACHET_CHAT}": "prod.chat",
+            "{$CACHET_ADMIN}": "prod.admin",
         },
         # Same rule as game-prod-internal: the public routes of each service
         # when it goes to prod (Horizon: {$GAME_WS_URL}).
@@ -173,6 +177,8 @@ HOSTS = [
             "services.public[mission]",
             "services.public[market]",
             "services.public[universesimulator]",
+            # dyingstar-admin (« Administration ») : /health, behind monitoring-allowlist.
+            "admin.public",
         ],
         "description": "Prod game entry points checked from outside the cluster; see zabbix/README.md.",
     },
@@ -191,6 +197,7 @@ HOSTS = [
             "{$CACHET_SERVICES}": "prod.services",
             "{$CACHET_VOICE}": "prod.voice",
             "{$CACHET_CHAT}": "prod.chat",
+            "{$CACHET_ADMIN}": "prod.admin",
         },
         # Add the items of each service when it goes to prod.
         "only_items": [
@@ -228,6 +235,8 @@ HOSTS = [
             # service-weather (« Services de jeu »).
             "game.health[weather]",
             "net.tcp.service[tcp,weather-db-rw.{$K8S_NS}.svc,5432]",
+            # dyingstar-admin (« Administration »).
+            "game.health[admin]",
         ],
         "description": "Prod game services checked from inside the cluster (in-cluster proxy); see zabbix/README.md.",
     },
