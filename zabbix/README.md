@@ -109,8 +109,8 @@ Les services arrivent en prod un par un. Deux hôtes, comme en preprod :
 
 | Hôte | Surveillé par | Template | Composant Cachet |
 | --- | --- | --- | --- |
-| `game-prod` | le serveur Zabbix | « DyingStar game public endpoints » | « Chat vocal », groupe « Production servers » |
-| `game-prod-internal` | le proxy in-cluster `dyingstar-prod-proxy` | « DyingStar Horizon », « DyingStar game services internal » | « Serveur de jeu » et « Chat vocal », groupe « Production servers » |
+| `game-prod` | le serveur Zabbix | « DyingStar game public endpoints » | « Services de jeu » et « Chat vocal », groupe « Production servers » |
+| `game-prod-internal` | le proxy in-cluster `dyingstar-prod-proxy` | « DyingStar Horizon », « DyingStar game services internal » | « Serveur de jeu », « Services de jeu » et « Chat vocal », groupe « Production servers » |
 
 Les templates couvrent tous les services. Sur ces deux hôtes, `apply-status.py` n'active que les items listés dans `only_items` et désactive les autres. Sans ce filtre, un service pas encore déployé mettrait la page de statut en « Major outage ».
 
@@ -120,6 +120,7 @@ Les templates couvrent tous les services. Sur ces deux hôtes, `apply-status.py`
 | service-persistence | ports 9100 (WebSocket) et 3001 (REST), port 9042 de sa ScyllaDB | Serveur de jeu |
 | service-monitoring | `horizon.metrics.raw` du template « DyingStar Horizon » (`{$HORIZON_METRICS_URL}`), seul : les métriques d'Horizon qui en dérivent viendront avec lui | aucun : une panne du pont de métriques n'empêche pas de jouer |
 | livekit | `game.health[livekit]` et port 6379 de son Redis (`game-prod-internal`) ; `voice.public`, route publique `https://vocal.dyingstar-game.space/` (`game-prod`). Le média (7882/udp sur dyingstarnode4) n'est pas testé | Chat vocal |
+| service-social | `game.health[social]`, port 5432 de `social-db` et port 6379 de son Valkey (`game-prod-internal`) ; `services.public[social]`, `https://services.dyingstar-game.space/social/api/health` (`game-prod`). Chaque panne : Average (Partial outage). Le trigger « no public game API answers » (High) attend les autres services | Services de jeu |
 
 **Quand un service arrive en prod** :
 1. Ajouter les clés de ses items à `only_items`.

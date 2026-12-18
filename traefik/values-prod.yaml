@@ -124,6 +124,21 @@ gateway:
       certificateRefs:
         - kind: Secret
           name: argocd-tls
+    # Player services (service-social, then mission, economie...), each under its
+    # own path prefix with a URLRewrite filter, like preprod: the client of a
+    # tagged build calls https://services.dyingstar-game.space/<service>. Same
+    # listener name as preprod, so the charts' HTTPRoute values carry over. DNS:
+    # A records to both Traefik nodes, like keycloak.
+    service:
+      port: 443
+      protocol: HTTPS
+      hostname: "services.dyingstar-game.space"
+      namespacePolicy:
+        from: All
+      mode: Terminate
+      certificateRefs:
+        - kind: Secret
+          name: service-tls
     # LiveKit prod, voice signaling (livekit/values-prod.yaml), wss:// for the
     # clients and LIVEKIT_URL of Horizon. DNS: A record to dyingstarnode4 only
     # (213.246.57.140): the LiveKit pod and its media (7882/udp) are pinned

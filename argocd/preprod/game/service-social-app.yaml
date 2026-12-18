@@ -5,19 +5,14 @@ metadata:
   namespace: argocd
 spec:
   project: game
-  sources:
-    - repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
-      path: service-social
-      targetRevision: develop
-      helm:
-        valueFiles:
-          - $values/service-social/values-preprod.yaml
-    - repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
-      path: service-social/database-preprod
-      targetRevision: develop
-    - repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
-      targetRevision: develop
-      ref: values
+  # The database (Cluster social-db) is rendered by the chart (cnpg.enabled).
+  source:
+    repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
+    path: service-social
+    targetRevision: develop
+    helm:
+      valueFiles:
+        - values-preprod.yaml
   destination:
     server: 'https://kubernetes.default.svc'
     namespace: dyingstar-preprod
@@ -36,9 +31,13 @@ spec:
         factor: 2
         maxDuration: 5m
 
+  # Only the service's own Deployment(s): an unscoped entry would also hide, with
+  # RespectIgnoreDifferences, an image change of a bundled component (Valkey,
+  # Redis, exporter...), which Argo CD would then never apply.
   ignoreDifferences:
     - group: apps
       kind: Deployment
+      name: service-social
       jsonPointers:
         - /spec/template/spec/containers/0/image
         - /spec/template/spec/containers/0/imagePullPolicy
