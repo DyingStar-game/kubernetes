@@ -1,19 +1,51 @@
-# Production overrides for service-universesimulator
-# Usage: helm upgrade --install -n dyingstar-prod service-universesimulator ./service-universesimulator -f service-universesimulator/values-prod.yaml
+# Production overrides for service-universesimulator (dyingstar-prod, cluster-prod/),
+# deployed by ArgoCD: argocd/prod/game/service-universesimulator-app.yaml
+#
+# Secrets created by hand in dyingstar-prod (never in git):
+#   universesimulator-db-auth
+#       username, password (CloudNativePG initdb + DATABASE_URL)
+#   service-universesimulator-universesimulator-client
+#       secret: copy of svc-universesimulator-client-secret (keycloak-managed,
+#       client svc-universesimulator)
+#
+# The world is NOT imported here: until it is, there is no federation and every
+# tick does nothing (no call to the other services). Import it once Horizon has
+# loaded the prod world into service-persistence (README of the service):
+#   kubectl --context dyingstar-prod -n dyingstar-prod exec deploy/service-universesimulator -- \
+#     ./universesimulator import seeds/tarsis_3-ares.json   # report: villages > 0
+#   kubectl --context dyingstar-prod -n dyingstar-prod exec deploy/service-universesimulator -- \
+#     ./universesimulator tick
 
 replicaCount: 1
 
 image:
   repository: harbor.dyingstar-game.space/dyingstar/universesimulator
   pullPolicy: IfNotPresent
+  # Built by the tag `universesimulator-v0.1.0-alpha.1` of the services repository.
+  tag: "v0.1.0-alpha.1"
 
 resources:
   requests:
-    cpu: 200m
-    memory: 256Mi
+    cpu: 100m
+    memory: 128Mi
   limits:
     cpu: 1
-    memory: 512Mi
+    memory: 1Gi
+
+# CloudNativePG database (templates/cnpg-cluster.yaml). The password must be safe
+# in a URL (DATABASE_URL): hexadecimal.
+cnpg:
+  enabled: true
+
+database:
+  host: universesimulator-db-rw
+  existingSecret: universesimulator-db-auth
+
+postgresql:
+  enabled: false
+
+waitForDatabase:
+  enabled: true
 
 oidc:
   issuer: "https://auth.dyingstar-game.com/realms/dyingstar"
@@ -21,26 +53,31 @@ oidc:
 
 internalServiceClients: "svc-game,svc-admin,svc-npc"
 
-# The `svc-universesimulator` client secret is created out of band as
-# `service-universesimulator-universesimulator-client` (key `secret`). Never put
-# a real secret in this file.
+# Calls to social, inventory, mission and economie (URLs of the base values)
+# with the svc-universesimulator service account; persistence is called without
+# a token, inside the cluster.
 serviceClient:
   clientId: "svc-universesimulator"
   existingSecret: "service-universesimulator-universesimulator-client"
   create: false
 
-postgresql:
+# Path /universesimulator of the shared services host, like preprod.
+httpRoute:
   enabled: true
-  auth:
-    password: "CHANGE_ME_IN_PRODUCTION"
-  primary:
-    persistence:
-      enabled: true
-      size: 5Gi
-    resources:
-      requests:
-        cpu: 200m
-        memory: 512Mi
-      limits:
-        cpu: 1
-        memory: 1Gi
+  parentRefs:
+    - name: traefik-gateway
+      namespace: traefik
+      sectionName: service
+  hostnames:
+    - "services.dyingstar-game.space"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /universesimulator
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /

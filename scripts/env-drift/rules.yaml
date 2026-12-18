@@ -297,6 +297,18 @@ apps:
         path: spec.template.spec.initContainers
         todo: "Migrer la base de la preprod vers CloudNativePG (cnpg.enabled), par dump/restore pour garder les UUID des planètes."
 
+  service-universesimulator:
+    ignore:
+      - resource: "Deployment/service-universesimulator"
+        path: spec.template.spec.containers[service-universesimulator].resources.*
+        why: "Prod : 1 CPU / 1Gi de plafond comme les autres services de jeu ; preprod : 500m/256Mi."
+      - resource: "Deployment/service-universesimulator"
+        path: spec.template.spec.containers[service-universesimulator].imagePullPolicy
+        why: "Preprod : tag `develop` réécrit à chaque build ; prod : tag de release fixe."
+      - resource: "Deployment/service-universesimulator"
+        path: spec.template.spec.initContainers
+        why: "Prod : la base CNPG est créée avec l'app, le pod attend qu'elle réponde ; en preprod, elle existait déjà."
+
   textchat:
     ignore:
       - resource: "Deployment/textchat-chatauth"
