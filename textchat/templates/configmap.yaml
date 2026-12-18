@@ -26,6 +26,10 @@ data:
     # MQTT over WebSocket — this is the port the Godot client connects to.
     listener {{ .Values.mosquitto.service.websocketPort }}
     protocol websockets
+    # A plain GET / (no WebSocket upgrade) gets index.html below instead of a
+    # dropped connection. External checks go through Traefik over HTTP/2, where
+    # a WebSocket upgrade cannot happen: they see 200 rather than a 502.
+    http_dir /mosquitto/www
 
     {{- if eq .Values.mosquitto.auth.mode "jwt" }}
     # JWT mode: every client authenticates with its Keycloak access token (sent as
@@ -72,4 +76,7 @@ data:
     # Anonymous mode (local dev): no authentication.
     allow_anonymous {{ .Values.mosquitto.allowAnonymous }}
     {{- end }}
+  # Served on the WebSocket port (http_dir): the only file there.
+  index.html: |
+    ok
 {{- end }}
