@@ -13,7 +13,7 @@ mosquitto:
   auth:
     mode: anonymous
     # Disable go-auth's superuser check (and the /superuser call it makes before
-    # every ACL check). Only relevant in jwt mode; prod keeps it enabled.
+    # every ACL check). Only relevant in jwt mode: chatauth has no superuser.
     # Any value but `false` (including unset) disables superuser.
     disableSuperuser: true
   # Prometheus metrics of the broker (connected clients, messages, bytes, subscriptions, retained...), from its $SYS topics, by an exporter
@@ -65,8 +65,10 @@ mosquitto:
 # Validates Keycloak JWTs (JWKS) and answers go-auth user/acl checks.
 chatAuth:
   image:
-    repository: service-chatauth
-    tag: "latest"
+    repository: harbor.dyingstar-game.space/dyingstar/chatauth
+    # Required, set per environment: `develop` (dev, preprod), a release tag
+    # `vX.Y.Z` in prod (built from the `chatauth-v*` tag of the services repo).
+    tag: ""
     pullPolicy: IfNotPresent
   replicas: 1
   service:
@@ -91,8 +93,8 @@ chatAuth:
   # Social service internal API (membership + mute/ban probes). Leave `url`
   # empty to disable: DM/group/corporation channels are then refused.
   socialApi:
-    url: ""
-    serviceClientId: ""
+    url: "http://service-social:3000"
+    serviceClientId: "svc-chat"
     # Chart-managed Secret holding the client secret (same pattern as
     # service-mission's serviceClient). preprod/prod must set `existingSecret`
     # to a Secret managed out-of-band.
@@ -104,6 +106,18 @@ chatAuth:
   aclCache:
     ttlSeconds: "30"
     max: "10000"
+  # The image runs as `nodejs` (1001) and writes nothing to disk.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1001
+    runAsGroup: 1001
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: ["ALL"]
   resources:
     requests:
       cpu: 25m
@@ -114,7 +128,8 @@ chatAuth:
 
 serviceAccount:
   create: true
-  automount: true
+  # Neither the broker nor chatauth calls the Kubernetes API.
+  automount: false
   annotations: {}
   name: ""
 
