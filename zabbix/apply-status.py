@@ -148,8 +148,9 @@ HOSTS = [
         "host": "game-prod-internal",
         "env": "prod",
         "proxy": "dyingstar-prod-proxy",
-        "templates": ["DyingStar game services internal"],
+        "templates": ["DyingStar Horizon", "DyingStar game services internal"],
         "macros": {
+            "{$HORIZON_METRICS_URL}": "http://service-monitoring.dyingstar-prod.svc:9300/metrics",
             "{$K8S_NS}": "dyingstar-prod",
             "{$RESOURCESDYNAMIC_DB_HOST}": "resourcesdynamic-db-rw",
         },
@@ -163,6 +164,10 @@ HOSTS = [
             "net.tcp.service[tcp,service-persistence.{$K8S_NS}.svc,9100]",
             "net.tcp.service[tcp,service-persistence.{$K8S_NS}.svc,3001]",
             "net.tcp.service[tcp,service-persistence-scylladb.{$K8S_NS}.svc,9042]",
+            # service-monitoring: only the raw scrape (trigger "metrics endpoint
+            # not reachable", not on Cachet). The Horizon metrics derived from it
+            # (players, Godot servers) come with Horizon.
+            "horizon.metrics.raw",
         ],
         "description": "Prod game services checked from inside the cluster (in-cluster proxy); see zabbix/README.md.",
     },

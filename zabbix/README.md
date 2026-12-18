@@ -109,7 +109,7 @@ Les services arrivent en prod un par un. Un seul hôte pour l'instant :
 
 | Hôte | Surveillé par | Template | Composant Cachet |
 | --- | --- | --- | --- |
-| `game-prod-internal` | le proxy in-cluster `dyingstar-prod-proxy` | « DyingStar game services internal » | « Serveur de jeu », groupe « Production servers » |
+| `game-prod-internal` | le proxy in-cluster `dyingstar-prod-proxy` | « DyingStar Horizon », « DyingStar game services internal » | « Serveur de jeu », groupe « Production servers » |
 
 Le template couvre tous les services. Sur cet hôte, `apply-status.py` n'active que les items listés dans `only_items` et désactive les autres. Sans ce filtre, un service pas encore déployé mettrait la page de statut en « Major outage ».
 
@@ -117,6 +117,7 @@ Le template couvre tous les services. Sur cet hôte, `apply-status.py` n'active 
 | --- | --- | --- |
 | service-resourcesdynamic | `/api/health` et port 5432 de sa base CNPG (`{$RESOURCESDYNAMIC_DB_HOST}` = `resourcesdynamic-db-rw`) | Serveur de jeu |
 | service-persistence | ports 9100 (WebSocket) et 3001 (REST), port 9042 de sa ScyllaDB | Serveur de jeu |
+| service-monitoring | `horizon.metrics.raw` du template « DyingStar Horizon » (`{$HORIZON_METRICS_URL}`), seul : les métriques d'Horizon qui en dérivent viendront avec lui | aucun : une panne du pont de métriques n'empêche pas de jouer |
 
 **Quand un service arrive en prod** :
 1. Ajouter les clés de ses items à `only_items`.
