@@ -37,6 +37,13 @@ destinations:
     writeAheadLog:
       maxKeepaliveTime: 8h
 
+  # Same series, also written to the in-cluster Prometheus (prometheus/values-prod.yaml),
+  # only for the Freelens/Lens graphs: they can only query a Service of the current
+  # cluster. Short retention; the home Prometheus stays the reference.
+  local-prometheus:
+    type: prometheus
+    url: http://prometheus-server.observability.svc/api/v1/write
+
   loki:
     type: loki
     url: https://ingest.dyingstar-game.space:4443/loki/api/v1/push

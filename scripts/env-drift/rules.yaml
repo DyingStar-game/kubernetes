@@ -148,7 +148,7 @@ apps:
     ignore:
       - resource: ConfigMap/k8s-monitoring-*
         path: data.config.alloy
-        why: "Maison = collecte centrale (Prometheus, Loki, Tempo locaux) ; prod = expédition vers la maison par ingest.dyingstar-game.space."
+        why: "Maison = collecte centrale (Prometheus, Loki, Tempo locaux) ; prod = expédition vers la maison par ingest.dyingstar-game.space, plus une copie des métriques vers le Prometheus local (Freelens)."
       - resource: ConfigMap/k8s-monitoring-release-info
         why: "Nom du cluster dans la télémétrie (preprod / prod)."
       - resource: "*/k8s-monitoring-node-exporter"
