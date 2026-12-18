@@ -19,10 +19,18 @@ spec:
         app.kubernetes.io/component: chatauth
     spec:
       serviceAccountName: {{ include "textchat.serviceAccountName" . }}
+      {{- with .Values.chatAuth.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: chatauth
-          image: "{{ .Values.chatAuth.image.repository }}:{{ .Values.chatAuth.image.tag }}"
+          image: "{{ .Values.chatAuth.image.repository }}:{{ required "chatAuth.image.tag is required in jwt mode" .Values.chatAuth.image.tag }}"
           imagePullPolicy: {{ .Values.chatAuth.image.pullPolicy }}
+          {{- with .Values.chatAuth.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           ports:
             - name: http
               containerPort: {{ .Values.chatAuth.service.port }}

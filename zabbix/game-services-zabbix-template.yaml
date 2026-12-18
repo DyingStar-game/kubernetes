@@ -95,7 +95,7 @@ zabbix_export:
       trends: '0'
       timeout: 10s
       url: '{$CHAT_WS_URL}'
-      status_codes: '101'
+      status_codes: '101,200'
       retrieve_mode: HEADERS
       headers:
       - name: Connection
@@ -108,7 +108,7 @@ zabbix_export:
         value: ZHlpbmdzdGFyLXphYmJpeA==
       - name: Sec-WebSocket-Protocol
         value: mqtt
-      description: Poignée de main WebSocket MQTT sur la route publique de Mosquitto (101 attendu).
+      description: "Route publique de Mosquitto : poignée de main WebSocket MQTT (101) en HTTP/1.1, ou index.html du broker (200) quand le client négocie HTTP/2, comme l'agent HTTP de Zabbix en https."
       preprocessing:
       - type: CHECK_NOT_SUPPORTED
         parameters:
@@ -130,7 +130,7 @@ zabbix_export:
         opdata: '{ITEM.LASTVALUE1}'
         manual_close: 'YES'
         priority: HIGH
-        description: 'Poignée de main WebSocket MQTT sur la route publique de Mosquitto (101 attendu). Attendu : UP, deux fois de suite.'
+        description: "Route publique de Mosquitto : poignée de main WebSocket MQTT (101) en HTTP/1.1, ou index.html du broker (200) quand le client négocie HTTP/2, comme l'agent HTTP de Zabbix en https. Attendu : UP, deux fois de suite."
         tags:
         - tag: cachet_component
           value: '{$CACHET_CHAT}'
@@ -1413,6 +1413,46 @@ zabbix_export:
         manual_close: 'YES'
         priority: HIGH
         description: Broker MQTT du chat texte. Le port ne répond pas deux fois de suite.
+        tags:
+        - tag: cachet_component
+          value: '{$CACHET_CHAT}'
+        - tag: scope
+          value: availability
+    - uuid: 05fc835c44654becb3c375ace21363a6
+      name: 'chatauth: health'
+      type: HTTP_AGENT
+      key: game.health[chatauth]
+      delay: 1m
+      history: 7d
+      value_type: CHAR
+      trends: '0'
+      timeout: 10s
+      url: http://textchat-chatauth.{$K8S_NS}.svc:3000/health
+      description: "/health de chatauth (contrôle des jetons et des ACL du chat texte), dans le cluster. Sans lui, plus aucun joueur ne se connecte au chat."
+      preprocessing:
+      - type: CHECK_NOT_SUPPORTED
+        parameters:
+        - '-1'
+        error_handler: CUSTOM_VALUE
+        error_handler_params: UNREACHABLE
+      - type: JSONPATH
+        parameters:
+        - $.Ok
+        error_handler: CUSTOM_VALUE
+        error_handler_params: BAD_RESPONSE
+      tags:
+      - tag: component
+        value: chat
+      triggers:
+      - uuid: 620dc254b9bc488aa9be1dd9f11e10a1
+        expression: count(/DyingStar game services internal/game.health[chatauth],#2,"ne","true")=2 or nodata(/DyingStar game services internal/game.health[chatauth],5m)=1
+        recovery_mode: RECOVERY_EXPRESSION
+        recovery_expression: last(/DyingStar game services internal/game.health[chatauth])="true"
+        name: '{HOST.NAME}: chatauth: health down'
+        opdata: '{ITEM.LASTVALUE1}'
+        manual_close: 'YES'
+        priority: HIGH
+        description: "/health de chatauth, dans le cluster. Sans lui, plus aucun joueur ne se connecte au chat. Attendu : true, deux fois de suite."
         tags:
         - tag: cachet_component
           value: '{$CACHET_CHAT}'

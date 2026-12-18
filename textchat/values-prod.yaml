@@ -1,19 +1,41 @@
-# Prod overrides for textchat — JWT-authenticated broker.
-# Deployed by CI/CD to the dyingstar-prod namespace.
+# Prod overrides for textchat — JWT-authenticated broker (dyingstar-prod,
+# deployed by the Argo CD of the prod cluster from `main`).
+#
+# Secrets created by hand in dyingstar-prod (README of keycloak-managed):
+#   - textchat-social-client     : key `secret`, copy of svc-chat-client-secret
+#                                  (chatauth → social internal API)
+#   - textchat-mosquitto-metrics : keys `password`, `passwd`, `acls` (exporter
+#                                  account, read-only on $SYS/#)
 
 mosquitto:
   auth:
     mode: jwt
-    # Keep the superuser check enabled in prod (out of scope of the dev change
-    # that removed it).
-    disableSuperuser: false
-  service:
-    type: ClusterIP
+  metrics:
+    enabled: true
+    auth:
+      existingSecret: textchat-mosquitto-metrics
 
 chatAuth:
   image:
-    repository: harbor.dyingstar-game.space/dyingstar/service-chatauth
-    tag: "latest"
-    pullPolicy: IfNotPresent
+    # Release of the services repo (tag chatauth-vX.Y.Z → image vX.Y.Z).
+    tag: "v0.1.0-alpha.1"
   oidcIssuer: "https://auth.dyingstar-game.com/realms/dyingstar"
-  allowedTopics: "chat/#"
+  socialApi:
+    existingSecret: textchat-social-client
+
+# wss://chat.dyingstar-game.space (CHAT_URL of a tagged client build). DNS: A
+# records to both Traefik nodes.
+httpRoute:
+  enabled: true
+  annotations: {}
+  parentRefs:
+    - name: traefik-gateway
+      namespace: traefik
+      sectionName: chat
+  hostnames:
+    - "chat.dyingstar-game.space"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /

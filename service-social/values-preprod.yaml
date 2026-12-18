@@ -49,6 +49,12 @@ valkey:
 mqtt:
   url: "mqtt://textchat-mosquitto:1883"
   clientId: "svc-social"
+  # Keycloak client secret of `svc-social` (copy of `svc-social-client-secret`,
+  # key `secret`), created by hand. The publisher sends its service token as the
+  # MQTT username: the JWT broker (textchat) lets only `svc-social` publish on
+  # notify/#. An anonymous broker accepts it as well.
+  clientSecret:
+    existingSecret: service-social-mqtt-client
 
 # Exposed through the preprod Traefik gateway on the shared
 # `services-preprod.dyingstar-game.space` host; the `/social` prefix is stripped
