@@ -121,6 +121,7 @@ Les templates couvrent tous les services. Sur ces deux hôtes, `apply-status.py`
 | service-monitoring | `horizon.metrics.raw` du template « DyingStar Horizon » (`{$HORIZON_METRICS_URL}`), seul : les métriques d'Horizon qui en dérivent viendront avec lui | aucun : une panne du pont de métriques n'empêche pas de jouer |
 | livekit | `game.health[livekit]` et port 6379 de son Redis (`game-prod-internal`) ; `voice.public`, route publique `https://vocal.dyingstar-game.space/` (`game-prod`). Le média (7882/udp sur dyingstarnode4) n'est pas testé | Chat vocal |
 | service-social | `game.health[social]`, port 5432 de `social-db` et port 6379 de son Valkey (`game-prod-internal`) ; `services.public[social]`, `https://services.dyingstar-game.space/social/api/health` (`game-prod`). Chaque panne : Average (Partial outage). Le trigger « no public game API answers » (High) attend les autres services | Services de jeu |
+| service-economie | `game.health[economie]` et port 5432 de `economie-db` (`game-prod-internal`) ; `services.public[economie]`, `https://services.dyingstar-game.space/economie/api/health` (`game-prod`). Chaque panne : Average (Partial outage) | Services de jeu |
 | textchat | port 1883 de Mosquitto et `game.health[chatauth]` (`game-prod-internal`) ; `chat.public.ws`, route publique `https://chat.dyingstar-game.space/` (`game-prod`). Chaque panne : High (Major outage) : sans broker ni chatauth, plus de chat | Chat texte |
 
 **Quand un service arrive en prod** :

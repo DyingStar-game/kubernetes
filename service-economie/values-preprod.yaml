@@ -17,9 +17,12 @@ resources:
     cpu: 500m
     memory: 512Mi
 
-# The database is a CloudNativePG Cluster (service-economie/database-preprod/)
-# applied as a second source by the same ArgoCD app. The `economie-db-auth`
-# Secret is created out of band — never committed.
+# The database is a CloudNativePG Cluster rendered by the chart
+# (templates/cnpg-cluster.yaml). The `economie-db-auth` Secret is created out of
+# band — never committed.
+cnpg:
+  enabled: true
+
 database:
   host: economie-db-rw
   existingSecret: economie-db-auth
