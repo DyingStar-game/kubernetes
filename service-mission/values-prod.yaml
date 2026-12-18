@@ -1,0 +1,81 @@
+# Production overrides for service-mission (dyingstar-prod, cluster-prod/),
+# deployed by ArgoCD: argocd/prod/game/service-mission-app.yaml
+#
+# Secrets created by hand in dyingstar-prod (never in git):
+#   mission-db-auth
+#       username, password (CloudNativePG initdb + DATABASE_URL)
+#   service-mission-mission-client
+#       secret: copy of svc-mission-client-secret (keycloak-managed, client svc-mission)
+# No service-mission-internal-key: the API ignores INTERNAL_API_KEY in production.
+
+replicaCount: 1
+
+image:
+  repository: harbor.dyingstar-game.space/dyingstar/mission
+  pullPolicy: IfNotPresent
+  # Built by the tag `mission-v0.1.0-alpha.1` of the services repository.
+  tag: "v0.1.0-alpha.1"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 1
+    memory: 1Gi
+
+# CloudNativePG database (templates/cnpg-cluster.yaml). The password must be safe
+# in a URL (DATABASE_URL): hexadecimal.
+cnpg:
+  enabled: true
+
+database:
+  host: mission-db-rw
+  existingSecret: mission-db-auth
+
+postgresql:
+  enabled: false
+
+waitForDatabase:
+  enabled: true
+
+oidc:
+  issuer: "https://auth.dyingstar-game.com/realms/dyingstar"
+  serviceAudience: "mission-api"
+
+internalServiceClients: "svc-game,svc-admin,svc-universesimulator,svc-inventory"
+
+# Calls to economy, social, inventory with the svc-mission service account.
+serviceClient:
+  clientId: "svc-mission"
+  existingSecret: "service-mission-mission-client"
+  create: false
+
+economy:
+  apiUrl: "http://service-economie:3000"
+social:
+  apiUrl: "http://service-social:3000"
+inventory:
+  apiUrl: "http://service-inventory:3000"
+
+# Path /mission of the shared services host, like preprod. The client of a
+# tagged build calls https://services.dyingstar-game.space (DyingStar build-client.yaml).
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: traefik-gateway
+      namespace: traefik
+      sectionName: service
+  hostnames:
+    - "services.dyingstar-game.space"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /mission
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
