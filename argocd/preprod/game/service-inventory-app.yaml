@@ -36,9 +36,13 @@ spec:
         factor: 2
         maxDuration: 5m
 
+  # Only the service's own Deployment(s): an unscoped entry would also hide, with
+  # RespectIgnoreDifferences, an image change of a bundled component (Valkey,
+  # Redis, exporter...), which Argo CD would then never apply.
   ignoreDifferences:
     - group: apps
       kind: Deployment
+      name: service-inventory
       jsonPointers:
         - /spec/template/spec/containers/0/image
         - /spec/template/spec/containers/0/imagePullPolicy
