@@ -153,6 +153,20 @@ gateway:
       certificateRefs:
         - kind: Secret
           name: livekit-tls
+    # Text chat (textchat/values-prod.yaml): MQTT over WebSocket to Mosquitto,
+    # wss:// on 443 because the client sends its Keycloak token as the MQTT
+    # username (CHAT_URL of a tagged client build). Same listener name as
+    # preprod. DNS: A records to both Traefik nodes, like services.
+    chat:
+      port: 443
+      protocol: HTTPS
+      hostname: "chat.dyingstar-game.space"
+      namespacePolicy:
+        from: All
+      mode: Terminate
+      certificateRefs:
+        - kind: Secret
+          name: chat-tls
 
 log:
   level: INFO

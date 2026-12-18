@@ -287,5 +287,8 @@ apps:
         path: spec.listeners[admin]
         todo: "Étape 8 : panneau d'admin (dyingstar-admin) en prod."
       - resource: Gateway/traefik-gateway
-        path: spec.listeners[service]
-        todo: "Étape 8 : services du jeu en prod (services.dyingstar-game.space)."
+        path: spec.listeners[*].tls.certificateRefs[*]
+        why: "Certificats propres à chaque cluster : le Secret TLS suit le nom d'hôte (`service-preprod-tls` / `service-tls`, `chat-preprod-tls` / `chat-tls`)."
+      - resource: Gateway/traefik-gateway
+        path: spec.listeners[livekit]
+        todo: "Preprod : LiveKit encore en HTTP sur `web` (vocal-preprod) ; à passer en wss:// sur son propre listener, comme la prod."

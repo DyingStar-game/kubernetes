@@ -101,6 +101,19 @@ gateway:
       certificateRefs:
         - kind: Secret
           name: service-preprod-tls
+    # Text chat (textchat chart): MQTT over WebSocket to Mosquitto, wss:// on
+    # 443 because the client sends its Keycloak token as the MQTT username.
+    # DNS: A record to the home public IP.
+    chat:
+      port: 443
+      protocol: HTTPS
+      hostname: "chat-preprod.dyingstar-game.space"
+      namespacePolicy:
+        from: All
+      mode: Terminate
+      certificateRefs:
+        - kind: Secret
+          name: chat-preprod-tls
     # The admin panel (dyingstar-admin chart): a SPA served at the root of its
     # own host, so it cannot share the path-prefixed `service` host.
     admin:
