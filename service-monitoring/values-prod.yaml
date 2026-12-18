@@ -1,10 +1,14 @@
-# Production overrides for service-monitoring.
+# Production overrides for service-monitoring (cluster dyingstar-prod, deployed
+# by argocd/prod/game/service-monitoring-app.yaml).
 image:
   repository: harbor.dyingstar-game.space/dyingstar/monitoring
   pullPolicy: IfNotPresent
+  # Built by the services repo tag monitoring-v0.1.0-alpha.1.
+  tag: v0.1.0-alpha.1
 
-serviceMonitor:
-  enabled: true
+# serviceMonitor stays disabled (values.yaml): the prod cluster has no
+# prometheus-operator, hence no ServiceMonitor CRD. Its Alloy scrapes the pod
+# through the prometheus.io/* annotations of values.yaml.
 
 resources:
   requests:
