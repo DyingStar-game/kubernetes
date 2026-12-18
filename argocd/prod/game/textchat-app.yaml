@@ -1,0 +1,31 @@
+# textchat: the text chat broker (Mosquitto, MQTT over WebSocket) and chatauth,
+# which checks the players' Keycloak tokens and the channel ACLs.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: textchat
+  namespace: argocd
+spec:
+  project: game
+  source:
+    repoURL: 'https://github.com/DyingStar-game/kubernetes.git'
+    targetRevision: main
+    path: textchat
+    helm:
+      valueFiles:
+        - values-prod.yaml
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: dyingstar-prod
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 5m

@@ -258,6 +258,12 @@ apps:
         path: spec.template.spec.initContainers
         todo: "Migrer la base de la preprod vers CloudNativePG (cnpg.enabled), par dump/restore pour garder les UUID des planètes."
 
+  textchat:
+    ignore:
+      - resource: "HTTPRoute/textchat-mosquitto"
+        path: spec.parentRefs
+        todo: "Preprod : la route reste aussi sur `web` (ws:// sur le port 80) jusqu'au passage en https de la sonde Zabbix du chat preprod ; à retirer ensuite."
+
   traefik:
     ignore:
       - resource: Deployment/traefik
