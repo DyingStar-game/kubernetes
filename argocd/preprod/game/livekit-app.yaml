@@ -11,7 +11,7 @@ spec:
     targetRevision: develop
     helm:
       valueFiles:
-        - $values/livekit/values-preprod.yaml
+        - values-preprod.yaml
   destination:
     server: 'https://kubernetes.default.svc'
     namespace: dyingstar-preprod

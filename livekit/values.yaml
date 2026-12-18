@@ -16,15 +16,29 @@ fullnameOverride: ""
 
 serviceAccount:
   create: true
-  automount: true
+  # LiveKit never calls the Kubernetes API: no token in the pod.
+  automount: false
   annotations: {}
   name: ""
 
 podAnnotations: {}
 podLabels: {}
 
-podSecurityContext: {}
-securityContext: {}
+# LiveKit is a static binary that reads its config and listens on ports above
+# 1024: no root, no capability, no write on the image. Matters most where it
+# runs in the host network namespace (hostNetwork, prod). Also applied to the
+# wait-for-redis init container.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
 
 # ─── Networking ────────────────────────────────────────────────────────────────
 # LiveKit needs UDP reachability for media. On Kubernetes the practical patterns
@@ -140,6 +154,14 @@ livekit:
   apiKey: ""
   apiSecret: ""
 
+  # IP advertised to the clients (rtc.node_ip). Empty: discovered via STUN
+  # (use_external_ip). Set it where the pod has a fixed public IP (hostNetwork).
+  nodeIp: ""
+  # Network interfaces whose addresses become ICE candidates
+  # (rtc.interfaces.includes). Empty: every interface. In hostNetwork, limit it to
+  # the public interface, or the clients also get wg0, tunl0 and cali* addresses.
+  rtcInterfaces: []
+
   logLevel: info
 
   turn:
@@ -167,7 +189,8 @@ redis:
   image:
     registry: docker.io
     repository: redis
-    tag: "7-alpine"
+    # Exact version, never a moving tag: 7.4.8 is the one preprod ran with 7-alpine.
+    tag: "7.4.8-alpine"
     pullPolicy: IfNotPresent
   auth:
     # Reference an existing Secret holding the `password` key.

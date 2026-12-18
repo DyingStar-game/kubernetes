@@ -1,25 +1,32 @@
-# Production overrides for livekit
-# Usage:
-#   kubectl config use-context dyingstar
-#   helm upgrade --install --kube-context=dyingstar -n dyingstar-prod \
-#     livekit ./livekit -f livekit/values-prod.yaml --set image.tag=<sha>
+# Production overrides for livekit (cluster dyingstar-prod, deployed by
+# argocd/prod/game/livekit-app.yaml).
 #
-# Required pre-existing Secrets in dyingstar-prod (operator-managed):
-#   livekit-keys      keys: LIVEKIT_API_KEY, LIVEKIT_API_SECRET
-#   livekit-redis    keys: password
-#   livekit-turn-tls  keys: tls.crt, tls.key  (external nginx / letsencrypt)
+# Secrets created by hand in dyingstar-prod (never in git):
+#   livekit-keys   LIVEKIT_API_KEY, LIVEKIT_API_SECRET (also read by Horizon)
+#   livekit-redis  password
 #
-# HTTPS is terminated by an external nginx (proxy_pass to in-cluster ingress).
+# Network:
+#   - signaling: wss://vocal.dyingstar-game.space, TLS ended by Traefik
+#     (listener `livekit` of traefik/values-prod.yaml), then Service livekit:7880;
+#   - media: straight to dyingstarnode4, 213.246.57.140:7882/udp, with the ICE/TCP
+#     fallback on 7881/tcp. The pod runs in the host network: no NAT, the port
+#     announced to the clients is the real one. public-guard opens those two
+#     ports on node4 only (cluster-prod/README.md).
+#   - no TURN for alpha 1, as in preprod: add it if players cannot get through.
 
-replicaCount: 2
+replicaCount: 1
 
 image:
   repository: livekit/livekit-server
   pullPolicy: IfNotPresent
+  # Official upstream release, same as preprod (chart appVersion), written out.
+  tag: v1.11.0
 
-# Strongly recommended in prod: hostNetwork lets each LiveKit pod advertise its
-# node IP directly so WebRTC clients can reach UDP without source-NAT.
+# One pod, pinned to node4: nodeIp below is that node's public IP. The template
+# switches to Recreate (two pods cannot bind the same host ports).
 hostNetwork: true
+nodeSelector:
+  kubernetes.io/hostname: dyingstarnode4
 
 service:
   type: ClusterIP
@@ -36,24 +43,31 @@ resources:
     memory: 4Gi
 
 livekit:
+  # Same as preprod: LiveKit metrics on prometheus_port 6789, scraped by the prod
+  # Alloy through the annotations below. Bound on the host, closed on the public
+  # interface by public-guard.
+  metrics:
+    enabled: true
   existingKeysSecret: livekit-keys
   logLevel: info
+  nodeIp: "213.246.57.140"
+  # Only the public interface gives ICE candidates (not wg0, tunl0, cali*).
+  rtcInterfaces:
+    - enp5s0
   turn:
-    enabled: true
-    tls: true
-    domain: vocal.dyingstar-game.space
-    udpPort: 3478
-    tlsPort: 5349
-    tlsSecretName: livekit-turn-tls
+    enabled: false
 
 redis:
+  metrics:
+    enabled: true
   enabled: true
   auth:
     existingSecret: livekit-redis
   primary:
+    # Redis only holds LiveKit's routing state (rooms, nodes), rebuilt by
+    # LiveKit: no volume, nothing to back up.
     persistence:
-      enabled: true
-      size: 5Gi
+      enabled: false
     resources:
       requests:
         cpu: 100m
@@ -62,18 +76,27 @@ redis:
         cpu: 500m
         memory: 512Mi
 
-# TLS is terminated by the external nginx — no in-cluster TLS or cert-manager.
-ingress:
+httpRoute:
   enabled: true
-  className: nginx
-  annotations:
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
-    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
-  hosts:
-    - host: vocal.dyingstar-game.space
-      paths:
-        - path: /
-          pathType: Prefix
+  annotations: {}
+  parentRefs:
+    - name: traefik-gateway
+      namespace: traefik
+      sectionName: livekit
+  hostnames:
+    - "vocal.dyingstar-game.space"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+
+ingress:
+  enabled: false
 
 ingressService:
   enabled: false
+
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "6789"
