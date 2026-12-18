@@ -102,6 +102,24 @@ apps:
       - resource: "*/db-backup-scylla"
         todo: "Étape 8 : sauvegarde ScyllaDB quand service-persistence sera en prod."
 
+  dyingstar-admin:
+    ignore:
+      - resource: "Deployment/dyingstar-admin"
+        path: spec.template.spec.containers[dyingstar-admin].env[ENVIRONMENT].value
+        why: "Un panneau par environnement (ADR 0023 d'adminpanel) : il affiche celui qu'il sert."
+      - resource: "Deployment/dyingstar-admin"
+        path: spec.template.spec.containers[dyingstar-admin].env[GAME_SERVER_NAME].value
+        why: "Nom du serveur de jeu de l'environnement, affiché dans la barre du haut."
+      - resource: "Deployment/dyingstar-admin"
+        path: spec.template.spec.containers[dyingstar-admin].env[NPC_URL]
+        todo: "Renseigner services.npcUrl dans values-prod.yaml quand service-npc sera en prod."
+      - resource: "Deployment/dyingstar-admin"
+        path: spec.template.spec.containers[dyingstar-admin].imagePullPolicy
+        why: "Preprod : tag `develop` réécrit à chaque build ; prod : tag de release fixe."
+      - resource: "HTTPRoute/dyingstar-admin"
+        path: spec.rules
+        why: "Prod : tout le panneau derrière admin-allowlist, /health derrière monitoring-allowlist (Zabbix). La preprod n'a pas de filtre d'IP : seule la connexion Keycloak avec un rôle de modération la protège."
+
   k8s-monitoring:
     ignore:
       - resource: ConfigMap/k8s-monitoring-*

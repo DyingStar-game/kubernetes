@@ -1,0 +1,82 @@
+# Production overrides for dyingstar-admin (dyingstar-prod, cluster-prod/),
+# deployed by ArgoCD: argocd/prod/game/dyingstar-admin-app.yaml
+#
+# Secrets in dyingstar-prod (never in git), the same ones the Keycloak clients
+# read (keycloak-managed/chart/README.md), key `secret`:
+#   dyingstar-admin-client-secret   OIDC client dyingstar-admin (sign-in)
+#   svc-admin-client-secret         client svc-admin (services' internal routes)
+#
+# Only the team reaches the panel: every path is filtered by admin-allowlist,
+# /health by monitoring-allowlist (Zabbix), lists in ip-allowlists/values-prod.yaml.
+# A moderator outside these addresses: add their address there, never here.
+
+replicaCount: 1
+
+image:
+  repository: harbor.dyingstar-game.space/dyingstar/dyingstar-admin
+  pullPolicy: IfNotPresent
+  # Built by the tag `v0.1.0-alpha.1` of the adminpanel repository.
+  tag: "v0.1.0-alpha.1"
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+panel:
+  environment: "production"
+  gameServerName: "Universe"
+  publicUrl: "https://admin.dyingstar-game.space"
+
+# npcUrl stays empty until service-npc goes to prod (the NPC section is hidden).
+services:
+  persistenceUrl: "http://service-persistence:3001"
+  socialUrl: "http://service-social:3000"
+  economieUrl: "http://service-economie:3000"
+  universesimulatorUrl: "http://service-universesimulator:9600"
+  missionUrl: "http://service-mission:3000"
+
+# The prod Keycloak (keycloak-managed/chart/) lives in this same namespace.
+# Discovery goes through the public issuer, like the services' JWKS.
+oidc:
+  issuer: "https://auth.dyingstar-game.com/realms/dyingstar"
+  existingSecret: "dyingstar-admin-client-secret"
+
+svcAdmin:
+  existingSecret: "svc-admin-client-secret"
+
+# Own host on the prod Traefik gateway (listener `admin` in
+# traefik/values-prod.yaml, certificate from cert-manager). The most specific
+# rule wins: /health (the monitoring) before / (the team).
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: traefik-gateway
+      namespace: traefik
+      sectionName: admin
+  hostnames:
+    - "admin.dyingstar-game.space"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /health
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: monitoring-allowlist
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: admin-allowlist
