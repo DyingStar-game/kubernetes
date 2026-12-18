@@ -17,3 +17,5 @@ spec:
       name: websocket
   selector:
     {{- include "service-social.selectorLabels" . | nindent 4 }}
+    # Les pods Valkey (et Postgres en dev) portent aussi name/instance : sans ce label, ils étaient sélectionnés.
+    app.kubernetes.io/component: server
