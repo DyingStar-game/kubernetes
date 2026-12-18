@@ -50,12 +50,16 @@ valkey:
   auth:
     existingSecret: service-social-valkey-auth
 
-# No MQTT broker in prod yet (textchat comes after this service): player
-# notifications answer {delivered:false}. Nothing in prod sends them yet
-# (economie, inventory, market, mission, universesimulator). To wire once
-# textchat runs with its JWT broker: url, clientId svc-social, clientSecret.
+# Player notifications (notify/{playerId}) through the textchat broker, in JWT
+# mode: the publisher sends its svc-social service token as the MQTT username,
+# and chatauth lets only svc-social publish there. The token URL comes from the
+# issuer. Secret `service-social-mqtt-client` (key `secret`): copy of
+# svc-social-client-secret, created by hand.
 mqtt:
-  url: ""
+  url: "mqtt://textchat-mosquitto:1883"
+  clientId: "svc-social"
+  clientSecret:
+    existingSecret: service-social-mqtt-client
 
 # Path /social of the shared services host, like preprod. The client of a tagged
 # build calls https://services.dyingstar-game.space (DyingStar build-client.yaml).
