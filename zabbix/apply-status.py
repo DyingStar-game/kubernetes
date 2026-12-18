@@ -225,6 +225,9 @@ HOSTS = [
             # service-universesimulator (« Services de jeu »).
             "game.health[universesimulator]",
             "net.tcp.service[tcp,universesimulator-db-rw.{$K8S_NS}.svc,5432]",
+            # service-weather (« Services de jeu »).
+            "game.health[weather]",
+            "net.tcp.service[tcp,weather-db-rw.{$K8S_NS}.svc,5432]",
         ],
         "description": "Prod game services checked from inside the cluster (in-cluster proxy); see zabbix/README.md.",
     },
