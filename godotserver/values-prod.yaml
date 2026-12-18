@@ -1,22 +1,33 @@
 # Production overrides for godotserver
 # Usage: helm upgrade --install -n dyingstar-prod godotserver ./godotserver -f godotserver/values-prod.yaml
 
-replicaCount: 30
+# Horizon sizes the pool (GAME_SERVER_AUTOSCALE=1 in the horizon chart): the
+# Deployment is rendered without replicas so that upgrades leave them alone.
+# Until Horizon runs, Kubernetes keeps its default of 1 replica.
+# replicaCount only matters when externalScaling is turned off again.
+replicaCount: 1
+externalScaling: true
 
+# Image of the DyingStar repo's release tag (build-server-prod.yaml), never develop
+# or latest. A new version = a PR that changes this tag.
 image:
   repository: harbor.dyingstar-game.space/dyingstar/godotserver
   pullPolicy: IfNotPresent
+  tag: "v0.1.0-alpha.1"
 
+# Preprod measurements (2026-12): ~2.2 GiB and 0.08 CPU for an idle server; peak
+# over 30 days 3.8 GiB and 2.2 CPU. No node affinity: the pool spreads over
+# dyingstarnode3 and dyingstarnode4.
 resources:
   requests:
     cpu: 500m
-    memory: 1Gi
+    memory: 4Gi
   limits:
-    cpu: 4
-    memory: 8Gi
+    cpu: 6
+    memory: 10Gi
 
 # Disable the gdb crash-debug wrapper in production (lower overhead).
-# Set to "1" temporarily to capture a backtrace if the server is crashing.
+# The release image is built without gdb anyway (build-server-prod.yaml).
 env:
   - name: DEBUG_GDB
     value: "0"
@@ -34,6 +45,10 @@ env:
     value: "0"
   - name: DS_MOVEMENT
     value: "0"
+  # Métriques du serveur (tick, physique, arbre de scène, mémoire) envoyées en OTLP/gRPC à Alloy, sans les logs du serveur (les
+  # transférer coûterait du temps de tick). Retirer la variable coupe tout l'export. Voir tools/observability/server_perf.gd.
+  - name: DS_OBS_COLLECTOR
+    value: "http://k8s-monitoring-receiver.k8s-monitoring.svc.cluster.local:4317"
   - name: DS_AUTH_URL
     value: "https://auth.dyingstar-game.com"
   - name: DS_AUTH_REALM
@@ -47,15 +62,41 @@ env:
       secretKeyRef:
         name: svc-game-client-secret
         key: secret
+  # Internal service routes reached with the svc-game token. The game's built-in
+  # default (http://service.dyingstar.local/...) does not resolve in this cluster.
+  - name: SOCIAL_API_URL
+    value: "http://service-social:3000"
+  - name: MISSION_API_URL
+    value: "http://service-mission:3000"
+  - name: INVENTORY_API_URL
+    value: "http://service-inventory:3000"
 
-# Tiles + prebaked collision shared by every pod, on a static NFS PV backed by
-# a TrueNAS dataset (local-path is RWO only). Create the dataset + NFS share on
-# TrueNAS first (same settings as nextcloud/README.md §1, Maproot = root).
+# crash-dumps: see values-preprod.yaml. The image writes .NET dumps (heap
+# included) to /tmp; an emptyDir survives a container restart, not a rollout.
+#
+# godot-cache: tiles + prebaked collision, shared by the Godot servers OF ONE NODE.
+# The prod cluster has no RWX storage (local-path only, RWO), so each node keeps
+# its own copy in a host directory; a new pod on that node reuses what the
+# others already built (preprod sizes: prebaked_collision 16 MB, tile_cache 138 MB).
+# The kubelet creates the directory, and both subPaths, on first use.
+volumes:
+  - name: crash-dumps
+    emptyDir:
+      sizeLimit: 8Gi
+  - name: godot-cache
+    hostPath:
+      path: /var/lib/dyingstar/godotserver-cache
+      type: DirectoryOrCreate
+volumeMounts:
+  - name: crash-dumps
+    mountPath: /tmp
+  - name: godot-cache
+    mountPath: /root/.local/share/godot/app_userdata/DyingStar/prebaked_collision
+    subPath: prebaked_collision
+  - name: godot-cache
+    mountPath: /root/.local/share/godot/app_userdata/DyingStar/tile_cache
+    subPath: tile_cache
+
+# No shared PVC in prod (see godot-cache above).
 sharedCache:
   enabled: false
-  storageClassName: truenas-nfs
-  size: 100Gi
-  nfs:
-    enabled: true
-    server: "192.168.20.68"
-    path: "/mnt/storage1/dyingstar/godotserver-prod"

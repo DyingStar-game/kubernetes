@@ -120,6 +120,30 @@ apps:
         path: spec.rules
         why: "Prod : tout le panneau derrière admin-allowlist, /health derrière monitoring-allowlist (Zabbix). La preprod n'a pas de filtre d'IP : seule la connexion Keycloak avec un rôle de modération la protège."
 
+  godotserver:
+    ignore:
+      - resource: "Deployment/godotserver"
+        path: spec.template.spec.containers[godotserver].resources.*
+        why: "Preprod : 12Gi réservés par serveur sur node1 (100m, plafond 10 CPU). Prod : demandes 500m/4Gi, plafond 6 CPU / 10Gi, d'après la preprod (2,2 Gio au repos, pic à 3,8 Gio et 2,2 CPU)."
+      - resource: "Deployment/godotserver"
+        path: spec.template.spec.containers[godotserver].imagePullPolicy
+        why: "Preprod : tag `develop` réécrit à chaque build ; prod : tag de release fixe."
+      - resource: "Deployment/godotserver"
+        path: spec.template.spec.affinity
+        why: "Preprod : les serveurs Godot restent sur dyingstarnode1 tant qu'il a de la place. Prod : le pool se répartit sur node3 et node4."
+      # Cache des tuiles et des collisions précalculées : NFS du TrueNAS (RWX, partagé par tous les pods) en
+      # preprod ; la prod n'a que local-path (RWO), donc un dossier hostPath par nœud.
+      - resource: "Deployment/godotserver"
+        path: spec.template.spec.containers[godotserver].volumeMounts*
+        why: "Cache des serveurs Godot : PVC NFS partagé en preprod, dossier hostPath par nœud en prod (pas de stockage RWX)."
+      - resource: "Deployment/godotserver"
+        path: spec.template.spec.volumes[*]
+        why: "Cache des serveurs Godot : PVC NFS partagé en preprod, dossier hostPath par nœud en prod (pas de stockage RWX)."
+      - resource: "PersistentVolume/*-godotserver-shared-cache"
+        why: "Cache des serveurs Godot : PV NFS du TrueNAS de la maison, injoignable depuis la prod (hostPath par nœud)."
+      - resource: "PersistentVolumeClaim/godotserver-shared-cache"
+        why: "Cache des serveurs Godot : PVC NFS en preprod seulement (hostPath par nœud en prod)."
+
   k8s-monitoring:
     ignore:
       - resource: ConfigMap/k8s-monitoring-*
