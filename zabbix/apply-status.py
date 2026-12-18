@@ -155,20 +155,25 @@ HOSTS = [
         "env": "prod",
         "templates": ["DyingStar game public endpoints"],
         "macros": {
+            # Horizon's WebSocket route, behind monitoring-allowlist (players use WebTransport).
+            "{$GAME_WS_URL}": "http://server.dyingstar-game.space/",
             "{$VOICE_URL}": "https://vocal.dyingstar-game.space/",
             "{$SERVICES_URL}": "https://services.dyingstar-game.space",
             "{$CHAT_WS_URL}": "https://chat.dyingstar-game.space/",
             "{$ADMIN_URL}": "https://admin.dyingstar-game.space",
         },
         "cachet_macros": {
+            "{$CACHET_GAME}": "prod.game",
             "{$CACHET_SERVICES}": "prod.services",
             "{$CACHET_VOICE}": "prod.voice",
             "{$CACHET_CHAT}": "prod.chat",
             "{$CACHET_ADMIN}": "prod.admin",
         },
         # Same rule as game-prod-internal: the public routes of each service
-        # when it goes to prod (Horizon: {$GAME_WS_URL}).
+        # when it goes to prod.
         "only_items": [
+            # Horizon (« Serveur de jeu ») : WebSocket handshake on its route.
+            "game.public.ws",
             "voice.public",
             "services.public[social]",
             "chat.public.ws",
@@ -206,10 +211,15 @@ HOSTS = [
             "net.tcp.service[tcp,service-persistence.{$K8S_NS}.svc,9100]",
             "net.tcp.service[tcp,service-persistence.{$K8S_NS}.svc,3001]",
             "net.tcp.service[tcp,service-persistence-scylladb.{$K8S_NS}.svc,9042]",
-            # service-monitoring: only the raw scrape (trigger "metrics endpoint
-            # not reachable", not on Cachet). The Horizon metrics derived from it
-            # (players, Godot servers) come with Horizon.
+            # service-monitoring: the raw scrape (trigger "metrics endpoint not
+            # reachable", not on Cachet), and Horizon's metrics derived from it.
             "horizon.metrics.raw",
+            # Horizon (« Serveur de jeu »): at least {$MIN_GODOT_SERVERS} Godot
+            # servers; players (no Cachet trigger), connects, auth success.
+            "horizon.godot_servers_active",
+            "horizon.players_connected",
+            "horizon.players_connect_rate",
+            "horizon.auth_success_rate",
             "game.health[livekit]",
             "net.tcp.service[tcp,livekit-redis.{$K8S_NS}.svc,6379]",
             "game.health[social]",
