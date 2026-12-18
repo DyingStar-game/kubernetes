@@ -3,50 +3,86 @@
 
 replicaCount: 1
 
+# The three images of the horizonserver release tag (build-prod.yaml), never develop
+# or latest. A new version = a PR that changes the three tags together.
 image:
   repository: harbor.dyingstar-game.space/dyingstar/horizon
   pullPolicy: IfNotPresent
+  tag: "v0.1.0-alpha.1"
 
 pluginsImage:
   enabled: true
   repository: harbor.dyingstar-game.space/dyingstar/horizon-plugins
   pullPolicy: IfNotPresent
+  tag: "v0.1.0-alpha.1"
+
+dataImage:
+  enabled: true
+  repository: harbor.dyingstar-game.space/dyingstar/horizon-data
+  pullPolicy: IfNotPresent
+  tag: "v0.1.0-alpha.1"
+
+# The DNS of server.dyingstar-game.space points to dyingstarnode4 (213.246.57.140), and
+# the NodePorts keep the client's address (externalTrafficPolicy: Local): Horizon must
+# run there. 30001/udp is open on node4 only (cluster-prod/hosts, public-guard forward).
+nodeSelector:
+  kubernetes.io/hostname: dyingstarnode4
 
 service:
+  # WebSocket listener: the Godot servers (in-cluster) and the route below. The NodePort
+  # itself stays closed by public-guard.
   nodePort: 30000
 
-# WebTransport + bitcode listener (UDP). Off until the prod issuer is confirmed
-# (keycloak uses letsencrypt-prod) and 30001/udp is open on the nodes.
+# WebTransport + bitcode listener (UDP): the released client connects to
+# https://server.dyingstar-game.space:30001 only.
 webTransport:
-  enabled: false
+  enabled: true
   nodePort: 30001
   certificate:
-    issuerName: letsencrypt-prod
+    issuerName: letsencrypt
     dnsNames:
       - server.dyingstar-game.space
 
+# Players never use this route (WebTransport only). It serves the Let's Encrypt
+# HTTP-01 challenge of the certificate above (cert-manager adds its own route) and
+# Zabbix's WebSocket probe (game.public.ws), hence monitoring-allowlist.
 httpRoute:
   enabled: true
   hostnames:
     - server.dyingstar-game.space
   parentRefs:
-    - name: gateway
-      sectionName: http
+    - name: traefik-gateway
+      namespace: traefik
+      sectionName: web
   rules:
     - matches:
         - path:
             type: PathPrefix
             value: /
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: monitoring-allowlist
+
+gameServerAutoscale:
+  enabled: true
 
 extraEnv:
+  # Horizon sizes the godotserver pool (see gameServerAutoscale): "1", or "dry-run"
+  # to only log its decisions, "0" to leave the replicas alone.
+  - name: GAME_SERVER_AUTOSCALE
+    value: "1"
   # Issuer of the player tokens: Horizon checks their signature against its keys
   # (<issuer>/protocol/openid-connect/certs), their expiry and this exact "iss".
   # Without it every player login is refused (VERIFY_JWT_SIGNATURE=false turns
   # the check off, for a local dev only). Same value as textchat / service-economie.
   - name: OIDC_ISSUER
     value: "https://auth.dyingstar-game.com/realms/dyingstar"
+  # Sent to the clients: the prod LiveKit is served over HTTPS by Traefik (listener livekit).
   - name: LIVEKIT_URL
-    value: "ws://vocal.dyingstar-game.space"
+    value: "wss://vocal.dyingstar-game.space"
   - name: LIVEKIT_API_URL
     value: "http://livekit:7880"
   - name: LIVEKIT_API_KEY
@@ -60,15 +96,13 @@ extraEnv:
         name: livekit-keys
         key: LIVEKIT_API_SECRET
 
+# Preprod (2026-12): ~0.5 CPU and 160 MiB idle, 30-day peak 1.5 CPU / 1.7 GiB; about
+# 7 cores at 500 players (load test of 2026-11). node4 (24 cores) also runs Scylla,
+# LiveKit and part of the Godot pool.
 resources:
   requests:
-    cpu: 20
+    cpu: 4
     memory: 4Gi
   limits:
-    cpu: 36
-    memory: 8Gi
-
-dataImage:
-  enabled: true
-  repository: harbor.dyingstar-game.space/dyingstar/horizon-data
-  pullPolicy: IfNotPresent
+    cpu: 16
+    memory: 16Gi

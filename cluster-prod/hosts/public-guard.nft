@@ -35,11 +35,13 @@ table inet public_guard {
     udp dport 51820 accept
     counter drop
   }
-  # Bloque les NodePorts/hostPorts exposés via l'IP publique (DNAT -> pods)
+  # Bloque les NodePorts/hostPorts exposés via l'IP publique (DNAT -> pods),
+  # sauf les NodePorts UDP listés (5e argument de prepare-host.sh).
   chain forward {
     type filter hook forward priority -10; policy accept;
     iifname != "@IFACE@" accept
     ct state established,related accept
+    @PUBLIC_NODEPORT_RULE@
     counter drop
   }
 }

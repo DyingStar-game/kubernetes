@@ -144,6 +144,30 @@ apps:
       - resource: "PersistentVolumeClaim/godotserver-shared-cache"
         why: "Cache des serveurs Godot : PVC NFS en preprod seulement (hostPath par nœud en prod)."
 
+  horizon:
+    ignore:
+      - resource: "Deployment/horizon"
+        path: spec.template.spec.containers[horizon].resources.*
+        why: "Preprod : 10 CPU / 12Gi réservés sur node1 (80 cœurs). Prod : 4 CPU / 4Gi, plafond 16 / 16Gi, sur node4 (24 cœurs, partagé avec Scylla, LiveKit et des serveurs Godot) ; mesuré en preprod : 0,5 CPU au repos, ~7 cœurs à 500 joueurs."
+      - resource: "Deployment/horizon"
+        path: spec.template.spec.containers[horizon].imagePullPolicy
+        why: "Preprod : tag `develop` réécrit à chaque build ; prod : tag de release fixe."
+      - resource: "Deployment/horizon"
+        path: spec.template.spec.initContainers[*].imagePullPolicy
+        why: "Preprod : tag `develop` réécrit à chaque build ; prod : tag de release fixe (images horizon-plugins et horizon-data)."
+      - resource: "Deployment/horizon"
+        path: spec.template.spec.nodeSelector
+        why: "Prod : le DNS de server.dyingstar-game.space pointe sur dyingstarnode4 et les NodePorts gardent l'adresse du client (externalTrafficPolicy: Local), seul node4 ouvre 30001/udp. Preprod : une seule IP publique (la maison)."
+      - resource: "Deployment/horizon"
+        path: spec.template.spec.containers[horizon].env[LIVEKIT_URL].value
+        why: "La prod sert LiveKit en HTTPS (listener Traefik livekit, wss://vocal.) ; la preprod seulement en HTTP (ws://vocal-preprod.)."
+      - resource: "HTTPRoute/horizon"
+        path: spec.rules[0].filters
+        why: "Prod : les joueurs passent uniquement par WebTransport ; la route ne sert qu'au défi HTTP-01 (route propre à cert-manager) et à la sonde Zabbix game.public.ws, d'où monitoring-allowlist. Preprod : route ouverte."
+      - resource: "Service/horizon"
+        path: spec.ports[*].nodePort
+        why: "Ports publics propres à chaque environnement : 30000/30001 en prod (client publié : server.dyingstar-game.space:30001), 30100/30101 en preprod."
+
   k8s-monitoring:
     ignore:
       - resource: ConfigMap/k8s-monitoring-*

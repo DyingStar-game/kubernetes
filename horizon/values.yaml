@@ -5,6 +5,14 @@
 # This will set the replicaset count more information can be found here: https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/
 replicaCount: 1
 
+# Recreate, never RollingUpdate: during a rolling update the old and the new Horizon
+# run side by side and both drive the same Godot server pool (autoscale, zone
+# placement). rollingUpdate must be null for `kubectl apply` to switch an existing
+# Deployment (the API server filled in its defaults).
+strategy:
+  type: Recreate
+  rollingUpdate: null
+
 # This sets the container image more information can be found here: https://kubernetes.io/docs/concepts/containers/images/
 image:
   repository: harbor.dyingstar-game.space/dyingstar/horizon
@@ -210,9 +218,11 @@ dependsOn:
   - name: godotserver
     service: godotserver
     port: 8980
+  # 9200: the WebSocket ds_services connects to (plugins.toml resources_dynamic_address).
+  # It connects ONCE at startup and never retries, so wait for that port, not the HTTP API (3001).
   - name: service-resourcesdynamic
     service: service-resourcesdynamic
-    port: 3001
+    port: 9200
   - name: livekit
     service: livekit
     port: 7880

@@ -26,7 +26,8 @@ ELevate on 2026-12-01; Ikoula has no Stream 10 VPS image).
   cluster, wg or the home LAN).
 - **Public firewall**: nftables table `inet public_guard` on the public iface only
   (`hosts/public-guard.nft`): SSH 22 with ban, UDP 51820, plus TCP 80/443 on
-  dyingstarnode3/4 (Traefik, hostNetwork). Inter-node traffic uses
+  dyingstarnode3/4 (Traefik, hostNetwork), and on dyingstarnode4 the LiveKit
+  media (hostNetwork) and Horizon's WebTransport NodePort (30001/udp, chain `forward`). Inter-node traffic uses
   wg0 and is not filtered. firewalld is masked; never enable `nftables.service`
   (it flushes kube-proxy/Calico rules).
 
@@ -38,23 +39,24 @@ ssh root@<ip> 'dnf -y install wireguard-tools; install -d -m 700 /etc/wireguard;
   (umask 077; wg genkey > /etc/wireguard/server.key); wg pubkey < /etc/wireguard/server.key'
 # Add hosts/wireguard/wg0-<hostname>.conf with that public key in the other peers' files, then:
 scp -r cluster-prod/hosts root@<ip>:/root/cluster-prod-hosts
-ssh root@<ip> bash /root/cluster-prod-hosts/prepare-host.sh <hostname> <public-iface> [public-tcp-ports] [public-udp-ports]
+ssh root@<ip> bash /root/cluster-prod-hosts/prepare-host.sh <hostname> <public-iface> [public-tcp-ports] [public-udp-ports] [public-udp-nodeports]
 ```
 
 Arguments per node (public ports beyond 22/tcp and 51820/udp):
 
 | Node | Command arguments | Why |
 |---|---|---|
-| dyingstarnode4 | `dyingstarnode4 enp5s0 "80, 443, 7881" "7882"` | Traefik (80, 443); LiveKit media, hostNetwork (7882/udp, ICE/TCP fallback 7881) |
+| dyingstarnode4 | `dyingstarnode4 enp5s0 "80, 443, 7881" "7882" "30001"` | Traefik (80, 443); LiveKit media, hostNetwork (7882/udp, ICE/TCP fallback 7881); Horizon WebTransport, NodePort 30001/udp (Horizon runs on this node: `externalTrafficPolicy: Local`) |
 | dyingstarnode3 | `dyingstarnode3 enp5s0 "80, 443"` | Traefik |
 | dyingstarcp1 | `dyingstarcp1 eth0` | control plane only |
 
 To change only the firewall of a running node, without the rest of the script:
-regenerate `/etc/nftables/public-guard.nft` with the same `sed` as the script,
+regenerate `/etc/nftables/public-guard.nft` with the same `sed` as the script
+(the five `@…@` placeholders),
 check it with `nft -c -f`, then load it with `nft -f` (atomic).
 
 `prepare-host.sh` is idempotent. It handles the hostname, key-only SSH, SELinux
-permissive, swap off, modules and sysctl (including `fs.aio-max-nr` for ScyllaDB), containerd 2.3.6, kubeadm/kubelet/kubectl
+permissive, swap off, modules and sysctl (including `fs.aio-max-nr` for ScyllaDB and the UDP socket buffers `net.core.rmem_max`/`wmem_max` for QUIC and LiveKit), containerd 2.3.6, kubeadm/kubelet/kubectl
 1.36.2, HAProxy, public-guard and wg0.
 
 OPNsense side (instance `wg_k8s`): one peer per node, AllowedIPs `/32`, endpoint
