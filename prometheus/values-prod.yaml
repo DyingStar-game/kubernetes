@@ -1,0 +1,63 @@
+# Prometheus local au cluster de prod, uniquement pour Freelens/Lens.
+#
+# Les métriques de prod partent déjà vers le Prometheus de la maison
+# (k8s-monitoring/prod/values.yaml, cluster="prod"), mais Freelens ne sait
+# interroger qu'un Service du cluster courant, via le proxy de l'API server.
+# Ce Prometheus ne scrape rien : Alloy lui envoie en remote-write les mêmes
+# séries qu'à la maison (destination `local-prometheus`). La rétention est
+# courte et le stockage en emptyDir : un redémarrage efface l'historique, et
+# la référence reste le Prometheus de la maison (Grafana).
+#
+# Dans Freelens : Settings du cluster > Metrics > provider « Prometheus
+# Operator », adresse `observability/prometheus-server:80`. Les labels posés
+# par Alloy (pod/namespace sur node-exporter, node sur kube-state-metrics,
+# instance sur cadvisor) suivent la convention du Prometheus Operator, pas
+# celle du provider « Helm ».
+
+alertmanager:
+  enabled: false
+kube-state-metrics:
+  enabled: false
+prometheus-node-exporter:
+  enabled: false
+prometheus-pushgateway:
+  enabled: false
+
+server:
+  replicaCount: 1
+  extraFlags:
+    # chart default
+    - web.enable-lifecycle
+    - web.enable-remote-write-receiver
+  # Alloy garde jusqu'à 8 h d'échantillons dans son WAL (writeAheadLog dans
+  # k8s-monitoring/prod/values.yaml).
+  tsdb:
+    out_of_order_time_window: 8h
+  retention: "3d"
+  retentionSize: "3GB"
+  persistentVolume:
+    enabled: false
+  emptyDir:
+    sizeLimit: 4Gi
+  # ~15 000 séries en prod (décembre 2026).
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 768Mi
+
+# Aucun scrape : tout arrive par remote-write. Les jobs par défaut du chart
+# (apiservers, nodes, cadvisor, pods...) doubleraient le travail d'Alloy.
+scrapeConfigs:
+  prometheus: { enabled: false }
+  kubernetes-api-servers: { enabled: false }
+  kubernetes-nodes: { enabled: false }
+  kubernetes-nodes-cadvisor: { enabled: false }
+  kubernetes-service-endpoints: { enabled: false }
+  kubernetes-service-endpoints-slow: { enabled: false }
+  prometheus-pushgateway: { enabled: false }
+  kubernetes-services: { enabled: false }
+  kubernetes-pods: { enabled: false }
+  kubernetes-pods-slow: { enabled: false }
