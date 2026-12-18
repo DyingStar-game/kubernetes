@@ -55,7 +55,7 @@ naming, long-running work behind flags, urgent prod fixes, the drift report) are
 ├── service-mission/               # Helm chart (+ database/ dev; CNPG Cluster in templates/ for preprod/prod)
 ├── service-market/                # Helm chart (+ database/ dev; CNPG Cluster in templates/ for preprod/prod)
 ├── service-inventory/             # Helm chart (+ database/ dev; CNPG Cluster in templates/ for preprod/prod)
-├── service-universesimulator/     # Helm chart (+ database/ dev, database-preprod/)
+├── service-universesimulator/     # Helm chart (+ database/ dev; CNPG Cluster in templates/ for preprod/prod)
 ├── service-npc/                   # Helm chart (+ database/ dev, database-preprod/), internal only
 ├── keycloak/                      # Helm chart (prod only)
 ├── livekit/                       # Helm chart
@@ -1050,10 +1050,9 @@ helm upgrade --install --kube-context=dyingstar -n dyingstar-dev-shared \
 ### Service Universesimulator
 - **Port**: 9600 (HTTP API, Rust/axum); the chart injects
   `BIND=0.0.0.0:{{ .Values.service.port }}`. Probes on `GET /healthz`
-- **Database**: CloudNativePG `universesimulator-db` in dev-local and preprod
-  (`service-universesimulator/database/` / `database-preprod/`), bundled
-  PostgreSQL in prod (the chart only sets `postgresql.enabled: false` for
-  dev/preprod). Migrations run at startup
+- **Database**: CloudNativePG `universesimulator-db` everywhere:
+  `service-universesimulator/database/` in dev-local, `templates/cnpg-cluster.yaml`
+  (`cnpg.enabled`) in preprod and prod. Migrations run at startup
 - **Dev hostname**: `services.dyingstar.local/universesimulator` (shared Traefik
   HTTPRoute, `/universesimulator` prefix stripped by a `URLRewrite` filter)
 - **Preprod hostname**: `services-preprod.dyingstar-game.space/universesimulator`

@@ -276,6 +276,15 @@ serviceClient:
   create: false
   clientSecret: ""
 
+# CloudNativePG Cluster rendered by templates/cnpg-cluster.yaml (preprod, prod).
+# Dev-local keeps its own Cluster in service-universesimulator/database/.
+cnpg:
+  enabled: false
+  name: universesimulator-db
+  instances: 1
+  storage:
+    size: 5Gi
+
 # PostgreSQL connection settings (used by deployment template)
 database:
   # Will connect to {{ .Release.Name }}-postgresql by default

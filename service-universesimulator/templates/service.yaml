@@ -13,3 +13,5 @@ spec:
       name: http
   selector:
     {{- include "service-universesimulator.selectorLabels" . | nindent 4 }}
+    # Le pod Postgres du chart (postgresql.enabled) porte aussi name/instance : sans ce label, il était sélectionné.
+    app.kubernetes.io/component: server

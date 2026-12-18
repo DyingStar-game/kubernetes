@@ -1,0 +1,32 @@
+{{- if .Values.cnpg.enabled }}
+# Database of service-universesimulator, run by the CloudNativePG operator
+# (argocd/<env>/infra/cnpg-op-app.yaml). CloudNativePG creates the Service
+# `<name>-rw`: `database.host` must point at it.
+#
+# ⚠ The Secret `database.existingSecret` (keys `username` and `password`) is NOT
+# committed: it is created out of band in the release namespace BEFORE this
+# Cluster is reconciled, otherwise `initdb` fails.
+#
+# Prune=false,Delete=false: the database holds the players' simulation data
+# (federations, villages, routes, orders, prices, history). Argo CD must never
+# delete it, even when this template stops rendering it.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ .Values.cnpg.name }}
+  labels:
+    {{- include "service-universesimulator.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  instances: {{ .Values.cnpg.instances }}
+  storage:
+    size: {{ .Values.cnpg.storage.size }}
+  bootstrap:
+    initdb:
+      database: {{ .Values.database.name }}
+      owner: {{ .Values.database.user }}
+      secret:
+        name: {{ required "database.existingSecret is required with cnpg.enabled" .Values.database.existingSecret }}
+{{- end }}
