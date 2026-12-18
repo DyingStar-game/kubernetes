@@ -133,21 +133,33 @@ resources: {}
   #   cpu: 100m
   #   memory: 128Mi
 
-# This is to setup the liveness and readiness probes more information can be found here: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
-# livenessProbe:
-#   httpGet:
-#     path: /health
-#     port: http
-#   initialDelaySeconds: 10
-#   periodSeconds: 30
-#   timeoutSeconds: 10
-# readinessProbe:
-#   httpGet:
-#     path: /health
-#     port: http
-#   initialDelaySeconds: 5
-#   periodSeconds: 10
-#   timeoutSeconds: 5
+# Probes on the API's /api/health (src/routes/public.routes.ts).
+# - startup: migrations run before the API listens; up to 5 minutes.
+# - readiness: ?deep=1 also checks the database schema (503 when it is missing),
+#   so a pod without its tables gets no traffic.
+# - liveness: the plain check, which only proves the process answers. A slow
+#   database never restarts the pod.
+startupProbe:
+  httpGet:
+    path: /api/health
+    port: http
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 60
+readinessProbe:
+  httpGet:
+    path: /api/health?deep=1
+    port: http
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+livenessProbe:
+  httpGet:
+    path: /api/health
+    port: http
+  periodSeconds: 30
+  timeoutSeconds: 5
+  failureThreshold: 3
 
 # This section is for setting up autoscaling more information can be found here: https://kubernetes.io/docs/concepts/workloads/autoscaling/
 autoscaling:
@@ -207,11 +219,14 @@ env:
   # Shared secret for the game server / other services (header X-Internal-Key).
   # The name is literal because Helm does not evaluate templates in values: if
   # you switch to `internalApiKey.existingSecret`, change `name:` here too.
+  # Optional (like the outbound *_INTERNAL_API_KEY below): with NODE_ENV=production
+  # the API ignores it (service-account JWTs only), so prod has no such Secret.
   - name: INTERNAL_API_KEY
     valueFrom:
       secretKeyRef:
         name: service-market-internal-key
         key: INTERNAL_API_KEY
+        optional: true
   # Same shared X-Internal-Key, presented outbound when calling the economy,
   # inventory and social APIs. They read the same Secret: the value is identical
   # across services (see internalApiKey below), so one Secret per service is
@@ -221,16 +236,19 @@ env:
       secretKeyRef:
         name: service-market-internal-key
         key: INTERNAL_API_KEY
+        optional: true
   - name: INVENTORY_INTERNAL_API_KEY
     valueFrom:
       secretKeyRef:
         name: service-market-internal-key
         key: INTERNAL_API_KEY
+        optional: true
   - name: SOCIAL_INTERNAL_API_KEY
     valueFrom:
       secretKeyRef:
         name: service-market-internal-key
         key: INTERNAL_API_KEY
+        optional: true
   # Economy: automatic tax applied to player-to-player transfers (basis points,
   # 500 = 5%). Amounts are integer minor units (crédits).
   - name: ECONOMY_TRANSFER_TAX_BPS
@@ -318,6 +336,15 @@ internalApiKey:
   existingSecret: ""
   # Only used when `create` is true. Never put a real secret in values-prod.yaml.
   key: ""
+
+# CloudNativePG Cluster rendered by templates/cnpg-cluster.yaml (preprod, prod).
+# Dev-local keeps its own Cluster in service-market/database/.
+cnpg:
+  enabled: false
+  name: market-db
+  instances: 1
+  storage:
+    size: 5Gi
 
 # PostgreSQL connection settings (used by deployment template)
 database:
