@@ -4,10 +4,14 @@
 #
 # Usage (depuis la racine du repo) :
 #   scp -r cluster-prod/hosts root@<ip-publique>:/root/cluster-prod-hosts
-#   ssh root@<ip-publique> bash /root/cluster-prod-hosts/prepare-host.sh <hostname> <iface-publique> [ports-tcp-publics]
+#   ssh root@<ip-publique> bash /root/cluster-prod-hosts/prepare-host.sh <hostname> <iface-publique> [ports-tcp-publics] [ports-udp-publics]
 #
 # ports-tcp-publics : ports ouverts en plus de 22 sur l'interface publique,
 # ex. "80, 443" sur les nodes qui portent Traefik (dyingstarnode3/4), vide sur dyingstarcp1.
+# ports-udp-publics : ports UDP ouverts en plus de 51820 (WireGuard), ex. "7882"
+# pour le média de LiveKit sur dyingstarnode4. Seulement pour un pod en
+# hostNetwork (chaîne input) : un NodePort passe par la chaîne forward, fermée.
+# Valeurs par node : cluster-prod/README.md.
 #
 # Prérequis : /etc/wireguard/server.key existe déjà (clé générée sur le serveur,
 # jamais copiée ailleurs) et wireguard/wg0-<hostname>.conf existe dans ce dossier.
@@ -20,6 +24,12 @@ if [ -n "$PUBLIC_TCP" ]; then
   PUBLIC_TCP_RULE="tcp dport { $PUBLIC_TCP } accept"
 else
   PUBLIC_TCP_RULE="# no public TCP service on this node"
+fi
+PUBLIC_UDP=${4:-}
+if [ -n "$PUBLIC_UDP" ]; then
+  PUBLIC_UDP_RULE="udp dport { $PUBLIC_UDP } accept"
+else
+  PUBLIC_UDP_RULE="# no public UDP service on this node"
 fi
 DIR=$(cd "$(dirname "$0")" && pwd)
 
@@ -130,7 +140,8 @@ systemctl reload haproxy
 
 echo "== pare-feu public-guard sur $IFACE (jamais nftables.service)"
 install -d /etc/nftables
-sed -e "s/@IFACE@/$IFACE/g" -e "s/@PUBLIC_TCP_RULE@/$PUBLIC_TCP_RULE/" "$DIR/public-guard.nft" > /etc/nftables/public-guard.nft
+sed -e "s/@IFACE@/$IFACE/g" -e "s/@PUBLIC_TCP_RULE@/$PUBLIC_TCP_RULE/" \
+  -e "s/@PUBLIC_UDP_RULE@/$PUBLIC_UDP_RULE/" "$DIR/public-guard.nft" > /etc/nftables/public-guard.nft
 sed "s/@IFACE@/$IFACE/g" "$DIR/public-guard.service" > /etc/systemd/system/public-guard.service
 nft -c -f /etc/nftables/public-guard.nft
 systemctl daemon-reload

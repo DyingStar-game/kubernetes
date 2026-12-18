@@ -53,6 +53,7 @@ CACHET_COMPONENTS = {
     "prod.game": {"group": PROD, "name": "Serveur de jeu", "order": 1,
                   "description": "Horizon et les serveurs Godot : connexion au jeu, chargement et sauvegarde."},
     "prod.auth": {"group": PROD, "name": "Authentification", "order": 2},
+    "prod.voice": {"group": PROD, "name": "Chat vocal", "order": 3},
     "preprod.game": {"group": PREPROD, "name": "Serveur de jeu", "order": 1,
                      "rename_from": "Horizon server",
                      "description": "Horizon et les serveurs Godot : connexion au jeu, chargement et sauvegarde."},
@@ -145,6 +146,23 @@ HOSTS = [
         "description": "Preprod game services checked from inside the cluster (in-cluster proxy); see zabbix/README.md.",
     },
     {
+        "host": "game-prod",
+        "env": "prod",
+        "templates": ["DyingStar game public endpoints"],
+        "macros": {
+            "{$VOICE_URL}": "https://vocal.dyingstar-game.space/",
+        },
+        "cachet_macros": {
+            "{$CACHET_VOICE}": "prod.voice",
+        },
+        # Same rule as game-prod-internal: the public routes of each service
+        # when it goes to prod (Horizon: {$GAME_WS_URL}).
+        "only_items": [
+            "voice.public",
+        ],
+        "description": "Prod game entry points checked from outside the cluster; see zabbix/README.md.",
+    },
+    {
         "host": "game-prod-internal",
         "env": "prod",
         "proxy": "dyingstar-prod-proxy",
@@ -156,6 +174,7 @@ HOSTS = [
         },
         "cachet_macros": {
             "{$CACHET_GAME}": "prod.game",
+            "{$CACHET_VOICE}": "prod.voice",
         },
         # Add the items of each service when it goes to prod.
         "only_items": [
@@ -168,6 +187,8 @@ HOSTS = [
             # not reachable", not on Cachet). The Horizon metrics derived from it
             # (players, Godot servers) come with Horizon.
             "horizon.metrics.raw",
+            "game.health[livekit]",
+            "net.tcp.service[tcp,livekit-redis.{$K8S_NS}.svc,6379]",
         ],
         "description": "Prod game services checked from inside the cluster (in-cluster proxy); see zabbix/README.md.",
     },
