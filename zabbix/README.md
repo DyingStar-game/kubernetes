@@ -35,6 +35,16 @@ Les services Zabbix ne conviennent pas ici. Un service n'émet qu'un événement
 
 Pour corriger à la main une fausse alerte : fermer le problème (les triggers ont `manual_close`). La fermeture relance le webhook.
 
+### Nombre de joueurs (métriques Cachet)
+
+La page de statut affiche aussi un graphique du nombre de joueurs connectés, par environnement : métrique Cachet 1 « Production » et 2 « Testing (preprod) ».
+
+- L'item `horizon.players_connected.cachet` du template « DyingStar Horizon » dépend de `horizon.players_connected`. À chaque valeur (toutes les 30 s), son script JavaScript fait un `POST /api/metrics/<id>/points/`.
+- L'id de la métrique vient de la macro d'hôte `{$CACHET_METRIC_PLAYERS_ID}` (vide : rien n'est envoyé). Le jeton vient de la macro secrète `{$CACHET_API_TOKEN}`, lue dans `~/.config/dyingstar/cachet-metrics-token`.
+- Le script tourne sur le proxy de l'hôte (`game-*-internal`) : le proxy doit pouvoir joindre `status.dyingstar-game.com` en HTTPS.
+- Si Cachet refuse un point, l'item passe en *not supported* avec le code HTTP. Aucun trigger : un graphique en retard n'empêche pas de jouer.
+- Jusqu'au 2026-12-19, la preprod avait un item fait à la main (`cachet.push.players.connected.push`) ; le script le supprime (`LEGACY_ITEMS`).
+
 ### Keycloak (composant « Authentification »)
 
 | Hôte Zabbix | URL | Templates | Composant Cachet |
@@ -55,12 +65,13 @@ Quand une requête échoue (connexion, TLS, 403…), l'item prend une valeur d'e
 
 ### Appliquer ou réappliquer
 
-Il faut deux jetons, rangés dans des fichiers locaux hors du dépôt (`chmod 600`) :
+Il faut trois jetons, rangés dans des fichiers locaux hors du dépôt (`chmod 600`) :
 
 | Fichier | Contenu |
 | --- | --- |
 | `~/.config/dyingstar/zabbix-token` | Jeton d'API Zabbix (Users → API tokens) d'un utilisateur Super admin |
 | `~/.config/dyingstar/cachet-token` | Jeton d'API Cachet qui a la capacité `components.manage` |
+| `~/.config/dyingstar/cachet-metrics-token` | Jeton d'API Cachet qui peut ajouter des points de métrique (macro secrète `{$CACHET_API_TOKEN}`) |
 
 ```bash
 python3 -I zabbix/apply-status.py
@@ -69,7 +80,7 @@ python3 -I zabbix/apply-status.py
 Le script crée ce qui manque et met à jour le reste :
 - les composants Cachet (`CACHET_COMPONENTS` : nom, groupe, ordre, ancien nom à renommer) ;
 - l'import des templates (`TEMPLATE_FILES`) ;
-- les hôtes (`HOSTS`), avec leurs macros et, si `only_items` est défini, la liste des items actifs. Les ids Cachet des macros `{$CACHET_*}` sont résolus par nom. Les macros secrètes (`secret_macros`, comme `{$NPC_CLIENT_TOKEN}`) sont lues dans un Secret Kubernetes avec `kubectl` (contexte indiqué dans `HOSTS`) et réécrites à chaque exécution : relancer le script après la rotation d'un de ces Secrets. Les macros d'hôte que le script ne gère pas ne sont pas touchées ;
+- les hôtes (`HOSTS`), avec leurs macros et, si `only_items` est défini, la liste des items actifs. Les ids Cachet des macros `{$CACHET_*}` sont résolus par nom. Les macros secrètes sont lues dans un Secret Kubernetes avec `kubectl` (`secret_macros`, comme `{$NPC_CLIENT_TOKEN}`, contexte indiqué dans `HOSTS`) ou dans un fichier de jeton (`file_secret_macros`, comme `{$CACHET_API_TOKEN}`), et réécrites à chaque exécution : relancer le script après la rotation d'un de ces secrets. Les macros d'hôte que le script ne gère pas ne sont pas touchées ;
 - l'utilisateur `cachet-bot` et son jeton (régénéré à chaque exécution) ;
 - le media type ;
 - l'action.
@@ -119,7 +130,7 @@ Les templates couvrent tous les services. Sur ces deux hôtes, `apply-status.py`
 | service-resourcesdynamic | `/api/health` et port 5432 de sa base CNPG (`{$RESOURCESDYNAMIC_DB_HOST}` = `resourcesdynamic-db-rw`) | Serveur de jeu |
 | service-persistence | ports 9100 (WebSocket) et 3001 (REST), port 9042 de sa ScyllaDB | Serveur de jeu |
 | service-monitoring | `horizon.metrics.raw` du template « DyingStar Horizon » (`{$HORIZON_METRICS_URL}`) : « metrics endpoint not reachable » ne va pas sur Cachet | aucun : une panne du pont de métriques n'empêche pas de jouer |
-| horizon | `horizon.godot_servers_active` (au moins `{$MIN_GODOT_SERVERS}` serveur Godot actif, High), `horizon.players_connected`, `horizon.players_connect_rate`, `horizon.auth_success_rate` (`game-prod-internal`, métriques de service-monitoring) ; `game.public.ws`, poignée de main WebSocket sur `http://server.dyingstar-game.space/` (`game-prod`, 101 attendu, High). Cette route est derrière `monitoring-allowlist` : les joueurs passent par WebTransport (30001/udp sur dyingstarnode4), qui n'est pas testé. « no players connected for 10 minutes » ne va pas sur Cachet | Serveur de jeu |
+| horizon | `horizon.godot_servers_active` (au moins `{$MIN_GODOT_SERVERS}` serveur Godot actif, High), `horizon.players_connected` (aussi poussé sur la métrique Cachet « Production », `horizon.players_connected.cachet`), `horizon.players_connect_rate`, `horizon.auth_success_rate` (`game-prod-internal`, métriques de service-monitoring) ; `game.public.ws`, poignée de main WebSocket sur `http://server.dyingstar-game.space/` (`game-prod`, 101 attendu, High). Cette route est derrière `monitoring-allowlist` : les joueurs passent par WebTransport (30001/udp sur dyingstarnode4), qui n'est pas testé. « no players connected for 10 minutes » ne va pas sur Cachet | Serveur de jeu |
 | livekit | `game.health[livekit]` et port 6379 de son Redis (`game-prod-internal`) ; `voice.public`, route publique `https://vocal.dyingstar-game.space/` (`game-prod`). Le média (7882/udp sur dyingstarnode4) n'est pas testé | Chat vocal |
 | service-social | `game.health[social]`, port 5432 de `social-db` et port 6379 de son Valkey (`game-prod-internal`) ; `services.public[social]`, `https://services.dyingstar-game.space/social/api/health` (`game-prod`). Chaque panne : Average (Partial outage). Le trigger « no public game API answers » (High) attend les autres services | Services de jeu |
 | service-economie | `game.health[economie]` et port 5432 de `economie-db` (`game-prod-internal`) ; `services.public[economie]`, `https://services.dyingstar-game.space/economie/api/health` (`game-prod`). Chaque panne : Average (Partial outage) | Services de jeu |
