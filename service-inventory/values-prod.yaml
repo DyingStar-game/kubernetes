@@ -1,0 +1,81 @@
+# Production overrides for service-inventory (dyingstar-prod, cluster-prod/),
+# deployed by ArgoCD: argocd/prod/game/service-inventory-app.yaml
+#
+# Secrets created by hand in dyingstar-prod (never in git):
+#   inventory-db-auth
+#       username, password (CloudNativePG initdb + DATABASE_URL)
+#   service-inventory-inventory-client
+#       secret: copy of svc-inventory-client-secret (keycloak-managed, client svc-inventory)
+# No service-inventory-internal-key: the API ignores INTERNAL_API_KEY in production.
+
+replicaCount: 1
+
+image:
+  repository: harbor.dyingstar-game.space/dyingstar/inventory
+  pullPolicy: IfNotPresent
+  # Built by the tag `inventory-v0.1.0-alpha.1` of the services repository.
+  tag: "v0.1.0-alpha.1"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 1
+    memory: 1Gi
+
+# CloudNativePG database (templates/cnpg-cluster.yaml). The password must be safe
+# in a URL (DATABASE_URL): hexadecimal.
+cnpg:
+  enabled: true
+
+database:
+  host: inventory-db-rw
+  existingSecret: inventory-db-auth
+
+postgresql:
+  enabled: false
+
+waitForDatabase:
+  enabled: true
+
+oidc:
+  issuer: "https://auth.dyingstar-game.com/realms/dyingstar"
+  serviceAudience: "inventory-api"
+
+internalServiceClients: "svc-game,svc-admin,svc-mission,svc-market,svc-universesimulator"
+
+# Calls to economy, social, mission with the svc-inventory service account.
+serviceClient:
+  clientId: "svc-inventory"
+  existingSecret: "service-inventory-inventory-client"
+  create: false
+
+economy:
+  apiUrl: "http://service-economie:3000"
+social:
+  apiUrl: "http://service-social:3000"
+mission:
+  apiUrl: "http://service-mission:3000"
+
+# Path /inventory of the shared services host, like preprod. The client of a
+# tagged build calls https://services.dyingstar-game.space (DyingStar build-client.yaml).
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: traefik-gateway
+      namespace: traefik
+      sectionName: service
+  hostnames:
+    - "services.dyingstar-game.space"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /inventory
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /

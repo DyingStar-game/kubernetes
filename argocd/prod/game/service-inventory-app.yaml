@@ -1,0 +1,32 @@
+# service-inventory: item stacks and unique instances per holder, holds, transfers,
+# corporation inventories and POIs.
+# Its CNPG database is rendered by the chart.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: service-inventory
+  namespace: argocd
+spec:
+  project: game
+  source:
+    repoURL: 'https://github.com/DyingStar-game/kubernetes.git'
+    targetRevision: main
+    path: service-inventory
+    helm:
+      valueFiles:
+        - values-prod.yaml
+  destination:
+    server: 'https://kubernetes.default.svc'
+    namespace: dyingstar-prod
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 5m

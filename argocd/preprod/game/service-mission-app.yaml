@@ -5,19 +5,14 @@ metadata:
   namespace: argocd
 spec:
   project: game
-  sources:
-    - repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
-      path: service-mission
-      targetRevision: develop
-      helm:
-        valueFiles:
-          - $values/service-mission/values-preprod.yaml
-    - repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
-      path: service-mission/database-preprod
-      targetRevision: develop
-    - repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
-      targetRevision: develop
-      ref: values
+  # The database (Cluster mission-db) is rendered by the chart (cnpg.enabled).
+  source:
+    repoURL: 'https://github.com/dyingstar-game/kubernetes.git'
+    path: service-mission
+    targetRevision: develop
+    helm:
+      valueFiles:
+        - values-preprod.yaml
   destination:
     server: 'https://kubernetes.default.svc'
     namespace: dyingstar-preprod

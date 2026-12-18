@@ -25,6 +25,10 @@ postgres:
       host: economie-db-rw
       database: economie
       secretName: economie-db-auth
+    - name: inventory
+      host: inventory-db-rw
+      database: inventory
+      secretName: inventory-db-auth
     - name: keycloak
       host: keycloak-db-rw
       database: keycloak
@@ -32,6 +36,10 @@ postgres:
     # service-resourcesdynamic (service-resourcesdynamic/templates/cnpg-cluster.yaml):
     # small, but its planet UUIDs are referenced by the world that
     # service-persistence saves. They cannot be regenerated.
+    - name: mission
+      host: mission-db-rw
+      database: mission
+      secretName: mission-db-auth
     - name: resourcesdynamic
       host: resourcesdynamic-db-rw
       database: resources_dynamic

@@ -169,6 +169,8 @@ HOSTS = [
             "services.public[social]",
             "chat.public.ws",
             "services.public[economie]",
+            "services.public[inventory]",
+            "services.public[mission]",
         ],
         "description": "Prod game entry points checked from outside the cluster; see zabbix/README.md.",
     },
@@ -210,6 +212,11 @@ HOSTS = [
             # service-economie (« Services de jeu »).
             "game.health[economie]",
             "net.tcp.service[tcp,economie-db-rw.{$K8S_NS}.svc,5432]",
+            # service-inventory and service-mission (« Services de jeu »).
+            "game.health[inventory]",
+            "net.tcp.service[tcp,inventory-db-rw.{$K8S_NS}.svc,5432]",
+            "game.health[mission]",
+            "net.tcp.service[tcp,mission-db-rw.{$K8S_NS}.svc,5432]",
         ],
         "description": "Prod game services checked from inside the cluster (in-cluster proxy); see zabbix/README.md.",
     },
