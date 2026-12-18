@@ -133,21 +133,34 @@ resources: {}
   #   cpu: 100m
   #   memory: 128Mi
 
-# This is to setup the liveness and readiness probes more information can be found here: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
-# livenessProbe:
-#   httpGet:
-#     path: /health
-#     port: http
-#   initialDelaySeconds: 10
-#   periodSeconds: 30
-#   timeoutSeconds: 10
-# readinessProbe:
-#   httpGet:
-#     path: /health
-#     port: http
-#   initialDelaySeconds: 5
-#   periodSeconds: 10
-#   timeoutSeconds: 5
+# Probes on the API's /api/health (src/routes/public.routes.ts).
+# - startup: migrations run before the API listens; up to 5 minutes.
+# - readiness: ?deep=1 also checks the database schema (503 when it is missing),
+#   so a pod without its tables gets no traffic. A down Valkey never fails it:
+#   the API falls back to the database on purpose.
+# - liveness: the plain check, which only proves the process answers. A slow
+#   database never restarts the pod.
+startupProbe:
+  httpGet:
+    path: /api/health
+    port: http
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 60
+readinessProbe:
+  httpGet:
+    path: /api/health?deep=1
+    port: http
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+livenessProbe:
+  httpGet:
+    path: /api/health
+    port: http
+  periodSeconds: 30
+  timeoutSeconds: 5
+  failureThreshold: 3
 
 # This section is for setting up autoscaling more information can be found here: https://kubernetes.io/docs/concepts/workloads/autoscaling/
 autoscaling:
@@ -218,11 +231,14 @@ env:
   # Shared secret for the game server / other services (header X-Internal-Key).
   # The name is literal because Helm does not evaluate templates in values: if
   # you switch to `internalApiKey.existingSecret`, change `name:` here too.
+  # Optional: the API only reads it with INTERNAL_DEV_BYPASS, never when
+  # NODE_ENV=production (src/index.ts), so prod has no such Secret.
   - name: INTERNAL_API_KEY
     valueFrom:
       secretKeyRef:
         name: service-social-internal-key
         key: INTERNAL_API_KEY
+        optional: true
   # Reputation: penalties (positive numbers, subtracted), thresholds (negative
   # scores) and rehabilitation. Thresholds are quoted strings: Kubernetes only
   # accepts string env values.
@@ -266,14 +282,17 @@ oidc:
   # Expected `aud` claim for player tokens; empty skips the audience check.
   audience: ""
   # Expected `aud` claim for service-to-service tokens (client_credentials,
-  # `azp` = svc-*). Distinct de `audience` (token joueur). Ex: social-api.
-  serviceAudience: ""
+  # `azp` = svc-*). Distinct de `audience` (token joueur). The audience mapper
+  # `social-api` of the svc-* clients is the same in every realm
+  # (keycloak-managed/chart/templates/04-realm-import.yaml).
+  serviceAudience: "social-api"
 
 # Comma-separated allowlist of Keycloak clientIds allowed to call /api/internal/*
 # (checked against the token's `azp`). Rendered as INTERNAL_SERVICE_CLIENTS.
 # Any clientId not listed here — including the player client `dyingstar-game` —
 # is rejected with 403 SERVICE_FORBIDDEN.
-internalServiceClients: ""
+# Same Keycloak clients in every environment (keycloak-managed/chart).
+internalServiceClients: "svc-game,svc-market,svc-inventory,svc-economie,svc-mission,svc-admin,svc-chat,svc-universesimulator"
 
 # Live presence (heartbeat batch with TTL) + playtime accumulator.
 # PRESENCE_TTL_SECONDS / PRESENCE_BATCH_MAX / PLAYTIME_FLUSH_INTERVAL_MINUTES
@@ -291,7 +310,8 @@ valkey:
   image:
     registry: docker.io
     repository: valkey/valkey
-    tag: "8-alpine"
+    # Exact version, never a moving tag: 8.1.10 is the one preprod ran with 8-alpine.
+    tag: "8.1.10-alpine"
     pullPolicy: IfNotPresent
   auth:
     # Reference an existing Secret holding the `password` key.
@@ -405,6 +425,15 @@ database:
   port: 5432
   name: social
   user: social
+
+# CloudNativePG Cluster rendered by templates/cnpg-cluster.yaml (preprod, prod).
+# Dev-local keeps its own Cluster in service-social/database/.
+cnpg:
+  enabled: false
+  name: social-db
+  instances: 1
+  storage:
+    size: 5Gi
 
 # Environment variables from secrets or configmaps
 envFrom: []

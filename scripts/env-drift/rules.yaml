@@ -172,6 +172,41 @@ apps:
         path: spec.parentRefs[traefik-gateway].sectionName
         why: "Preprod : ws:// sur le listener web ; prod : wss:// sur son listener HTTPS `livekit`."
 
+  service-social:
+    ignore:
+      - resource: "Deployment/service-social"
+        path: spec.template.spec.containers[service-social].env[ASSET_REVIEWS_OIDC_ISSUER]
+        why: "Revues d'assets : outil d'équipe, seulement en preprod."
+      - resource: "Deployment/service-social"
+        path: spec.template.spec.containers[service-social].env[DISCORD_ASSETS_FORUM_ID]
+        why: "Idem : revues d'assets seulement en preprod."
+      - resource: "Deployment/service-social"
+        path: spec.template.spec.containers[service-social].env[BUG_REPORT_ENVIRONMENT].value
+        why: "Étiquette de l'environnement dans le titre des rapports de bug ([BUG][PROD])."
+      - resource: "Deployment/service-social"
+        path: spec.template.spec.containers[service-social].env[MOSQUITTO_URL]
+        todo: "Pas encore de broker MQTT en prod : à brancher après textchat (url, clientId svc-social, clientSecret), avant le premier service qui envoie des notifications."
+      - resource: "Deployment/service-social"
+        path: spec.template.spec.containers[service-social].env[MQTT_CLIENT_ID]
+        todo: "Idem : MQTT après textchat."
+      - resource: "Deployment/service-social"
+        path: spec.template.spec.containers[service-social].resources.limits.*
+        why: "Prod : plafonds plus hauts (1 CPU, 1Gi) pour les joueurs de l'alpha."
+      - resource: "Deployment/service-social"
+        path: spec.template.spec.containers[service-social].imagePullPolicy
+        why: "Preprod : tag `develop` réécrit à chaque build ; prod : tag de release fixe."
+      - resource: "Deployment/service-social"
+        path: spec.template.spec.initContainers
+        why: "Prod : la base CNPG est créée avec l'app, le pod attend qu'elle réponde ; en preprod, elle existait déjà."
+      - resource: "Deployment/service-social"
+        path: spec.template.spec.containers[service-social].env[VALKEY_PASSWORD].valueFrom.secretKeyRef.name
+        todo: "Preprod : Secret Valkey créé par le chart avec le mot de passe par défaut du dépôt ; à remplacer par un Secret fait à la main (valkey.auth.existingSecret), comme en prod."
+      - resource: "Deployment/service-social-valkey"
+        path: spec.template.spec.containers[*].env[*].valueFrom.secretKeyRef.name
+        todo: "Idem : Secret Valkey de la preprod à remplacer."
+      - resource: "Secret/service-social-valkey"
+        todo: "Idem : Secret Valkey de la preprod, créé par le chart avec le mot de passe par défaut."
+
   service-monitoring:
     ignore:
       - resource: "ServiceMonitor/service-monitoring"

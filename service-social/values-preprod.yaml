@@ -17,9 +17,13 @@ resources:
     cpu: 500m
     memory: 512Mi
 
-# The database is a CloudNativePG Cluster (service-social/database-preprod/)
-# applied as a second source by the same ArgoCD app. The `social-db-auth`
-# Secret is created out of band — never committed.
+# The database is a CloudNativePG Cluster (templates/cnpg-cluster.yaml, the
+# `social-db` Cluster formerly in service-social/database-preprod/). The
+# `social-db-auth` Secret (username, password) is created out of band — never
+# committed.
+cnpg:
+  enabled: true
+
 database:
   host: social-db-rw
   existingSecret: social-db-auth
@@ -29,9 +33,6 @@ postgresql:
 
 oidc:
   issuer: "https://auth-preprod.dyingstar-game.com/realms/dyingstar"
-  serviceAudience: "social-api"
-
-internalServiceClients: "svc-game,svc-market,svc-inventory,svc-economie,svc-mission,svc-admin,svc-chat,svc-universesimulator"
 
 # Dedicated Valkey cache for live presence + playtime (see values.yaml).
 # Persistence on: preprod keeps its cache across pod restarts.

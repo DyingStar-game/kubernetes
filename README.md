@@ -51,7 +51,7 @@ naming, long-running work behind flags, urgent prod fixes, the drift report) are
 ├── service-resourcesdynamic/      # Helm chart
 │   └── database/                  #   raw manifests: CNPG Cluster (dev-local, ArgoCD 2nd source)
 ├── service-economie/              # Helm chart (+ database/ dev, database-preprod/)
-├── service-social/                # Helm chart (+ database/ dev, database-preprod/)
+├── service-social/                # Helm chart (+ database/ dev; CNPG Cluster in templates/ for preprod/prod)
 ├── service-mission/               # Helm chart (+ database/ dev, database-preprod/)
 ├── service-market/                # Helm chart (+ database/ dev, database-preprod/)
 ├── service-inventory/             # Helm chart (+ database/ dev, database-preprod/)
@@ -527,7 +527,8 @@ point at them with `database.host` / `database.existingSecret`.
 
 **Preprod** follows the same model: `argocd/preprod/infra/cnpg-op-app.yaml`
 installs the operator on the `dyingstar` cluster, and the 6 game services +
-Keycloak use CloudNativePG clusters (`service-*/database-preprod/`,
+Keycloak use CloudNativePG clusters (`service-*/database-preprod/`, or the chart's own
+`templates/cnpg-cluster.yaml` for the services already in prod: resourcesdynamic, social;
 `keycloak-managed/chart/templates/00-cnpg-cluster.yaml`). Preprod DB credentials are
 created out-of-band (never committed), unlike the dev-local 1Gi stacks.
 

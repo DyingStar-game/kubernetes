@@ -1,0 +1,92 @@
+# Production overrides for service-social (dyingstar-prod, cluster-prod/),
+# deployed by ArgoCD: argocd/prod/game/service-social-app.yaml
+#
+# Secrets created by hand in dyingstar-prod (never in git):
+#   social-db-auth              username, password (CloudNativePG initdb + DATABASE_URL)
+#   service-social-valkey-auth  password
+#   social-bug-report           DISCORD_BUG_WEBHOOK_URL, DISCORD_BUG_BOT_TOKEN
+#                               (same QA forum and bot as preprod)
+
+replicaCount: 1
+
+image:
+  repository: harbor.dyingstar-game.space/dyingstar/social
+  pullPolicy: IfNotPresent
+  # Built by the tag `social-v0.1.0-alpha.1` of the services repository.
+  tag: "v0.1.0-alpha.1"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 1
+    memory: 1Gi
+
+# CloudNativePG database (templates/cnpg-cluster.yaml). The password must be safe
+# in a URL (DATABASE_URL): hexadecimal.
+cnpg:
+  enabled: true
+
+database:
+  host: social-db-rw
+  existingSecret: social-db-auth
+
+postgresql:
+  enabled: false
+
+waitForDatabase:
+  enabled: true
+
+oidc:
+  issuer: "https://auth.dyingstar-game.com/realms/dyingstar"
+
+# Live presence + playtime cache. Persistence on: it holds the playtime not yet
+# flushed to the database (every 5 minutes).
+valkey:
+  enabled: true
+  metrics:
+    enabled: true
+  auth:
+    existingSecret: service-social-valkey-auth
+
+# No MQTT broker in prod yet (textchat comes after this service): player
+# notifications answer {delivered:false}. Nothing in prod sends them yet
+# (economie, inventory, market, mission, universesimulator). To wire once
+# textchat runs with its JWT broker: url, clientId svc-social, clientSecret.
+mqtt:
+  url: ""
+
+# Path /social of the shared services host, like preprod. The client of a tagged
+# build calls https://services.dyingstar-game.space (DyingStar build-client.yaml).
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: traefik-gateway
+      namespace: traefik
+      sectionName: service
+  hostnames:
+    - "services.dyingstar-game.space"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /social
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+
+# In-game bug reports, in the same QA forum as preprod, titled [BUG][PROD].
+bugReport:
+  environment: "prod"
+  forum: true
+  webhook:
+    existingSecret: social-bug-report
+
+# Asset reviews stay a team tool on preprod: off here (503 ASSET_REVIEWS_DISABLED).
+assetReviews:
+  forumId: ""
+  oidcIssuer: ""
