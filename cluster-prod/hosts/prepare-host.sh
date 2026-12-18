@@ -4,13 +4,16 @@
 #
 # Usage (depuis la racine du repo) :
 #   scp -r cluster-prod/hosts root@<ip-publique>:/root/cluster-prod-hosts
-#   ssh root@<ip-publique> bash /root/cluster-prod-hosts/prepare-host.sh <hostname> <iface-publique> [ports-tcp-publics] [ports-udp-publics]
+#   ssh root@<ip-publique> bash /root/cluster-prod-hosts/prepare-host.sh <hostname> <iface-publique> [ports-tcp-publics] [ports-udp-publics] [nodeports-udp-publics]
 #
 # ports-tcp-publics : ports ouverts en plus de 22 sur l'interface publique,
 # ex. "80, 443" sur les nodes qui portent Traefik (dyingstarnode3/4), vide sur dyingstarcp1.
 # ports-udp-publics : ports UDP ouverts en plus de 51820 (WireGuard), ex. "7882"
 # pour le média de LiveKit sur dyingstarnode4. Seulement pour un pod en
 # hostNetwork (chaîne input) : un NodePort passe par la chaîne forward, fermée.
+# nodeports-udp-publics : NodePorts UDP ouverts dans la chaîne forward, ex. "30001"
+# pour le WebTransport d'Horizon sur dyingstarnode4. kube-proxy a déjà fait le
+# DNAT vers le pod : la règle porte sur le port d'origine (ct original proto-dst).
 # Valeurs par node : cluster-prod/README.md.
 #
 # Prérequis : /etc/wireguard/server.key existe déjà (clé générée sur le serveur,
@@ -30,6 +33,12 @@ if [ -n "$PUBLIC_UDP" ]; then
   PUBLIC_UDP_RULE="udp dport { $PUBLIC_UDP } accept"
 else
   PUBLIC_UDP_RULE="# no public UDP service on this node"
+fi
+PUBLIC_NODEPORT_UDP=${5:-}
+if [ -n "$PUBLIC_NODEPORT_UDP" ]; then
+  PUBLIC_NODEPORT_RULE="meta l4proto udp ct original proto-dst { $PUBLIC_NODEPORT_UDP } accept"
+else
+  PUBLIC_NODEPORT_RULE="# no public UDP NodePort on this node"
 fi
 DIR=$(cd "$(dirname "$0")" && pwd)
 
@@ -69,6 +78,11 @@ net.bridge.bridge-nf-call-ip6tables = 1
 # asynchrones. Avec la valeur par défaut (65536), Scylla peut refuser de
 # démarrer (« Could not setup Async I/O »). Valeur recommandée par Scylla.
 fs.aio-max-nr                       = 1048576
+# Tampons UDP : QUIC (WebTransport d'Horizon) et le média de LiveKit demandent
+# des tampons de socket de plusieurs Mio ; le noyau plafonne à 208 Kio par défaut
+# (LiveKit le signale au démarrage). Valeur conseillée par quic-go.
+net.core.rmem_max                   = 7500000
+net.core.wmem_max                   = 7500000
 EOF
 sysctl -q --system
 
@@ -141,7 +155,8 @@ systemctl reload haproxy
 echo "== pare-feu public-guard sur $IFACE (jamais nftables.service)"
 install -d /etc/nftables
 sed -e "s/@IFACE@/$IFACE/g" -e "s/@PUBLIC_TCP_RULE@/$PUBLIC_TCP_RULE/" \
-  -e "s/@PUBLIC_UDP_RULE@/$PUBLIC_UDP_RULE/" "$DIR/public-guard.nft" > /etc/nftables/public-guard.nft
+  -e "s/@PUBLIC_UDP_RULE@/$PUBLIC_UDP_RULE/" -e "s/@PUBLIC_NODEPORT_RULE@/$PUBLIC_NODEPORT_RULE/" \
+  "$DIR/public-guard.nft" > /etc/nftables/public-guard.nft
 sed "s/@IFACE@/$IFACE/g" "$DIR/public-guard.service" > /etc/systemd/system/public-guard.service
 nft -c -f /etc/nftables/public-guard.nft
 systemctl daemon-reload
