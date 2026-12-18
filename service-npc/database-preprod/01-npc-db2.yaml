@@ -1,0 +1,52 @@
+# Database of service-npc (preprod), at home (dyingstarnode1) since around
+# 2027-01-15. It replaces `npc-db` (00-cnpg-cluster.yaml), whose local volume
+# is on dyingstarnode2 (cancelled 2027-01-19) and cannot move.
+#
+# Bootstrapped by a physical clone of the live `npc-db` (pg_basebackup over the
+# cluster network, authenticated with the streaming_replica client certificate
+# that CloudNativePG already generated for `npc-db`): same data, same roles,
+# same `npc` password (re-applied from `npc-db-auth`). After the bootstrap it is
+# an independent primary; nothing is replicated afterwards. Tested on
+# 2026-12-07 with a throwaway clone: 8 tables / 8787 rows identical, login as
+# `npc` OK, about 40 s.
+#
+# CloudNativePG creates the Service `npc-db2-rw`, which is what
+# service-npc/values-preprod.yaml points at via `database.host`.
+#
+# No nodeSelector / tolerations: the only untainted node of the home cluster
+# is dyingstarnode1.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: npc-db2
+  annotations:
+    # Before the service (wave 0), so it switches to an already cloned DB.
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  instances: 1
+  # Same image as `npc-db`: a physical clone needs the same PostgreSQL major.
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.4-system-trixie
+  storage:
+    size: 5Gi
+  bootstrap:
+    pg_basebackup:
+      source: npc-db
+      database: npc
+      owner: npc
+      secret:
+        name: npc-db-auth
+  externalClusters:
+    - name: npc-db
+      connectionParameters:
+        host: npc-db-rw
+        user: streaming_replica
+        sslmode: verify-full
+      sslKey:
+        name: npc-db-replication
+        key: tls.key
+      sslCert:
+        name: npc-db-replication
+        key: tls.crt
+      sslRootCert:
+        name: npc-db-ca
+        key: ca.crt

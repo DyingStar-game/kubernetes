@@ -28,10 +28,10 @@ postgres:
       host: mission-db-rw
       database: mission
       secretName: mission-db-auth
-    # npc-db runs on dyingstarnode2: the dump crosses the WireGuard tunnel
-    # (a few tens of MB), the NFS write stays on the LAN.
+    # npc-db2: at home since around 2027-01-15 (the old npc-db was on
+    # dyingstarnode2, service-npc/database-preprod/).
     - name: npc
-      host: npc-db-rw
+      host: npc-db2-rw
       database: npc
       secretName: npc-db-auth
     - name: social

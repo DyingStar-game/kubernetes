@@ -4,8 +4,10 @@
 # (argocd/preprod/game/service-npc-app.yaml). The CloudNativePG operator comes
 # from argocd/preprod/infra/cnpg-op-app.yaml (namespace cnpg-system).
 #
-# CloudNativePG creates the Service `npc-db-rw`, which is what
-# service-npc/values-preprod.yaml points at via `database.host`.
+# OLD instance, on dyingstarnode2: since the move back home (around
+# 2027-01-15), service-npc uses `npc-db2` (01-npc-db2.yaml), cloned from this
+# one. Kept only as the clone's source and as a fallback until node2 is
+# cancelled (2027-01-19): delete this file in the node2 cleanup.
 #
 # Pinned on dyingstarnode2 next to the service (service-npc/values-preprod.yaml),
 # with the same tolerations as Harbor (harbor/values-preprod.yaml): the node is
