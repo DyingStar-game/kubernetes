@@ -184,15 +184,6 @@ apps:
         path: spec.template.spec.containers[service-social].env[BUG_REPORT_ENVIRONMENT].value
         why: "Étiquette de l'environnement dans le titre des rapports de bug ([BUG][PROD])."
       - resource: "Deployment/service-social"
-        path: spec.template.spec.containers[service-social].env[MOSQUITTO_URL]
-        todo: "Pas encore de broker MQTT en prod : à brancher après textchat (url, clientId svc-social, clientSecret), avant le premier service qui envoie des notifications."
-      - resource: "Deployment/service-social"
-        path: spec.template.spec.containers[service-social].env[MQTT_CLIENT_ID]
-        todo: "Idem : MQTT après textchat."
-      - resource: "Deployment/service-social"
-        path: spec.template.spec.containers[service-social].env[MQTT_CLIENT_SECRET]
-        todo: "Idem : MQTT après textchat (Secret `service-social-mqtt-client`, déjà prévu en prod)."
-      - resource: "Deployment/service-social"
         path: spec.template.spec.containers[service-social].resources.limits.*
         why: "Prod : plafonds plus hauts (1 CPU, 1Gi) pour les joueurs de l'alpha."
       - resource: "Deployment/service-social"
@@ -263,9 +254,6 @@ apps:
       - resource: "Deployment/textchat-chatauth"
         path: spec.template.spec.containers[chatauth].imagePullPolicy
         why: "Preprod : tag `develop` réécrit à chaque build ; prod : tag de release fixe."
-      - resource: "HTTPRoute/textchat-mosquitto"
-        path: spec.parentRefs
-        todo: "Preprod : la route reste aussi sur `web` (ws:// sur le port 80) jusqu'au passage en https de la sonde Zabbix du chat preprod ; à retirer ensuite."
 
   traefik:
     ignore:
