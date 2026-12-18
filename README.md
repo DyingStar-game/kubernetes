@@ -53,7 +53,7 @@ naming, long-running work behind flags, urgent prod fixes, the drift report) are
 ├── service-economie/              # Helm chart (+ database/ dev; CNPG Cluster in templates/ for preprod/prod)
 ├── service-social/                # Helm chart (+ database/ dev; CNPG Cluster in templates/ for preprod/prod)
 ├── service-mission/               # Helm chart (+ database/ dev; CNPG Cluster in templates/ for preprod/prod)
-├── service-market/                # Helm chart (+ database/ dev, database-preprod/)
+├── service-market/                # Helm chart (+ database/ dev; CNPG Cluster in templates/ for preprod/prod)
 ├── service-inventory/             # Helm chart (+ database/ dev; CNPG Cluster in templates/ for preprod/prod)
 ├── service-universesimulator/     # Helm chart (+ database/ dev, database-preprod/)
 ├── service-npc/                   # Helm chart (+ database/ dev, database-preprod/), internal only
@@ -990,10 +990,9 @@ helm upgrade --install --kube-context=dyingstar -n dyingstar-dev-shared \
 ### Service Market
 - **Ports**: 3000 (HTTP API), 9200 (WebSocket). No `PORT` env var is injected:
   `service.port` must stay equal to the app's own default
-- **Database**: CloudNativePG `market-db` in dev-local and preprod
-  (`service-market/database/` / `database-preprod/`), bundled PostgreSQL in
-  prod (the chart only sets `postgresql.enabled: false` for dev/preprod — see
-  [Databases (dev-local)](#databases-dev-local-via-cloudnativepg))
+- **Database**: CloudNativePG `market-db` everywhere: `service-market/database/`
+  in dev-local, `templates/cnpg-cluster.yaml` (`cnpg.enabled`) in preprod and prod
+  (see [Databases (dev-local)](#databases-dev-local-via-cloudnativepg))
 - **Dev hostname**: `service.dyingstar.local/market` (shared Traefik
   HTTPRoute, `/market` prefix stripped by a `URLRewrite` filter)
 - **Preprod hostname**: `services-preprod.dyingstar-game.space/market` (same
