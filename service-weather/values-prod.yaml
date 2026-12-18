@@ -1,14 +1,55 @@
-# Production overrides for service-monitoring.
-image:
-  repository: harbor.dyingstar-game.space/dyingstar/monitoring
-  pullPolicy: IfNotPresent
+# Production overrides for service-weather (dyingstar-prod, cluster-prod/),
+# deployed by ArgoCD: argocd/prod/game/service-weather-app.yaml
+#
+# Secret created by hand in dyingstar-prod (never in git):
+#   weather-db-auth
+#       username (weather), password (CloudNativePG initdb + DATABASE_URL)
+#
+# Horizon reads the weather on ws://service-weather:9400/ws (ds_bridge); the
+# service has no public route. Its database holds only the atmosphere model's
+# checkpoints (no player data): losing it restarts the model from cold (~1 h of
+# spin-up), the seed-based weather goes on meanwhile.
 
+replicaCount: 1
+
+image:
+  repository: harbor.dyingstar-game.space/dyingstar/weather
+  pullPolicy: IfNotPresent
+  # Built by the tag `weather-v0.1.0-alpha.1` of the services repository.
+  tag: "v0.1.0-alpha.1"
+
+# No ServiceMonitor CRD in prod: the prod Alloy scrapes the pods by annotation
+# (prometheus.io/*, /metrics by default).
 serviceMonitor:
+  enabled: false
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "9400"
+
+# The real atmosphere model of Sandbox, as in preprod (services#66).
+atmosphere:
+  bodies: "Sandbox"
+  threads: 2
+
+# CloudNativePG database (templates/cnpg-cluster.yaml). The password must be safe
+# in a URL (DATABASE_URL): hexadecimal.
+cnpg:
   enabled: true
 
+database:
+  host: weather-db-rw
+  existingSecret: weather-db-auth
+
+waitForDatabase:
+  enabled: true
+
+# ~210Mi at rest in preprod. The CPU is used in bursts: the cold spin-up (~1 h,
+# 2 threads) then one model chunk an hour. 2 CPU so that the spin-up is not
+# throttled.
 resources:
   requests:
-    cpu: 50m
-    memory: 64Mi
+    cpu: 100m
+    memory: 256Mi
   limits:
-    memory: 128Mi
+    cpu: 2
+    memory: 1Gi

@@ -309,6 +309,20 @@ apps:
         path: spec.template.spec.initContainers
         why: "Prod : la base CNPG est créée avec l'app, le pod attend qu'elle réponde ; en preprod, elle existait déjà."
 
+  service-weather:
+    ignore:
+      - resource: "ServiceMonitor/service-weather"
+        why: "La prod n'a pas de prometheus-operator (ni le CRD) : son Alloy collecte par les annotations prometheus.io/*. En preprod, le ServiceMonitor existe mais ne sert pas (job kubernetes-pods)."
+      - resource: "Deployment/service-weather"
+        path: spec.template.metadata.annotations.k8s.grafana.com/scrape
+        why: "Annotation lue par personne (autodécouverte Alloy désactivée à la maison, l'Alloy de prod lit prometheus.io/*), gardée en preprod pour ne pas redémarrer le pod."
+      - resource: "Deployment/service-weather"
+        path: spec.template.spec.containers[service-weather].resources.*
+        why: "Prod : demandes 100m/256Mi, plafond 2 CPU (démarrage à froid du modèle sur 2 threads) et 1Gi ; preprod : 100m/192Mi, 384Mi."
+      - resource: "Deployment/service-weather"
+        path: spec.template.spec.containers[service-weather].imagePullPolicy
+        why: "Preprod : tag `develop` réécrit à chaque build ; prod : tag de release fixe."
+
   textchat:
     ignore:
       - resource: "Deployment/textchat-chatauth"
