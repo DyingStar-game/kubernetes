@@ -36,7 +36,7 @@ else
 fi
 PUBLIC_NODEPORT_UDP=${5:-}
 if [ -n "$PUBLIC_NODEPORT_UDP" ]; then
-  PUBLIC_NODEPORT_RULE="meta l4proto udp ct original proto-dst { $PUBLIC_NODEPORT_UDP } accept"
+  PUBLIC_NODEPORT_RULE="meta l4proto udp ct original proto-dst { $PUBLIC_NODEPORT_UDP } counter accept"
 else
   PUBLIC_NODEPORT_RULE="# no public UDP NodePort on this node"
 fi
