@@ -56,6 +56,7 @@ CACHET_COMPONENTS = {
     "prod.services": {"group": PROD, "name": "Services de jeu", "order": 3,
                       "description": "Économie, inventaire, marché, missions, social, PNJ, météo, univers."},
     "prod.voice": {"group": PROD, "name": "Chat vocal", "order": 4},
+    "prod.chat": {"group": PROD, "name": "Chat texte", "order": 5},
     "preprod.game": {"group": PREPROD, "name": "Serveur de jeu", "order": 1,
                      "rename_from": "Horizon server",
                      "description": "Horizon et les serveurs Godot : connexion au jeu, chargement et sauvegarde."},
@@ -110,7 +111,7 @@ HOSTS = [
         "templates": ["DyingStar game public endpoints"],
         "macros": {
             "{$GAME_WS_URL}": "http://server-preprod.dyingstar-game.space/",
-            "{$CHAT_WS_URL}": "http://chat-preprod.dyingstar-game.space/",
+            "{$CHAT_WS_URL}": "https://chat-preprod.dyingstar-game.space/",
             "{$VOICE_URL}": "http://vocal-preprod.dyingstar-game.space/",
             "{$ADMIN_URL}": "https://admin-preprod.dyingstar-game.space",
             "{$SERVICES_URL}": "https://services-preprod.dyingstar-game.space",
@@ -154,16 +155,19 @@ HOSTS = [
         "macros": {
             "{$VOICE_URL}": "https://vocal.dyingstar-game.space/",
             "{$SERVICES_URL}": "https://services.dyingstar-game.space",
+            "{$CHAT_WS_URL}": "https://chat.dyingstar-game.space/",
         },
         "cachet_macros": {
             "{$CACHET_SERVICES}": "prod.services",
             "{$CACHET_VOICE}": "prod.voice",
+            "{$CACHET_CHAT}": "prod.chat",
         },
         # Same rule as game-prod-internal: the public routes of each service
         # when it goes to prod (Horizon: {$GAME_WS_URL}).
         "only_items": [
             "voice.public",
             "services.public[social]",
+            "chat.public.ws",
         ],
         "description": "Prod game entry points checked from outside the cluster; see zabbix/README.md.",
     },
@@ -181,6 +185,7 @@ HOSTS = [
             "{$CACHET_GAME}": "prod.game",
             "{$CACHET_SERVICES}": "prod.services",
             "{$CACHET_VOICE}": "prod.voice",
+            "{$CACHET_CHAT}": "prod.chat",
         },
         # Add the items of each service when it goes to prod.
         "only_items": [
@@ -198,6 +203,9 @@ HOSTS = [
             "game.health[social]",
             "net.tcp.service[tcp,social-db-rw.{$K8S_NS}.svc,5432]",
             "net.tcp.service[tcp,service-social-valkey.{$K8S_NS}.svc,6379]",
+            # textchat: the broker's MQTT port and chatauth (both « Chat texte »).
+            "net.tcp.service[tcp,textchat-mosquitto.{$K8S_NS}.svc,1883]",
+            "game.health[chatauth]",
         ],
         "description": "Prod game services checked from inside the cluster (in-cluster proxy); see zabbix/README.md.",
     },

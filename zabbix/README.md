@@ -94,7 +94,7 @@ Tous les composants sont dans le groupe Cachet « Testing (preprod) servers » (
 | Serveur de jeu (id 3) | WebSocket public d'Horizon (101 attendu) ; au moins `{$MIN_GODOT_SERVERS}` serveur Godot actif (métriques de service-monitoring) ; `/api/health` de resourcesdynamic et sa Postgres ; ports de service-persistence (9100, 3001) et ScyllaDB (9042) | High |
 | Services de jeu (id 6) | `/api/health` ou `/healthz` d'economie, inventory, market, mission, social, universesimulator, npc, weather, de l'intérieur ; `/api/status` du client PNJ du cluster (`service-npc-cluster-client`, jeton `{$NPC_CLIENT_TOKEN}`) : gateway joignable et au moins un PNJ joué ; les mêmes API par `services-preprod.dyingstar-game.space` ; port des primaires CNPG et du Valkey de social | Average par service, High si aucune API publique ne répond |
 | Chat vocal (id 7) | route publique de LiveKit ; LiveKit et son Redis, de l'intérieur | High |
-| Chat texte (id 8) | WebSocket MQTT public de Mosquitto (101 attendu) ; port MQTT 1883 | High |
+| Chat texte (id 8) | route publique de Mosquitto en `https` (101 en HTTP/1.1, ou 200 : l'agent HTTP de Zabbix négocie HTTP/2, où la poignée de main WebSocket n'existe pas, et le broker sert alors un `index.html`) ; port MQTT 1883 ; `/health` de chatauth | High |
 | Administration (id 9) | `/health` de dyingstar-admin, public et interne | High |
 
 Ne vont pas sur Cachet :
@@ -109,8 +109,8 @@ Les services arrivent en prod un par un. Deux hôtes, comme en preprod :
 
 | Hôte | Surveillé par | Template | Composant Cachet |
 | --- | --- | --- | --- |
-| `game-prod` | le serveur Zabbix | « DyingStar game public endpoints » | « Services de jeu » et « Chat vocal », groupe « Production servers » |
-| `game-prod-internal` | le proxy in-cluster `dyingstar-prod-proxy` | « DyingStar Horizon », « DyingStar game services internal » | « Serveur de jeu », « Services de jeu » et « Chat vocal », groupe « Production servers » |
+| `game-prod` | le serveur Zabbix | « DyingStar game public endpoints » | « Services de jeu », « Chat vocal » et « Chat texte », groupe « Production servers » |
+| `game-prod-internal` | le proxy in-cluster `dyingstar-prod-proxy` | « DyingStar Horizon », « DyingStar game services internal » | « Serveur de jeu », « Services de jeu », « Chat vocal » et « Chat texte », groupe « Production servers » |
 
 Les templates couvrent tous les services. Sur ces deux hôtes, `apply-status.py` n'active que les items listés dans `only_items` et désactive les autres. Sans ce filtre, un service pas encore déployé mettrait la page de statut en « Major outage ».
 
@@ -121,6 +121,7 @@ Les templates couvrent tous les services. Sur ces deux hôtes, `apply-status.py`
 | service-monitoring | `horizon.metrics.raw` du template « DyingStar Horizon » (`{$HORIZON_METRICS_URL}`), seul : les métriques d'Horizon qui en dérivent viendront avec lui | aucun : une panne du pont de métriques n'empêche pas de jouer |
 | livekit | `game.health[livekit]` et port 6379 de son Redis (`game-prod-internal`) ; `voice.public`, route publique `https://vocal.dyingstar-game.space/` (`game-prod`). Le média (7882/udp sur dyingstarnode4) n'est pas testé | Chat vocal |
 | service-social | `game.health[social]`, port 5432 de `social-db` et port 6379 de son Valkey (`game-prod-internal`) ; `services.public[social]`, `https://services.dyingstar-game.space/social/api/health` (`game-prod`). Chaque panne : Average (Partial outage). Le trigger « no public game API answers » (High) attend les autres services | Services de jeu |
+| textchat | port 1883 de Mosquitto et `game.health[chatauth]` (`game-prod-internal`) ; `chat.public.ws`, route publique `https://chat.dyingstar-game.space/` (`game-prod`). Chaque panne : High (Major outage) : sans broker ni chatauth, plus de chat | Chat texte |
 
 **Quand un service arrive en prod** :
 1. Ajouter les clés de ses items à `only_items`.
