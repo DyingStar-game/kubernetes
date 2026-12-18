@@ -16,11 +16,13 @@ podAnnotations:
   k8s.grafana.com/scrape: "true"
 
 # The real atmosphere model of Sandbox (services#66), its checkpoints in the CloudNativePG Cluster
-# declared in service-weather/database-preprod/ (applied as a second source by the same ArgoCD app).
-# The `weather-db-auth` Secret is created out of band — never committed.
+# `weather-db` rendered by the chart (cnpg.enabled). The `weather-db-auth` Secret (keys `username`
+# = weather and `password`) is created out of band — never committed.
 atmosphere:
   bodies: "Sandbox"
   threads: 2
+cnpg:
+  enabled: true
 database:
   host: weather-db-rw
   existingSecret: weather-db-auth

@@ -39,9 +39,21 @@ atmosphere:
   bodies: ""
   threads: 2
 
-# Where the atmosphere keeps its checkpoints: a PostgreSQL database (a CloudNativePG Cluster,
-# service-weather/database/ in dev-local). Empty host = no DATABASE_URL given to the service.
-# The Secret must hold the key `password`.
+# The CloudNativePG Cluster of the atmosphere's checkpoints, rendered by the chart
+# (templates/cnpg-cluster.yaml) in preprod and prod. Off by default: dev-local declares its
+# Cluster in service-weather/database/. With it on, `database.host` must be `<name>-rw` and
+# `database.existingSecret` the Secret created out of band. The state is small (~6 MB per
+# simulated body, two slots): 1Gi is plenty.
+cnpg:
+  enabled: false
+  name: weather-db
+  instances: 1
+  storage:
+    size: 1Gi
+
+# Where the atmosphere keeps its checkpoints: a PostgreSQL database (a CloudNativePG Cluster:
+# `cnpg` above, or service-weather/database/ in dev-local). Empty host = no DATABASE_URL given to
+# the service. The Secret must hold the key `password`.
 database:
   host: ""
   port: 5432
