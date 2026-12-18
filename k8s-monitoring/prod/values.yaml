@@ -76,6 +76,11 @@ annotationAutodiscovery:
 clusterMetrics:
   enabled: true
   collector: metrics-collector
+  # Freelens/Lens (provider "Prometheus Operator") computes CPU, network and
+  # disk I/O with rate(...[1m]): with the 60s default there is at most one
+  # sample in the window and the graphs stay empty. 20s gives three.
+  cadvisor:
+    scrapeInterval: 20s
 
 podLogsViaLoki:
   enabled: true
@@ -87,6 +92,8 @@ hostMetrics:
   collector: metrics-collector
   linuxHosts:
     enabled: true
+    # node_cpu_seconds_total, same reason as clusterMetrics.cadvisor.
+    scrapeInterval: 20s
 
 # systemd journal of the nodes, from /var/log/journal: persistent journald
 # is set up by cluster-prod/hosts/prepare-host.sh.
