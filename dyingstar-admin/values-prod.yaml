@@ -48,6 +48,13 @@ oidc:
 svcAdmin:
   existingSecret: "svc-admin-client-secret"
 
+# Object type definitions (`*_def.json` of horizonserver, ds_genericprops/props)
+# read at the release the prod Horizon runs, not at `develop` (the BFF default):
+# bump it with the horizon image tag (horizon/values-prod.yaml).
+env:
+  - name: DEFINITIONS_REF
+    value: "v0.1.0-alpha.1"
+
 # Own host on the prod Traefik gateway (listener `admin` in
 # traefik/values-prod.yaml, certificate from cert-manager). The most specific
 # rule wins: /health (the monitoring) before / (the team).
