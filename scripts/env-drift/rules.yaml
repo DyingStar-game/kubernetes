@@ -113,6 +113,9 @@ apps:
         path: spec.template.spec.containers[dyingstar-admin].env[NPC_URL]
         todo: "Renseigner services.npcUrl dans values-prod.yaml quand service-npc sera en prod."
       - resource: "Deployment/dyingstar-admin"
+        path: spec.template.spec.containers[dyingstar-admin].env[DEFINITIONS_REF]
+        why: "Définitions des objets (`*_def.json` d'horizonserver) : la preprod suit `develop` (défaut du BFF), la prod lit le tag de la release d'Horizon qu'elle fait tourner."
+      - resource: "Deployment/dyingstar-admin"
         path: spec.template.spec.containers[dyingstar-admin].imagePullPolicy
         why: "Preprod : tag `develop` réécrit à chaque build ; prod : tag de release fixe."
       - resource: "HTTPRoute/dyingstar-admin"
