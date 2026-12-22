@@ -8,19 +8,19 @@ replicaCount: 1
 image:
   repository: harbor.dyingstar-game.space/dyingstar/horizon
   pullPolicy: IfNotPresent
-  tag: "v0.1.0-alpha.1"
+  tag: "v0.1.0-alpha.2"
 
 pluginsImage:
   enabled: true
   repository: harbor.dyingstar-game.space/dyingstar/horizon-plugins
   pullPolicy: IfNotPresent
-  tag: "v0.1.0-alpha.1"
+  tag: "v0.1.0-alpha.2"
 
 dataImage:
   enabled: true
   repository: harbor.dyingstar-game.space/dyingstar/horizon-data
   pullPolicy: IfNotPresent
-  tag: "v0.1.0-alpha.1"
+  tag: "v0.1.0-alpha.2"
 
 # The DNS of server.dyingstar-game.space points to dyingstarnode4 (213.246.57.140), and
 # the NodePorts keep the client's address (externalTrafficPolicy: Local): Horizon must
