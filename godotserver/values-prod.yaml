@@ -13,7 +13,7 @@ externalScaling: true
 image:
   repository: harbor.dyingstar-game.space/dyingstar/godotserver
   pullPolicy: IfNotPresent
-  tag: "v0.1.0-alpha.1"
+  tag: "v0.1.0-alpha.2"
 
 # Preprod measurements (2026-12): ~2.2 GiB and 0.08 CPU for an idle server; peak
 # over 30 days 3.8 GiB and 2.2 CPU. No node affinity: the pool spreads over
