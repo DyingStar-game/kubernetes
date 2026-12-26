@@ -14,7 +14,7 @@ resources:
     memory: 64Mi
   limits:
     cpu: 500m
-    memory: 256Mi
+    memory: 1Gi  # 62 NPCs in a real world were OOM-killed at 256Mi
 
 # The database is a CloudNativePG Cluster (service-npc/database/) applied as a
 # second source by the same ArgoCD app; host / Secret are inherited from
