@@ -118,5 +118,11 @@ clusterClient:
   api:
     token: "npccli_nL2Vzpdqdf9xA-slpIdPT58Wu6yl3Ui7"
   env:
+    # LM Studio on the developer's machine, listening on the network. Not running: the NPCs
+    # keep to their written dialogues.
     - name: LLM_ENABLED
-      value: "false"
+      value: "true"
+    - name: LLM_BASE_URL
+      value: "http://host.k3d.internal:1234/v1"
+    - name: LLM_MODEL
+      value: "qwen/qwen3-4b"
