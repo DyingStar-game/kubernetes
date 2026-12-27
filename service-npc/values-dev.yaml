@@ -122,6 +122,9 @@ clusterClient:
     # keep to their written dialogues.
     - name: LLM_ENABLED
       value: "true"
+    # What the NPCs know of the world (services/npc docs/NPC_LORE.md), shipped in the image.
+    - name: LLM_LORE_DIR
+      value: "config/lore"
     - name: LLM_BASE_URL
       value: "http://host.k3d.internal:1234/v1"
     - name: LLM_MODEL
