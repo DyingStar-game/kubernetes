@@ -44,6 +44,16 @@ postgres:
       host: mission-db-rw
       database: mission
       secretName: mission-db-auth
+    # NPC accounts (templates/cnpg-cluster.yaml of service-npc), and what the NPCs
+    # remember with what the studio wrote (its own role, its own database).
+    - name: npc
+      host: npc-db-rw
+      database: npc
+      secretName: npc-db-auth
+    - name: npc-client
+      host: npc-db-rw
+      database: npc_client
+      secretName: npc-db-client-auth
     - name: resourcesdynamic
       host: resourcesdynamic-db-rw
       database: resources_dynamic

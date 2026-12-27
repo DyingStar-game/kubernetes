@@ -167,6 +167,8 @@ clusterClient:
     enabled: false
     parentRefs: []
     hostnames: []
+    # Filters of its rule, e.g. an IP allowlist (ip-allowlists/).
+    filters: []
   # Recent log lines kept per NPC (GET /api/npcs/{id}/logs).
   logBufferLines: 500
   # The model the NPCs speak with (LLM_ENABLED, LLM_BASE_URL, LLM_MODEL…).
@@ -350,3 +352,12 @@ envFrom: []
 # (preprod/prod: the database is up long before the pod); on in dev, where everything starts at once.
 waitForDatabase:
   enabled: false
+
+# CloudNativePG Cluster rendered by templates/cnpg-cluster.yaml (prod). Dev and
+# preprod keep their own in service-npc/database/ and database-preprod/.
+cnpg:
+  enabled: false
+  name: npc-db
+  instances: 1
+  storage:
+    size: 5Gi

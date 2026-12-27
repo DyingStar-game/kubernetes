@@ -110,12 +110,6 @@ apps:
         path: spec.template.spec.containers[dyingstar-admin].env[GAME_SERVER_NAME].value
         why: "Nom du serveur de jeu de l'environnement, affiché dans la barre du haut."
       - resource: "Deployment/dyingstar-admin"
-        path: spec.template.spec.containers[dyingstar-admin].env[NPC_URL]
-        todo: "Renseigner services.npcUrl dans values-prod.yaml quand service-npc sera en prod."
-      - resource: "Deployment/dyingstar-admin"
-        path: spec.template.spec.containers[dyingstar-admin].env[NPC_STUDIO_URL]
-        todo: "Renseigner services.npcStudioUrl dans values-prod.yaml quand service-npc sera en prod."
-      - resource: "Deployment/dyingstar-admin"
         path: spec.template.spec.containers[dyingstar-admin].env[DEFINITIONS_REF]
         why: "Définitions des objets (`*_def.json` d'horizonserver) : la preprod suit `develop` (défaut du BFF), la prod lit le tag de la release d'Horizon qu'elle fait tourner."
       - resource: "Deployment/dyingstar-admin"
@@ -263,6 +257,62 @@ apps:
         why: "Prod : node-exporter fourni par k8s-monitoring."
       - resource: "*/prometheus-prometheus-pushgateway"
         why: "Pushgateway inutile en prod."
+
+  service-npc:
+    ignore:
+      - resource: "*/service-npc-gateway"
+        why: "Prod : la passerelle PNJ reste interne au cluster ; en preprod, les clients PNJ des développeurs s'y connectent (WebSocket et WebTransport)."
+      - resource: "Deployment/service-npc"
+        path: spec.template.spec.containers[service-npc].env[GATEWAY_WT_*
+        why: "Prod : la passerelle PNJ reste interne au cluster ; en preprod, les clients PNJ des développeurs s'y connectent (WebSocket et WebTransport)."
+      - resource: "Deployment/service-npc"
+        path: spec.template.spec.containers[service-npc].ports[gateway-wt]
+        why: "Prod : la passerelle PNJ reste interne au cluster ; en preprod, les clients PNJ des développeurs s'y connectent (WebSocket et WebTransport)."
+      - resource: "Deployment/service-npc"
+        path: spec.template.spec.containers[service-npc].volumeMounts*
+        why: "Prod : la passerelle PNJ reste interne au cluster ; en preprod, les clients PNJ des développeurs s'y connectent (WebSocket et WebTransport)."
+      - resource: "Deployment/service-npc"
+        path: spec.template.spec.volumes*
+        why: "Prod : la passerelle PNJ reste interne au cluster ; en preprod, les clients PNJ des développeurs s'y connectent (WebSocket et WebTransport)."
+      - resource: "Deployment/service-npc-cluster-client"
+        path: spec.template.spec.containers[cluster-client].env[NPC_GATEWAY_*
+        why: "Prod : la passerelle PNJ reste interne au cluster ; en preprod, les clients PNJ des développeurs s'y connectent (WebSocket et WebTransport)."
+      - resource: "Deployment/service-npc-cluster-client"
+        path: spec.template.spec.containers[cluster-client].volumeMounts*
+        why: "Prod : la passerelle PNJ reste interne au cluster ; en preprod, les clients PNJ des développeurs s'y connectent (WebSocket et WebTransport)."
+      - resource: "Deployment/service-npc-cluster-client"
+        path: spec.template.spec.volumes*
+        why: "Prod : la passerelle PNJ reste interne au cluster ; en preprod, les clients PNJ des développeurs s'y connectent (WebSocket et WebTransport)."
+      - resource: "*/npc-db*"
+        path: metadata.*
+        why: "Base rendue par le chart en prod ; en preprod, manifestes de service-npc/database-preprod/, créés avant."
+      - resource: "Cluster/npc-db"
+        path: spec.affinity
+        why: "Preprod : épinglé sur dyingstarnode2, à côté de sa base (tunnel WireGuard) ; prod : nœuds équivalents."
+      - resource: "Deployment/service-npc"
+        path: spec.template.spec.nodeSelector
+        why: "Preprod : épinglé sur dyingstarnode2, à côté de sa base (tunnel WireGuard) ; prod : nœuds équivalents."
+      - resource: "Deployment/service-npc"
+        path: spec.template.spec.tolerations
+        why: "Preprod : épinglé sur dyingstarnode2, à côté de sa base (tunnel WireGuard) ; prod : nœuds équivalents."
+      - resource: "Deployment/service-npc"
+        path: spec.template.spec.initContainers
+        why: "Prod : la base CNPG est créée avec l'app, le pod attend qu'elle réponde ; en preprod, elle existait déjà."
+      - resource: "Deployment/service-npc"
+        path: spec.template.spec.containers[service-npc].env[HORIZON_*
+        why: "Ports publics propres à chaque environnement (30001 en prod, 30101 en preprod) ; l'adresse WebSocket ne sert pas, le transport est WebTransport."
+      - resource: "Deployment/service-npc"
+        path: spec.template.spec.containers[service-npc].resources.*
+        why: "Preprod : plafonds larges sur node2 ; prod : 2 CPU / 2Gi."
+      - resource: "Deployment/service-npc"
+        path: spec.template.spec.containers[service-npc].imagePullPolicy
+        why: "Preprod : tag `develop` réécrit à chaque build ; prod : tag de release fixe."
+      - resource: "Deployment/service-npc-cluster-client"
+        path: spec.template.spec.containers[cluster-client].imagePullPolicy
+        why: "Preprod : tag `develop` réécrit à chaque build ; prod : tag de release fixe."
+      - resource: "HTTPRoute/service-npc-cluster-studio"
+        path: spec.rules[0].filters
+        why: "Prod : le studio est derrière admin-allowlist, comme le panneau ; en preprod, seule la connexion Keycloak le protège."
 
   service-social:
     ignore:
@@ -443,9 +493,6 @@ apps:
       - resource: Gateway/traefik-gateway
         path: spec.listeners[ingest]
         why: "Réception de la télémétrie de la prod, côté maison."
-      - resource: Gateway/traefik-gateway
-        path: spec.listeners[npcstudio]
-        todo: "Studio PNJ : listener de prod à ajouter avec service-npc."
       - resource: Gateway/traefik-gateway
         path: spec.listeners[keycloakdev]
         why: "Keycloak de dev-shared, à la maison."
