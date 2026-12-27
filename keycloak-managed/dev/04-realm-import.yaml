@@ -79,6 +79,14 @@ spec:
         # bootstrap.
         - name: creator
           description: Créateur de contenu (vol et roue d'apparition, sans admin)
+        # Équipe narration, dans le studio PNJ du client du cluster : un narrateur
+        # écrit et essaie, un responsable publie (services/npc,
+        # docs/STUDIO_NARRATION.md). Aucun droit de modération. Dev seulement pour
+        # l'instant. Miroir dans `ROLES` du job de bootstrap.
+        - name: narrator
+          description: Narration (écrire et essayer des PNJ dans le studio)
+        - name: narration_lead
+          description: Responsable narration (publier ce que les narrateurs proposent)
         # Compte bot piloté par le service `npc` (client `svc-npc`). Jamais
         # assigné directement : il vient du groupe `npcs` ci-dessous. Miroir
         # dans `ROLES` du job de bootstrap.
