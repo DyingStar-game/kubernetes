@@ -457,6 +457,8 @@ spec:
       - inventory:poi:manage
       - social:politics:read
       - social:politics:write
+      # Fonder les corporations du monde et nommer leur dirigeant.
+      - social:corporation:write
       # Notifier le joueur payé par le simulateur (POST
       # /internal/players/:playerId/notifications).
       - social:notify:write
@@ -656,6 +658,8 @@ spec:
       - usim:read
       - usim:write
       - social:politics:write
+      # Nommer un PNJ à la tête d'une corporation.
+      - social:corporation:write
 ---
 # Connexion des PNJ : svc-npc obtient le jeton de chaque PNJ par direct grant
 # (grant_type=password, login + mot de passe du compte Keycloak du PNJ), puis

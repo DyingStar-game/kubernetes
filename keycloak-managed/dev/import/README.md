@@ -178,7 +178,8 @@ sync with each service's `src/middleware/auth.ts` `SERVICE_ROLES`.
 > treasury), `inventory:read` + `inventory:hold` + `inventory:transfer` + `inventory:credit`
 > (warehouse stocks) and `inventory:poi:manage` (warehouse POIs, created the first time a
 > mission points at them) on `inventory-api`, `social:politics:read` + `social:politics:write`
-> (political hierarchy), `social:notify:write` (notifying the players it pays) and
+> (political hierarchy), `social:corporation:write` (founding the world's corporations and naming
+> their heads), `social:notify:write` (notifying the players it pays) and
 > `social:standing:write` (the unpaid part of a damage fine) on `social-api`, and
 > `economie:wallet:ensure` + `economie:politics:read` + `economie:politics:manage` +
 > `economie:money:issue` (treasury, minting), `economie:wallet:credit` (paying a player) and
