@@ -112,6 +112,10 @@ spec:
             - name: SOCIAL_API_URL
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.inventory.apiUrl }}
+            - name: INVENTORY_API_URL
+              value: {{ . | quote }}
+            {{- end }}
             {{- with .Values.serviceClient.clientId }}
             - name: SERVICE_CLIENT_ID
               value: {{ . | quote }}

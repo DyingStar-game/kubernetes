@@ -621,11 +621,11 @@ spec:
               included.custom.audience: social-api
               access.token.claim: "true"
               id.token.claim: "false"
-      # Service law -> economie-api + social-api : amendes, remboursements,
-      # réputation et notifications.
+      # Service law -> economie-api + social-api + inventory-api : amendes,
+      # remboursements, réputation, notifications et zones (POI).
       - clientId: svc-law
         name: DyingStar law (client_credentials)
-        description: Service law -> economie-api + social-api.
+        description: Service law -> economie-api + social-api + inventory-api.
         enabled: true
         protocol: openid-connect
         publicClient: false
@@ -646,6 +646,13 @@ spec:
             protocolMapper: oidc-audience-mapper
             config:
               included.custom.audience: social-api
+              access.token.claim: "true"
+              id.token.claim: "false"
+          - name: inventory-api-audience
+            protocol: openid-connect
+            protocolMapper: oidc-audience-mapper
+            config:
+              included.custom.audience: inventory-api
               access.token.claim: "true"
               id.token.claim: "false"
       # Service universesimulator -> mission-api + inventory-api + social-api +

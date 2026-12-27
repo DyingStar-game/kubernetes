@@ -257,6 +257,9 @@ economy:
 social:
   # Standing, notifications, and who is a member of the power.
   apiUrl: "http://service-social:3000"
+inventory:
+  # The zones laws name: the points of interest of the powers.
+  apiUrl: "http://service-inventory:3000"
 # Keycloak / OIDC. Rendered by templates/deployment.yaml rather than listed in
 # `env` because the issuer changes with the environment and Helm replaces lists
 # instead of merging them: each overlay would have to repeat the whole `env`.

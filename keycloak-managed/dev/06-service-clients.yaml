@@ -456,7 +456,8 @@ spec:
         key: secret
     # Le service law prélève les amendes et rembourse une grâce, verse au
     # trésor du pouvoir, baisse la réputation, prévient le joueur et vérifie
-    # qui est membre du pouvoir (exemptions).
+    # qui est membre du pouvoir (exemptions). Il lit et dessine les zones des
+    # lois : des POI de l'inventaire.
     serviceAccountRoles:
       - economie:wallet:read
       - economie:wallet:debit
@@ -467,6 +468,8 @@ spec:
       - social:profile:read
       - social:corporation:read
       - social:politics:read
+      - inventory:read
+      - inventory:poi:manage
 ---
 apiVersion: k8s.keycloak.org/v2alpha1
 kind: KeycloakOIDCClient
