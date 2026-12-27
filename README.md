@@ -583,6 +583,7 @@ running Deployment to use it (`imagePullPolicy: Never`) — no registry push, no
 ./scripts_linux/build-and-deploy.sh                 # interactive menu listing every target
 ./scripts_linux/build-and-deploy.sh horizon         # a single target
 ./scripts_linux/build-and-deploy.sh all             # everything
+./scripts_linux/update-npc-world.sh                 # everything the inhabitants need (crowd, NPCs, politics), and the world file
 ```
 
 ```powershell
