@@ -74,6 +74,8 @@ env:
     value: "http://service-social:3000"
   - name: MISSION_API_URL
     value: "http://service-mission:3000"
+  - name: LAW_API_URL
+    value: "http://service-law:3000"
   - name: INVENTORY_API_URL
     value: "http://service-inventory:3000"
 

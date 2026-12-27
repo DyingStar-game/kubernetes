@@ -31,6 +31,7 @@ services:
   # Public address (service-npc/values-preprod.yaml, clusterClient.studioRoute).
   npcStudioUrl: "https://npc-studio-preprod.dyingstar-game.space"
   missionUrl: "http://service-mission:3000"
+  lawUrl: "http://service-law:3000"
 
 # The Keycloak CR (keycloak-managed/chart/) lives in this same namespace.
 # Discovery goes through the public issuer, like the services' JWKS.

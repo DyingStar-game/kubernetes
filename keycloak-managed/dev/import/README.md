@@ -110,6 +110,13 @@ sync with each service's `src/middleware/auth.ts` `SERVICE_ROLES`.
 | `market:manage` | Catalog management, place/cancel orders and demands |
 | `market:settle` | Settle trades |
 
+### law (`law-api`)
+| Role | Grants |
+|---|---|
+| `law:read` | Laws in force in given places |
+| `law:report` | Report an offence, or say it is over |
+| `law:jurisdiction:write` | Say which places a power governs |
+
 ### universesimulator (`universesimulator-api`)
 | Role | Grants |
 |---|---|

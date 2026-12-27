@@ -103,6 +103,8 @@ services:
   npcStudioUrl: ""
   # mission service API (chart service-mission, port 3000).
   missionUrl: ""
+  # law service API (chart service-law, port 3000).
+  lawUrl: ""
 
 # Keycloak sign-in: the BFF is the OIDC client `dyingstar-admin`
 # (confidential, standard flow). The BFF does not start without it.

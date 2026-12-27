@@ -29,6 +29,7 @@ services:
   npcUrl: "http://service-npc:9400"
   npcStudioUrl: "http://npc-studio.dyingstar.local"
   missionUrl: "http://service-mission:3000"
+  lawUrl: "http://service-law:3000"
 
 # Issuer of the dev-local Keycloak (`hostname` in
 # keycloak-managed/dev/03-keycloak.yaml). `auth.dyingstar.local` only exists in
