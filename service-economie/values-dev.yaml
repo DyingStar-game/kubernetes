@@ -48,7 +48,7 @@ oidc:
 # svc-inventory débite/credite les wallets depuis l'API inventaire ;
 # svc-admin est la console d'admin (toutes capacités) ;
 # svc-universesimulator gère la trésorerie de la fédération (politics, émission).
-internalServiceClients: "svc-game,svc-market,svc-inventory,svc-mission,svc-admin,svc-universesimulator"
+internalServiceClients: "svc-game,svc-market,svc-inventory,svc-mission,svc-admin,svc-universesimulator,svc-law"
 
 # DEV ONLY: the chart creates service-economie-internal-key from this value, the
 # way livekit creates its keys Secret when no existingKeysSecret is set. The game
