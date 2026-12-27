@@ -153,7 +153,8 @@ charts applicatifs, dans le même namespace :
 Exceptions : le chart `dyingstar-admin` (panneau d'admin) lit directement
 `dyingstar-admin-client-secret` et `svc-admin-client-secret`
 (`dyingstar-admin/values-preprod.yaml`), et le chart `service-npc` lit
-directement `svc-npc-client-secret` et `npc-login-client-secret`
+directement `svc-npc-client-secret`, `svc-npc-client-client-secret` et
+`npc-login-client-secret`
 (`service-npc/values-preprod.yaml`) : rien à dupliquer.
 
 Hors Keycloak, `service-npc` attend aussi :

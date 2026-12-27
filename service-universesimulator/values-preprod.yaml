@@ -34,7 +34,7 @@ oidc:
   issuer: "https://auth-preprod.dyingstar-game.com/realms/dyingstar"
   serviceAudience: "universesimulator-api"
 
-internalServiceClients: "svc-game,svc-admin,svc-npc"
+internalServiceClients: "svc-game,svc-admin,svc-npc,svc-npc-client"
 
 # The `svc-universesimulator` client secret is created out of band as
 # `service-universesimulator-universesimulator-client` (key `secret`); it MUST

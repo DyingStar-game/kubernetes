@@ -279,7 +279,7 @@ Its machine calls go through `svc-admin` (above).
 
 - **Realm roles** `moderator` < `admin` < `supervisor`: moderation levels, checked by the services'
   Admin routes and by the panel.
-- **Realm roles** `narrator` and `narration_lead` (dev only for now): the NPC studio of the cluster client. A narrator
+- **Realm roles** `narrator` and `narration_lead`: the NPC studio of the cluster client. A narrator
   writes and tries characters, a lead publishes them; neither has any moderation right.
 - **Client roles** of `dyingstar-admin`, given to people (Users › Role mapping): `persistence:read`,
   `persistence:write`, `persistence:delete`, `social:corporation:write`, `social:politics:write`,

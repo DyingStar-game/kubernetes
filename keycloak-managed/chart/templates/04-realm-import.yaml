@@ -94,6 +94,14 @@ spec:
         # bootstrap.
         - name: creator
           description: Créateur de contenu (vol et roue d'apparition, sans admin)
+        # Équipe narration, dans le studio PNJ du client du cluster : un narrateur
+        # écrit et essaie, un responsable publie (services/npc,
+        # docs/STUDIO_NARRATION.md). Aucun droit de modération. Donnés à la main
+        # dans la console. Miroir dans `ROLES` du job de bootstrap.
+        - name: narrator
+          description: Narration (écrire et essayer des PNJ dans le studio)
+        - name: narration_lead
+          description: Responsable narration (publier ce que les narrateurs proposent)
         # Compte bot piloté par le service `npc` (client `svc-npc`). Jamais
         # assigné directement : il vient du groupe `npcs` ci-dessous. Miroir
         # dans `ROLES` du job de bootstrap.
@@ -697,7 +705,7 @@ spec:
               id.token.claim: "false"
       # Client du cluster de PNJ (`npc-client`, service-npc) -> universesimulator-api
       # (incarnation des notables : `usim:read`, `usim:write`) et social-api
-      # (nomination du chef politique d'un village : `social:politics:write`).
+      # (lecture et nomination du chef politique d'un village : `social:politics:*`).
       # Mappers d'audience répliqués dans CLIENT_AUD du job de bootstrap.
       - clientId: svc-npc-client
         name: DyingStar npc cluster client (client_credentials)

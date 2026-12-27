@@ -51,3 +51,11 @@ npcLogin:
 passwordKey:
   secretName: "service-npc-password-key"
   create: false
+
+# The cluster client is off like the rest (see the top of this file). Ready for the day it is
+# turned on: the secret its KeycloakOIDCClient reads, in the same namespace.
+clusterClient:
+  weatherBody: "SandBox"
+  usim:
+    enabled: true
+    existingSecret: svc-npc-client-client-secret
