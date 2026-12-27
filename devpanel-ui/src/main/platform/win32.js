@@ -213,7 +213,13 @@ async function processStartTime(pid) {
   return Number.isFinite(ms) ? ms : null;
 }
 
+/** Docker Desktop forwards host.docker.internal to the host's loopback: no bridge to bind. */
+function dockerBridgeAddress() {
+  return null;
+}
+
 module.exports = {
+  dockerBridgeAddress,
   name,
   killTree,
   portInfo,

@@ -329,6 +329,43 @@ const SCHEMA = [
     help: { en: 'TCP port of the local API.', fr: 'Port TCP de l\'API locale.' },
   },
   {
+    key: 'mcp.enabled', type: 'bool', section: 'logs', default: false, restart: true,
+    label: { en: 'MCP server (assistants)', fr: 'Serveur MCP (assistants)' },
+    help: {
+      en: 'Lets an assistant such as Claude, even from a container on this machine, read the state and '
+        + 'the logs, restart services and the game server. No password: any program or container of '
+        + 'this machine can do the same.',
+      fr: 'Permet à un assistant comme Claude, même depuis un conteneur de cette machine, de lire l\'état '
+        + 'et les journaux, de redémarrer les services et le serveur de jeu. Sans mot de passe : tout programme ou '
+        + 'conteneur de cette machine peut en faire autant.',
+    },
+  },
+  {
+    key: 'ports.mcp', type: 'number', section: 'logs', default: 7789, min: 1024, max: 65535, restart: true,
+    label: { en: 'MCP server port', fr: 'Port du serveur MCP' },
+    help: { en: 'TCP port of the MCP server.', fr: 'Port TCP du serveur MCP.' },
+  },
+  {
+    key: 'mcp.host', type: 'string', section: 'logs', default: '', restart: true, advanced: true,
+    label: { en: 'MCP listening address', fr: 'Adresse d\'écoute du MCP' },
+    help: {
+      en: 'Empty: the Docker bridge on Linux (reachable by containers), else 127.0.0.1. Only loopback '
+        + 'and Docker (172.16-31) addresses are accepted.',
+      fr: 'Vide : le pont Docker sous Linux (joignable par les conteneurs), sinon 127.0.0.1. Seules les '
+        + 'adresses de bouclage et de Docker (172.16-31) sont acceptées.',
+    },
+  },
+  {
+    key: 'mcp.allowDanger', type: 'bool', section: 'logs', default: false, restart: true, advanced: true,
+    label: { en: 'MCP may destroy data', fr: 'Le MCP peut détruire des données' },
+    help: {
+      en: 'Also allows over MCP: empty the world database, remove a set, clean the environment, delete '
+        + 'the cluster.',
+      fr: 'Autorise aussi par MCP : vider la base du monde, retirer un lot, nettoyer l\'environnement, '
+        + 'supprimer le cluster.',
+    },
+  },
+  {
     key: 'dev.hotReloadRenderer', type: 'bool', section: 'logs', default: true, restart: true, advanced: true,
     label: { en: 'Reload the interface when its files change', fr: 'Recharger l\'interface quand ses fichiers changent' },
     help: {
