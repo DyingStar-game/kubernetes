@@ -13,7 +13,7 @@ resources:
     cpu: 50m
     memory: 64Mi
   limits:
-    cpu: 500m
+    cpu: "1"  # at 500m the gateway of a full world sat at its limit
     memory: 1Gi  # 62 NPCs in a real world were OOM-killed at 256Mi
 
 # The database is a CloudNativePG Cluster (service-npc/database/) applied as a

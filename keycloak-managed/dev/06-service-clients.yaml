@@ -657,6 +657,8 @@ spec:
     serviceAccountRoles:
       - usim:read
       - usim:write
+      # Lire puis nommer le chef d'un village.
+      - social:politics:read
       - social:politics:write
       # Nommer un PNJ à la tête d'une corporation.
       - social:corporation:write
