@@ -162,12 +162,15 @@ clusterClient:
   # The admin panel's public address (NPC_CLIENT_ADMIN_URL): the studio links an
   # NPC to its moderation there (/npcs/<id>?tab=moderation). Empty: no links.
   adminUrl: ""
-  # Its studio at an address of its own (Traefik), guarded by Keycloak above.
+  # Its studio under a path of the admin panel's host (Traefik), guarded by Keycloak
+  # above. The path is also in the Keycloak client `npc-studio` (keycloak-managed) and
+  # in the panel's link (dyingstar-admin, services.npcStudioUrl).
   studioRoute:
     enabled: false
     parentRefs: []
     hostnames: []
-    # Filters of its rule, e.g. an IP allowlist (ip-allowlists/).
+    path: /studio-pnj
+    # More filters of its rules, e.g. an IP allowlist (ip-allowlists/).
     filters: []
   # Recent log lines kept per NPC (GET /api/npcs/{id}/logs).
   logBufferLines: 500
