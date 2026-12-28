@@ -89,16 +89,16 @@ clusterClient:
   weatherBody: "SandBox"
   # The admin panel (dyingstar-admin/values-preprod.yaml, publicUrl), linked from the studio.
   adminUrl: "https://admin-preprod.dyingstar-game.space"
-  # Its studio, linked from the admin panel (services.npcStudioUrl there): listener
-  # `npcstudio` of traefik/values-preprod.yaml; staff sign in with Keycloak.
+  # Its studio, linked from the admin panel (services.npcStudioUrl there) and on its
+  # host: https://admin-preprod.dyingstar-game.space/studio-pnj/. Staff sign in with Keycloak.
   studioRoute:
     enabled: true
     parentRefs:
       - name: traefik-gateway
         namespace: traefik
-        sectionName: npcstudio
+        sectionName: admin
     hostnames:
-      - npc-studio-preprod.dyingstar-game.space
+      - admin-preprod.dyingstar-game.space
   # Embodies the notables of universesimulator, names the heads of villages and companies.
   usim:
     enabled: true

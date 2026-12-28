@@ -14,11 +14,6 @@ auth{{ .Values.envSuffix }}.dyingstar-game.com
 admin{{ .Values.envSuffix }}.dyingstar-game.space
 {{- end -}}
 
-{{/* npc-studio.dyingstar-game.space / npc-studio-preprod.dyingstar-game.space : studio PNJ. */}}
-{{- define "keycloak-managed.npcStudioHost" -}}
-npc-studio{{ .Values.envSuffix }}.dyingstar-game.space
-{{- end -}}
-
 {{/* dyingstar-game.com / preprod.dyingstar-game.com : site et launcher (rootUrl). */}}
 {{- define "keycloak-managed.rootHost" -}}
 {{- with .Values.envSuffix }}{{ trimPrefix "-" . }}.{{ end -}}

@@ -444,9 +444,6 @@ apps:
         path: spec.listeners[ingest]
         why: "Réception de la télémétrie de la prod, côté maison."
       - resource: Gateway/traefik-gateway
-        path: spec.listeners[npcstudio]
-        todo: "Studio PNJ : listener de prod à ajouter avec service-npc."
-      - resource: Gateway/traefik-gateway
         path: spec.listeners[keycloakdev]
         why: "Keycloak de dev-shared, à la maison."
       - resource: Gateway/traefik-gateway
