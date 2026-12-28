@@ -236,6 +236,12 @@ apps:
       - resource: "Service/livekit"
         path: spec.ports[*].nodePort
         why: "Idem : NodePorts de la preprod seulement."
+      - resource: "Deployment/livekit"
+        path: spec.template.spec.containers[livekit].ports[rtc-*].containerPort
+        why: "LiveKit annonce aux clients le port sur lequel il écoute. Preprod : il écoute donc sur les numéros de ses NodePorts (30881/tcp, 30882/udp) ; prod : réseau de l'hôte, 7881/7882 directement."
+      - resource: "Service/livekit"
+        path: spec.ports[rtc-*].port
+        why: "Idem : le Service suit les ports du conteneur."
       - resource: "HTTPRoute/livekit"
         path: spec.parentRefs[traefik-gateway].sectionName
         why: "Preprod : ws:// sur le listener web ; prod : wss:// sur son listener HTTPS `livekit`."
