@@ -1,5 +1,6 @@
 {{- if and .Values.clusterClient.enabled .Values.clusterClient.api.enabled .Values.clusterClient.studioRoute.enabled }}
-# The cluster client's studio at an address of its own. Its API asks staff to
+# The cluster client's studio under a path of the admin panel's host (no DNS name
+# nor certificate of its own), taken off before the client. Its API asks staff to
 # sign in with the game's Keycloak (clusterClient.oidc), or the admin panel's token.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -13,7 +14,29 @@ spec:
   hostnames:
     {{- required "clusterClient.studioRoute.hostnames is required" .Values.clusterClient.studioRoute.hostnames | toYaml | nindent 4 }}
   rules:
-    - backendRefs:
+    # The studio finds its files and its API beside its page: it needs the last slash.
+    - matches:
+        - path:
+            type: Exact
+            value: {{ .Values.clusterClient.studioRoute.path }}
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: {{ .Values.clusterClient.studioRoute.path }}/
+            statusCode: 302
+    - matches:
+        - path:
+            type: PathPrefix
+            value: {{ .Values.clusterClient.studioRoute.path }}
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+      backendRefs:
         - name: {{ include "service-npc.fullname" . }}-cluster-client
           port: {{ .Values.clusterClient.api.port }}
           weight: 1

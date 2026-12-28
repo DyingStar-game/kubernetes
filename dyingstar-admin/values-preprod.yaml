@@ -29,7 +29,7 @@ services:
   universesimulatorUrl: "http://service-universesimulator:9600"
   npcUrl: "http://service-npc:9400"
   # Public address (service-npc/values-preprod.yaml, clusterClient.studioRoute).
-  npcStudioUrl: "https://npc-studio-preprod.dyingstar-game.space"
+  npcStudioUrl: "https://admin-preprod.dyingstar-game.space/studio-pnj"
   missionUrl: "http://service-mission:3000"
   lawUrl: "http://service-law:3000"
 

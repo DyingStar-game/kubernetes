@@ -27,7 +27,7 @@ services:
   economieUrl: "http://service-economie:3000"
   universesimulatorUrl: "http://service-universesimulator:9600"
   npcUrl: "http://service-npc:9400"
-  npcStudioUrl: "http://npc-studio.dyingstar.local"
+  npcStudioUrl: "http://admin.dyingstar.local/studio-pnj"
   missionUrl: "http://service-mission:3000"
   lawUrl: "http://service-law:3000"
 
