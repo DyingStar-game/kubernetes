@@ -311,7 +311,7 @@ apps:
         path: spec.template.spec.containers[cluster-client].imagePullPolicy
         why: "Preprod : tag `develop` réécrit à chaque build ; prod : tag de release fixe."
       - resource: "HTTPRoute/service-npc-cluster-studio"
-        path: spec.rules[0].filters
+        path: spec.rules[*].filters*
         why: "Prod : le studio est derrière admin-allowlist, comme le panneau ; en preprod, seule la connexion Keycloak le protège."
 
   service-social:

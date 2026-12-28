@@ -75,17 +75,17 @@ clusterClient:
   usim:
     enabled: true
     existingSecret: svc-npc-client-client-secret
-  # The admin panel and its studio link to each other. Only the team reaches the studio,
-  # like the panel: admin-allowlist (ip-allowlists/values-prod.yaml), then Keycloak.
+  # The studio is on the panel's host (https://admin.dyingstar-game.space/studio-pnj/), and
+  # they link to each other. Only the team reaches it, like the panel: admin-allowlist (ip-allowlists/values-prod.yaml), then Keycloak.
   adminUrl: "https://admin.dyingstar-game.space"
   studioRoute:
     enabled: true
     parentRefs:
       - name: traefik-gateway
         namespace: traefik
-        sectionName: npcstudio
+        sectionName: admin
     hostnames:
-      - npc-studio.dyingstar-game.space
+      - admin.dyingstar-game.space
     filters:
       - type: ExtensionRef
         extensionRef:
