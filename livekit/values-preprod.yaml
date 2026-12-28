@@ -42,10 +42,12 @@ service:
   type: NodePort
   # HTTP/WebSocket signaling
   port: 7880
+  # Media: same numbers as the NodePorts, LiveKit announces the port it listens on. With 7881/7882 here the
+  # clients were told ports that are not open from outside.
   # ICE/TCP fallback
-  rtcTcpPort: 7881
+  rtcTcpPort: 30881
   # ICE/UDP single-port mux (LiveKit can run all media through one UDP port).
-  rtcUdpPort: 7882
+  rtcUdpPort: 30882
   # NodePorts (used when type=NodePort)
   nodePort: "30880"
   rtcTcpNodePort: "30881"

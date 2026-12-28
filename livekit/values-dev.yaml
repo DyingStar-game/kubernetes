@@ -1,4 +1,4 @@
-# Dev overrides for livekit (minikube, deployed by ArgoCD in namespace dyingstar)
+# Dev overrides for livekit (k3d, deployed by ArgoCD in namespace dyingstar)
 # Usage: helm upgrade --install -n dyingstar livekit ./livekit -f livekit/values-dev.yaml
 
 
@@ -17,7 +17,13 @@ resources:
     cpu: 1
     memory: 1Gi
 
+# Media port, published on localhost by start-dev (k3d -p 30103:30103/udp).
+service:
+  rtcUdpPort: 30103
+
 livekit:
+  # What the game clients of this machine reach the port above at.
+  nodeIp: "127.0.0.1"
   apiKey: "devkey"
   apiSecret: "devsecret-replace-me-32-chars-min"
   logLevel: debug
