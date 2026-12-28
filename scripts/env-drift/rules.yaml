@@ -104,6 +104,9 @@ apps:
   dyingstar-admin:
     ignore:
       - resource: "Deployment/dyingstar-admin"
+        path: spec.template.spec.containers[dyingstar-admin].env[LAW_URL]
+        todo: "Renseigner services.lawUrl dans values-prod.yaml quand service-law sera en prod."
+      - resource: "Deployment/dyingstar-admin"
         path: spec.template.spec.containers[dyingstar-admin].env[ENVIRONMENT].value
         why: "Un panneau par environnement (ADR 0023 d'adminpanel) : il affiche celui qu'il sert."
       - resource: "Deployment/dyingstar-admin"
@@ -127,6 +130,9 @@ apps:
 
   godotserver:
     ignore:
+      - resource: "Deployment/godotserver"
+        path: spec.template.spec.containers[godotserver].env[LAW_API_URL]
+        todo: "Renseigner l'adresse du service law dans values-prod.yaml quand service-law sera en prod."
       - resource: "Deployment/godotserver"
         path: spec.template.spec.containers[godotserver].resources.*
         why: "Preprod : 12Gi réservés par serveur sur node1 (100m, plafond 10 CPU). Prod : demandes 500m/4Gi, plafond 6 CPU / 10Gi, d'après la preprod (2,2 Gio au repos, pic à 3,8 Gio et 2,2 CPU)."
@@ -296,6 +302,9 @@ apps:
   service-economie:
     ignore:
       - resource: "Deployment/service-economie"
+        path: spec.template.spec.containers[service-economie].env[INTERNAL_SERVICE_CLIENTS].value
+        todo: "Ajouter svc-law aux clients internes de la prod quand service-law sera en prod."
+      - resource: "Deployment/service-economie"
         path: spec.template.spec.containers[service-economie].resources.limits.*
         why: "Prod : plafonds plus hauts (1 CPU, 1Gi) pour les joueurs de l'alpha."
       - resource: "Deployment/service-economie"
@@ -307,6 +316,9 @@ apps:
 
   service-inventory:
     ignore:
+      - resource: "Deployment/service-inventory"
+        path: spec.template.spec.containers[service-inventory].env[INTERNAL_SERVICE_CLIENTS].value
+        todo: "Ajouter svc-law aux clients internes de la prod quand service-law sera en prod."
       - resource: "Deployment/service-inventory"
         path: spec.template.spec.containers[service-inventory].resources.limits.*
         why: "Prod : plafonds plus hauts (1 CPU, 1Gi) pour les joueurs de l'alpha."
