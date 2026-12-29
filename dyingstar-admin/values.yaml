@@ -105,6 +105,11 @@ services:
   missionUrl: ""
   # law service API (chart service-law, port 3000).
   lawUrl: ""
+  # Terrain tiles of the game; without it, Nebula draws bodies plain.
+  terrainUrl: ""
+  terrainChannel: ""
+  # weather service (chart service-weather, port 9400); without it, Nebula has no weather.
+  weatherUrl: ""
 
 # Keycloak sign-in: the BFF is the OIDC client `dyingstar-admin`
 # (confidential, standard flow). The BFF does not start without it.

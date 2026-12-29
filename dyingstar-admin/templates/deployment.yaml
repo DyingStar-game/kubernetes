@@ -81,6 +81,17 @@ spec:
             - name: MISSION_URL
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.services.terrainUrl }}
+            # The game's terrain tiles, relayed to Nebula's map.
+            - name: TERRAIN_URL
+              value: {{ . | quote }}
+            - name: TERRAIN_CHANNEL
+              value: {{ $.Values.services.terrainChannel | quote }}
+            {{- end }}
+            {{- with .Values.services.weatherUrl }}
+            - name: WEATHER_URL
+              value: {{ . | quote }}
+            {{- end }}
             {{- with .Values.services.lawUrl }}
             - name: LAW_URL
               value: {{ . | quote }}

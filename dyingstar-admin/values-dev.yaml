@@ -30,6 +30,9 @@ services:
   npcStudioUrl: "http://admin.dyingstar.local/studio-pnj"
   missionUrl: "http://service-mission:3000"
   lawUrl: "http://service-law:3000"
+  terrainUrl: "https://planettech.dyingstar-game.space"
+  terrainChannel: "dev"
+  weatherUrl: "http://service-weather:9400"
 
 # Issuer of the dev-local Keycloak (`hostname` in
 # keycloak-managed/dev/03-keycloak.yaml). `auth.dyingstar.local` only exists in
