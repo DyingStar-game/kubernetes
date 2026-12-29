@@ -13,8 +13,8 @@ replicaCount: 1
 image:
   repository: harbor.dyingstar-game.space/dyingstar/mission
   pullPolicy: IfNotPresent
-  # Built by the tag `mission-v0.1.0-alpha.1` of the services repository.
-  tag: "v0.1.0-alpha.1"
+  # Built by the tag `mission-v0.1.0-rc.1` of the services repository.
+  tag: "v0.1.0-rc.1"
 
 resources:
   requests:
