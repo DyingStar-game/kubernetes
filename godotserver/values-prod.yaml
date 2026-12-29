@@ -79,6 +79,8 @@ env:
 # its own copy in a host directory; a new pod on that node reuses what the
 # others already built (preprod sizes: prebaked_collision 16 MB, tile_cache 138 MB).
 # The kubelet creates the directory, and both subPaths, on first use.
+# DyingStar-server-prod: the user:// folder of a release image (DyingStar repo,
+# tools/ci/set_user_dir.sh), see sharedCache.userDataDir in values.yaml.
 volumes:
   - name: crash-dumps
     emptyDir:
@@ -91,10 +93,10 @@ volumeMounts:
   - name: crash-dumps
     mountPath: /tmp
   - name: godot-cache
-    mountPath: /root/.local/share/godot/app_userdata/DyingStar/prebaked_collision
+    mountPath: /root/.local/share/godot/app_userdata/DyingStar-server-prod/prebaked_collision
     subPath: prebaked_collision
   - name: godot-cache
-    mountPath: /root/.local/share/godot/app_userdata/DyingStar/tile_cache
+    mountPath: /root/.local/share/godot/app_userdata/DyingStar-server-prod/tile_cache
     subPath: tile_cache
 
 # No shared PVC in prod (see godot-cache above).
