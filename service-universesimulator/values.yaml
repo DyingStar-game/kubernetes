@@ -259,6 +259,11 @@ mission:
 # fines by itself. Write the law on damage first: without one, nobody is fined.
 law:
   apiUrl: ""
+# Terrain tiles of the game: how long its roads are (ADR 0025 of the simulator).
+# Empty: distances between villages are straight lines.
+terrain:
+  url: ""
+  channel: ""
 economie:
   apiUrl: "http://service-economie:3000"
 persistence:

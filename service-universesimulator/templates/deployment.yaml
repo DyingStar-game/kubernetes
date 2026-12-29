@@ -116,6 +116,12 @@ spec:
             - name: LAW_API_URL
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.terrain.url }}
+            - name: TERRAIN_URL
+              value: {{ . | quote }}
+            - name: TERRAIN_CHANNEL
+              value: {{ $.Values.terrain.channel | quote }}
+            {{- end }}
             - name: ECONOMIE_API_URL
               value: {{ .Values.economie.apiUrl | quote }}
             - name: PERSISTENCE_API_URL
