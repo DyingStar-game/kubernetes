@@ -18,7 +18,7 @@ mosquitto:
 chatAuth:
   image:
     # Release of the services repo (tag chatauth-vX.Y.Z → image vX.Y.Z).
-    tag: "v0.1.0-alpha.1"
+    tag: "v0.1.0"
   oidcIssuer: "https://auth.dyingstar-game.com/realms/dyingstar"
   socialApi:
     existingSecret: textchat-social-client
