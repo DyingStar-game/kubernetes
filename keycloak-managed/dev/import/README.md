@@ -287,7 +287,8 @@ Its machine calls go through `svc-admin` (above).
 - **Realm roles** `moderator` < `admin` < `supervisor`: moderation levels, checked by the services'
   Admin routes and by the panel.
 - **Realm roles** `narrator` and `narration_lead`: the NPC studio of the cluster client. A narrator
-  writes and tries characters, a lead publishes them; neither has any moderation right.
+  writes and tries characters, a lead publishes them; neither has any moderation right. In Nebula
+  both plan events and write missions: give them `persistence:read` too, the map comes from there.
 - **Client roles** of `dyingstar-admin`, given to people (Users › Role mapping): `persistence:read`,
   `persistence:write`, `persistence:delete`, `social:corporation:write`, `social:politics:write`,
   `economie:wallet:read`, `economie:wallet:credit`, `economie:wallet:debit`,
