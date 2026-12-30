@@ -655,7 +655,7 @@ spec:
               TEST_USERS=$(cat <<'EOF'
               dev-reader||Dev|Reader|staff|player|persistence:read
               dev-editor||Dev|Editor|staff|player|persistence:read persistence:write
-              dev-moderator||Dev|Moderator|staff|player moderator|
+              dev-moderator||Dev|Moderator|staff|player moderator|persistence:read social:notify:write mission:read inventory:read
               dev-leveldesigner||Dev|Leveldesigner|staff|player leveldesigner|
               dev-creator||Dev|Creator|staff|player creator|
               dev-narrator||Dev|Narrator|staff|player narrator|persistence:read

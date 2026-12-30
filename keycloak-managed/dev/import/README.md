@@ -289,6 +289,8 @@ Its machine calls go through `svc-admin` (above).
 - **Realm roles** `narrator` and `narration_lead`: the NPC studio of the cluster client. A narrator
   writes and tries characters, a lead publishes them; neither has any moderation right. In Nebula
   both plan events and write missions: give them `persistence:read` too, the map comes from there.
+- **A moderator in Nebula** also needs client roles (below): `persistence:read` for the map, `social:notify:write` to
+  write to a player, `mission:read` and `inventory:read` for a player's missions and goods.
 - **Client roles** of `dyingstar-admin`, given to people (Users › Role mapping): `persistence:read`,
   `persistence:write`, `persistence:delete`, `social:corporation:write`, `social:politics:write`,
   `economie:wallet:read`, `economie:wallet:credit`, `economie:wallet:debit`,
