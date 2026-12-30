@@ -3,6 +3,7 @@
 # serving the built SPA on a single port. Every setting is an environment
 # variable of the BFF, listed in the panel's `.env.sample`.
 
+# Any number: a pod keeps nothing of its own (with `database.enabled`).
 replicaCount: 1
 
 image:
@@ -55,18 +56,25 @@ httpRoute:
 
 resources: {}
 
+# - liveness: only that the process answers. A database away for a moment restarts nothing.
+# - startup and readiness: `deep` asks the database too, a pod cut from it gets no traffic.
+startupProbe:
+  httpGet:
+    path: /health?deep=1
+    port: http
+  periodSeconds: 2
+  timeoutSeconds: 3
+  failureThreshold: 60
 livenessProbe:
   httpGet:
     path: /health
     port: http
-  initialDelaySeconds: 10
   periodSeconds: 30
   timeoutSeconds: 5
 readinessProbe:
   httpGet:
-    path: /health
+    path: /health?deep=1
     port: http
-  initialDelaySeconds: 5
   periodSeconds: 10
   timeoutSeconds: 3
 
@@ -87,13 +95,17 @@ panel:
   # (<publicUrl>/auth/callback, registered on the `dyingstar-admin` client).
   publicUrl: ""
 
-# The staff's common journal (adminpanel ADR 0035): a file a day, on a disk that
-# outlives the pod. Off, it is lost on each restart. One copy of the panel only.
-journal:
+# The panel's own PostgreSQL (CloudNativePG, adminpanel ADR 0036): the sessions and the staff's
+# common journal, shared by the pods. Off, both live in the memory of the pod: keep replicaCount
+# to 1 then. `instances` above 1 adds standbys, one of which takes over when the primary is lost.
+database:
   enabled: false
-  days: 180
+  name: admin-db
+  instances: 1
   size: 1Gi
-  storageClassName: ""
+
+# How long the journal is kept.
+journalDays: 180
 
 # Internal URLs of the game services, never sent to the browser. Empty hides
 # the service in the panel. Persistence without `/items`, social without `/api`.

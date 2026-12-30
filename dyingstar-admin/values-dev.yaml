@@ -1,7 +1,7 @@
 # Dev overrides for dyingstar-admin (minikube, deployed by ArgoCD in namespace dyingstar)
 # Usage: helm upgrade --install -n dyingstar dyingstar-admin ./dyingstar-admin -f dyingstar-admin/values-dev.yaml
 
-replicaCount: 1
+replicaCount: 2
 
 image:
   repository: harbor.dyingstar-game.space/dyingstar/dyingstar-admin
@@ -76,5 +76,6 @@ httpRoute:
             type: PathPrefix
             value: /
 
-journal:
+# Sessions and journal, shared by the pods.
+database:
   enabled: true

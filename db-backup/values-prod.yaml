@@ -19,6 +19,11 @@ sftp:
 
 postgres:
   targets:
+    # The admin panel's journal (dyingstar-admin/templates/cnpg-cluster.yaml).
+    - name: admin
+      host: admin-db-rw
+      database: admin
+      secretName: admin-db-app
     # Keycloak prod (keycloak-managed/chart/templates/00-cnpg-cluster.yaml): player
     # accounts. The keycloak-db NetworkPolicy lets db-backup in.
     - name: economie
