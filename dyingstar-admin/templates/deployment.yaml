@@ -6,6 +6,11 @@ metadata:
     {{- include "dyingstar-admin.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
+  {{- if .Values.journal.enabled }}
+  # The journal's disk is held by one pod at a time.
+  strategy:
+    type: Recreate
+  {{- end }}
   selector:
     matchLabels:
       {{- include "dyingstar-admin.selectorLabels" . | nindent 6 }}
@@ -26,7 +31,11 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "dyingstar-admin.serviceAccountName" . }}
-      {{- with .Values.podSecurityContext }}
+      {{- $podSecurity := .Values.podSecurityContext }}
+      {{- if .Values.journal.enabled }}
+      {{- $podSecurity = merge (dict "fsGroup" 1000) $podSecurity }}
+      {{- end }}
+      {{- with $podSecurity }}
       securityContext:
         {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -81,6 +90,14 @@ spec:
             - name: MISSION_URL
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.services.inventoryUrl }}
+            - name: INVENTORY_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.services.marketUrl }}
+            - name: MARKET_URL
+              value: {{ . | quote }}
+            {{- end }}
             {{- with .Values.services.terrainUrl }}
             # The game's terrain tiles, relayed to Nebula's map.
             - name: TERRAIN_URL
@@ -120,12 +137,23 @@ spec:
                   name: {{ .Values.svcAdmin.existingSecret | default (printf "%s-svc-admin-client" (include "dyingstar-admin.fullname" .)) }}
                   key: secret
             {{- end }}
+            {{- if .Values.journal.enabled }}
+            - name: JOURNAL_DIR
+              value: /journal
+            - name: JOURNAL_DAYS
+              value: {{ .Values.journal.days | quote }}
+            {{- end }}
             {{- with .Values.env }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
           {{- with .Values.envFrom }}
           envFrom:
             {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if .Values.journal.enabled }}
+          volumeMounts:
+            - name: journal
+              mountPath: /journal
           {{- end }}
           {{- with .Values.livenessProbe }}
           livenessProbe:
@@ -139,6 +167,12 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+      {{- if .Values.journal.enabled }}
+      volumes:
+        - name: journal
+          persistentVolumeClaim:
+            claimName: {{ include "dyingstar-admin.fullname" . }}-journal
+      {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

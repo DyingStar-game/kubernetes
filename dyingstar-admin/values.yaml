@@ -87,6 +87,14 @@ panel:
   # (<publicUrl>/auth/callback, registered on the `dyingstar-admin` client).
   publicUrl: ""
 
+# The staff's common journal (adminpanel ADR 0035): a file a day, on a disk that
+# outlives the pod. Off, it is lost on each restart. One copy of the panel only.
+journal:
+  enabled: false
+  days: 180
+  size: 1Gi
+  storageClassName: ""
+
 # Internal URLs of the game services, never sent to the browser. Empty hides
 # the service in the panel. Persistence without `/items`, social without `/api`.
 services:
@@ -103,6 +111,11 @@ services:
   npcStudioUrl: ""
   # mission service API (chart service-mission, port 3000).
   missionUrl: ""
+  # inventory service API (chart service-inventory, port 3000): what players and
+  # corporations own, the names of the places of a mission.
+  inventoryUrl: ""
+  # market service API (chart service-market, port 3000): what is offered, asked and traded.
+  marketUrl: ""
   # law service API (chart service-law, port 3000).
   lawUrl: ""
   # Terrain tiles of the game; without it, Nebula draws bodies plain.

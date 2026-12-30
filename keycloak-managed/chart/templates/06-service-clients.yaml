@@ -603,3 +603,12 @@ spec:
       - economie:wallet:credit
       - economie:wallet:debit
       - economie:money:issue
+      - mission:read
+      - mission:write
+      - inventory:read
+      - mission:complete
+      - market:read
+      - market:settle
+      - social:notify:write
+      - social:player:write
+      - inventory:poi:manage

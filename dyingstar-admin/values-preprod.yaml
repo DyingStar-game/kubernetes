@@ -31,6 +31,8 @@ services:
   # Public address (service-npc/values-preprod.yaml, clusterClient.studioRoute).
   npcStudioUrl: "https://admin-preprod.dyingstar-game.space/studio-pnj"
   missionUrl: "http://service-mission:3000"
+  inventoryUrl: "http://service-inventory:3000"
+  marketUrl: "http://service-market:3000"
   lawUrl: "http://service-law:3000"
 
 # The Keycloak CR (keycloak-managed/chart/) lives in this same namespace.
@@ -60,3 +62,6 @@ httpRoute:
         - path:
             type: PathPrefix
             value: /
+
+journal:
+  enabled: true

@@ -29,6 +29,8 @@ services:
   npcUrl: "http://service-npc:9400"
   npcStudioUrl: "http://admin.dyingstar.local/studio-pnj"
   missionUrl: "http://service-mission:3000"
+  inventoryUrl: "http://service-inventory:3000"
+  marketUrl: "http://service-market:3000"
   lawUrl: "http://service-law:3000"
   terrainUrl: "https://planettech.dyingstar-game.space"
   terrainChannel: "dev"
@@ -73,3 +75,6 @@ httpRoute:
         - path:
             type: PathPrefix
             value: /
+
+journal:
+  enabled: true

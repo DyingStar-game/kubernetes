@@ -1,0 +1,19 @@
+{{- if .Values.journal.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "dyingstar-admin.fullname" . }}-journal
+  labels:
+    {{- include "dyingstar-admin.labels" . | nindent 4 }}
+  annotations:
+    # Uninstalling the panel keeps what the staff did.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.journal.storageClassName }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.journal.size }}
+{{- end }}

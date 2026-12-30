@@ -798,3 +798,9 @@ spec:
       - mission:read
       - mission:write
       - inventory:read
+      - mission:complete
+      - market:read
+      - market:settle
+      - social:notify:write
+      - social:player:write
+      - inventory:poi:manage
