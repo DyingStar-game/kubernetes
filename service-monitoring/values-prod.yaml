@@ -3,8 +3,8 @@
 image:
   repository: harbor.dyingstar-game.space/dyingstar/monitoring
   pullPolicy: IfNotPresent
-  # Built by the services repo tag monitoring-v0.1.0-alpha.1.
-  tag: v0.1.0-alpha.1
+  # Built by the services repo tag monitoring-v0.1.0.
+  tag: v0.1.0
 
 # serviceMonitor stays disabled (values.yaml): the prod cluster has no
 # prometheus-operator, hence no ServiceMonitor CRD. Its Alloy scrapes the pod
