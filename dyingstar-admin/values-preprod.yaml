@@ -66,3 +66,5 @@ httpRoute:
 # Sessions and journal, shared by the pods.
 database:
   enabled: true
+  # A standby takes over when the primary is lost.
+  instances: 2

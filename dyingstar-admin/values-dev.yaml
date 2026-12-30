@@ -1,7 +1,8 @@
 # Dev overrides for dyingstar-admin (minikube, deployed by ArgoCD in namespace dyingstar)
 # Usage: helm upgrade --install -n dyingstar dyingstar-admin ./dyingstar-admin -f dyingstar-admin/values-dev.yaml
 
-replicaCount: 2
+# One is enough here; preprod and prod have several.
+replicaCount: 1
 
 image:
   repository: harbor.dyingstar-game.space/dyingstar/dyingstar-admin
