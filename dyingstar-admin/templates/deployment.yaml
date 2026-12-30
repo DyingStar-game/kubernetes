@@ -7,9 +7,13 @@ metadata:
 spec:
   replicas: {{ .Values.replicaCount }}
   {{- if .Values.journal.enabled }}
-  # The journal's disk is held by one pod at a time.
+  # The journal's disk is held by one pod at a time: the old one goes before the new one comes.
+  # Not `Recreate`: a server-side apply cannot switch an existing Deployment to it.
   strategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   {{- end }}
   selector:
     matchLabels:
