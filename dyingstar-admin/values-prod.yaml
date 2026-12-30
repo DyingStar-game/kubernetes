@@ -15,8 +15,8 @@ replicaCount: 1
 image:
   repository: harbor.dyingstar-game.space/dyingstar/dyingstar-admin
   pullPolicy: IfNotPresent
-  # Built by the tag `v0.1.0-alpha.1` of the adminpanel repository.
-  tag: "v0.1.0-alpha.1"
+  # Built by the tag `v0.1.0` of the adminpanel repository.
+  tag: "v0.1.0"
 
 resources:
   requests:
@@ -53,7 +53,7 @@ svcAdmin:
 # bump it with the horizon image tag (horizon/values-prod.yaml).
 env:
   - name: DEFINITIONS_REF
-    value: "v0.1.0-rc.1"
+    value: "v0.1.0"
 
 # Own host on the prod Traefik gateway (listener `admin` in
 # traefik/values-prod.yaml, certificate from cert-manager). The most specific
