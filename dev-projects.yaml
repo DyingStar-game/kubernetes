@@ -72,6 +72,11 @@ projects:
     dockerfile: docker/Dockerfile
     deployment: service-mission
 
+  - name: law
+    path: ../services/law
+    dockerfile: docker/Dockerfile
+    deployment: service-law
+
   - name: market
     path: ../services/market
     dockerfile: docker/Dockerfile

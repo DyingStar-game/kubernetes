@@ -26,6 +26,7 @@ naming, long-running work behind flags, urgent prod fixes, the drift report) are
 | `service-economie` | Economie service API + WebSocket (currencies, wallets, transactions), with PostgreSQL | `../services/economie` |
 | `service-social` | Social service API + WebSocket (friends, chat, presence), with PostgreSQL | `../services/social` |
 | `service-mission` | Mission service API + WebSocket (missions, objectives), with PostgreSQL | `../services/mission` |
+| `service-law` | Law service API (laws of each jurisdiction, offences, fines, permits), with PostgreSQL | `../services/law` |
 | `service-market` | Market service API + WebSocket (listings, orders, trades), with PostgreSQL | `../services/market` |
 | `service-inventory` | Inventory service API + WebSocket (items, stacks, stock), with PostgreSQL | `../services/inventory` |
 | `service-universesimulator` | Universe simulator API (Rust): warehouse stocks, production/consumption, supply missions, prices, federation treasury, with PostgreSQL | `../services/universesimulator` |
@@ -53,6 +54,7 @@ naming, long-running work behind flags, urgent prod fixes, the drift report) are
 ├── service-economie/              # Helm chart (+ database/ dev; CNPG Cluster in templates/ for preprod/prod)
 ├── service-social/                # Helm chart (+ database/ dev; CNPG Cluster in templates/ for preprod/prod)
 ├── service-mission/               # Helm chart (+ database/ dev; CNPG Cluster in templates/ for preprod/prod)
+├── service-law/                   # Helm chart (+ database/ dev; CNPG Cluster in templates/ for preprod)
 ├── service-market/                # Helm chart (+ database/ dev; CNPG Cluster in templates/ for preprod/prod)
 ├── service-inventory/             # Helm chart (+ database/ dev; CNPG Cluster in templates/ for preprod/prod)
 ├── service-universesimulator/     # Helm chart (+ database/ dev; CNPG Cluster in templates/ for preprod/prod)
@@ -355,6 +357,7 @@ in the APIs; never rename any of it.**
 | `svc-market` | `economie-api`, `inventory-api`, `social-api` | `economie:wallet:read`, `economie:wallet:credit`, `economie:wallet:debit`, `inventory:read`, `inventory:hold`, `inventory:transfer`, `social:corporation:read`, `social:group:read`, `social:profile:read` |
 | `svc-inventory` | `economie-api`, `social-api`, `mission-api` | `economie:wallet:read`, `economie:wallet:credit`, `economie:wallet:debit`, `social:corporation:read`, `social:group:read`, `social:profile:read`, `mission:read` |
 | `svc-mission` | `economie-api`, `social-api`, `inventory-api` | `economie:wallet:read`, `economie:wallet:credit`, `economie:wallet:debit`, `economie:politics:manage`, `social:corporation:read`, `social:group:read`, `social:profile:read`, `social:politics:read`, `social:standing:write`, `social:notify:write`, `inventory:read`, `inventory:transfer` |
+| `svc-law` | `economie-api`, `social-api` | `economie:wallet:read`, `economie:wallet:debit`, `economie:wallet:credit`, `economie:politics:manage`, `social:standing:write`, `social:notify:write`, `social:profile:read`, `social:corporation:read`, `social:politics:read` |
 | `svc-economie` | `social-api` | `social:corporation:read`, `social:group:read`, `social:profile:read`, `social:notify:write` |
 | `svc-universesimulator` | `mission-api`, `inventory-api`, `social-api`, `economie-api` | `mission:read`, `mission:write`, `mission:escrow:politics`, `inventory:read`, `inventory:hold`, `inventory:transfer`, `inventory:credit`, `inventory:poi:manage`, `social:politics:read`, `social:politics:write`, `social:notify:write`, `economie:wallet:ensure`, `economie:wallet:credit`, `economie:politics:read`, `economie:politics:manage`, `economie:money:issue` |
 | `svc-admin` | `economie-api`, `social-api`, `mission-api`, `market-api`, `inventory-api`, `universesimulator-api` | the 40 capacity roles (console d'admin — client le plus privilégié) |
@@ -444,7 +447,7 @@ band**, one per environment, and never committed:
 
 ```bash
 # Once per environment, BEFORE the KeycloakOIDCClient is reconciled:
-for c in svc-game svc-market svc-inventory svc-mission svc-admin svc-economie svc-universesimulator; do
+for c in svc-game svc-market svc-inventory svc-mission svc-law svc-admin svc-economie svc-universesimulator; do
   kubectl -n keycloak create secret generic "${c}-client-secret" \
     --from-literal=secret="$(openssl rand -hex 32)"
 done
@@ -503,6 +506,7 @@ other shared secret.
 | `social-api` | `svc-game,svc-market,svc-inventory,svc-economie,svc-mission,svc-admin,svc-chat,svc-universesimulator,svc-npc-client` |
 | `inventory-api` | `svc-game,svc-admin,svc-mission,svc-market,svc-universesimulator` |
 | `mission-api` | `svc-game,svc-admin,svc-universesimulator,svc-inventory` |
+| `law-api` | `svc-game,svc-universesimulator` |
 | `market-api` | `svc-game,svc-admin` |
 | `universesimulator-api` | `svc-game,svc-admin,svc-npc,svc-npc-client` |
 
@@ -541,6 +545,7 @@ Each database belongs to the Application that needs it, so it travels with it:
 | `economie-db` | `dyingstar` | `economie` | [`service-economie/database/`](service-economie/database) | `service-economie` (game) | `service-economie` (`database.host`) |
 | `social-db` | `dyingstar` | `social` | [`service-social/database/`](service-social/database) | `service-social` (game) | `service-social` (`database.host`) |
 | `mission-db` | `dyingstar` | `mission` | [`service-mission/database/`](service-mission/database) | `service-mission` (game) | `service-mission` (`database.host`) |
+| `law-db` | `dyingstar` | `law` | [`service-law/database/`](service-law/database) | `service-law` (game) | `service-law` (`database.host`) |
 | `market-db` | `dyingstar` | `market` | [`service-market/database/`](service-market/database) | `service-market` (game) | `service-market` (`database.host`) |
 | `inventory-db` | `dyingstar` | `inventory` | [`service-inventory/database/`](service-inventory/database) | `service-inventory` (game) | `service-inventory` (`database.host`) |
 | `universesimulator-db` | `dyingstar` | `universesimulator` | [`service-universesimulator/database/`](service-universesimulator/database) | `service-universesimulator` (game) | `service-universesimulator` (`database.host`) |
@@ -987,6 +992,26 @@ helm upgrade --install --kube-context=dyingstar -n dyingstar-dev-shared \
   `service-mission-internal-key`; the rest (`NODE_ENV`, `CORS_ORIGIN`,
   `AUTH_DEV_BYPASS`, `INTERNAL_DEV_BYPASS`, `MISSION_*`) lives in `env` in
   `values.yaml`
+
+### Service Law
+- **Port**: 3000 (HTTP API)
+- **Database**: CloudNativePG `law-db`: `service-law/database/` in dev-local,
+  `templates/cnpg-cluster.yaml` (`cnpg.enabled`) in preprod. Not in prod yet
+- **Hostnames**: `services.dyingstar.local/law`,
+  `services-preprod.dyingstar-game.space/law` (prefix stripped)
+- **Callers** on `/api/internal/*` (audience `law-api`): `svc-game` (`law:read`,
+  `law:report`) and `svc-universesimulator` (`law:jurisdiction:write`,
+  `law:report`). The admin panel calls `/api/admin/*` with the signed-in user's
+  token: `narrator` writes laws on trial, `narration_lead` puts them in force
+- **Calls out** as `svc-law`, to economie (fines, refunds, treasury) and social
+  (standing, notifications, memberships). Its secret is read from
+  `service-law-law-client` (key `secret`), which must equal
+  `svc-law-client-secret`
+- **Preprod, once, before the merge**: create `law-db-auth`
+  (`username`/`password`), `svc-law-client-secret` and `service-law-law-client`
+- **Damage fines**: `service-universesimulator` hands them over when its
+  `law.apiUrl` is set (dev only for now). Write the law on damage in the panel
+  **first**: without a law, nobody is fined
 
 ### Service Market
 - **Ports**: 3000 (HTTP API), 9200 (WebSocket). No `PORT` env var is injected:

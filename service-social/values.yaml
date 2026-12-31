@@ -292,7 +292,7 @@ oidc:
 # Any clientId not listed here — including the player client `dyingstar-game` —
 # is rejected with 403 SERVICE_FORBIDDEN.
 # Same Keycloak clients in every environment (keycloak-managed/chart).
-internalServiceClients: "svc-game,svc-market,svc-inventory,svc-economie,svc-mission,svc-admin,svc-chat,svc-universesimulator,svc-npc-client"
+internalServiceClients: "svc-game,svc-market,svc-inventory,svc-economie,svc-mission,svc-admin,svc-chat,svc-universesimulator,svc-npc-client,svc-law"
 
 # Live presence (heartbeat batch with TTL) + playtime accumulator.
 # PRESENCE_TTL_SECONDS / PRESENCE_BATCH_MAX / PLAYTIME_FLUSH_INTERVAL_MINUTES

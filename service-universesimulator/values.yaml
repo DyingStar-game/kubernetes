@@ -255,6 +255,10 @@ inventory:
   apiUrl: "http://service-inventory:3000"
 mission:
   apiUrl: "http://service-mission:3000"
+# The laws judge the damage (ADR 0023 of the simulator). Empty: the simulator
+# fines by itself. Write the law on damage first: without one, nobody is fined.
+law:
+  apiUrl: ""
 economie:
   apiUrl: "http://service-economie:3000"
 persistence:

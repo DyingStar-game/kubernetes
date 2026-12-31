@@ -85,6 +85,19 @@ stringData:
 apiVersion: v1
 kind: Secret
 metadata:
+  name: svc-law-client-secret
+  labels:
+    # Requis par l\'opérateur >= 26.8.0 pour un Secret de `auth.secretRef`.
+    operator.keycloak.org/kind: KeycloakOIDCClient
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+type: Opaque
+stringData:
+  secret: svc-law-dev-secret
+---
+apiVersion: v1
+kind: Secret
+metadata:
   name: svc-admin-client-secret
   labels:
     # Requis par l\'opérateur >= 26.8.0 pour un Secret de `auth.secretRef`.
@@ -272,6 +285,9 @@ spec:
       # entrepôt (POST /api/internal/warehouse-deliveries).
       - usim:read
       - usim:deliver
+      # Lois en vigueur et infractions constatées.
+      - law:read
+      - law:report
 ---
 apiVersion: k8s.keycloak.org/v2alpha1
 kind: KeycloakOIDCClient
@@ -423,6 +439,41 @@ spec:
 apiVersion: k8s.keycloak.org/v2alpha1
 kind: KeycloakOIDCClient
 metadata:
+  name: svc-law
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  keycloakCRName: keycloak
+  realm: dyingstar
+  client:
+    enabled: true
+    loginFlows:
+      - SERVICE_ACCOUNT
+    auth:
+      method: client-secret
+      secretRef:
+        name: svc-law-client-secret
+        key: secret
+    # Le service law prélève les amendes et rembourse une grâce, verse au
+    # trésor du pouvoir, baisse la réputation, prévient le joueur et vérifie
+    # qui est membre du pouvoir (exemptions). Il lit et dessine les zones des
+    # lois : des POI de l'inventaire.
+    serviceAccountRoles:
+      - economie:wallet:read
+      - economie:wallet:debit
+      - economie:wallet:credit
+      - economie:politics:manage
+      - social:standing:write
+      - social:notify:write
+      - social:profile:read
+      - social:corporation:read
+      - social:politics:read
+      - inventory:read
+      - inventory:poi:manage
+---
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: KeycloakOIDCClient
+metadata:
   name: svc-universesimulator
   annotations:
     argocd.argoproj.io/sync-wave: "2"
@@ -475,6 +526,9 @@ spec:
       - economie:politics:read
       - economie:politics:manage
       - economie:money:issue
+      # Villages que gouverne chaque fédération, dégâts signalés aux lois.
+      - law:jurisdiction:write
+      - law:report
 ---
 apiVersion: k8s.keycloak.org/v2alpha1
 kind: KeycloakOIDCClient

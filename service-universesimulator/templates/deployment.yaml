@@ -112,6 +112,10 @@ spec:
               value: {{ .Values.inventory.apiUrl | quote }}
             - name: MISSION_API_URL
               value: {{ .Values.mission.apiUrl | quote }}
+            {{- with .Values.law.apiUrl }}
+            - name: LAW_API_URL
+              value: {{ . | quote }}
+            {{- end }}
             - name: ECONOMIE_API_URL
               value: {{ .Values.economie.apiUrl | quote }}
             - name: PERSISTENCE_API_URL

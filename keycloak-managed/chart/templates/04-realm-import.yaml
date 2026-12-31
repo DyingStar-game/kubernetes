@@ -175,6 +175,11 @@ spec:
         - name: usim:read
         - name: usim:write
         - name: usim:deliver
+        # Capacités de l'API law : lire les lois en vigueur, signaler une
+        # infraction, déclarer les lieux que gouverne un pouvoir.
+        - name: law:read
+        - name: law:report
+        - name: law:jurisdiction:write
     groups:
       - name: players
       - name: staff
@@ -386,6 +391,13 @@ spec:
         directAccessGrantsEnabled: false
         serviceAccountsEnabled: true
         protocolMappers:
+          - name: law-api-audience
+            protocol: openid-connect
+            protocolMapper: oidc-audience-mapper
+            config:
+              included.custom.audience: law-api
+              access.token.claim: "true"
+              id.token.claim: "false"
           - name: economie-api-audience
             protocol: openid-connect
             protocolMapper: oidc-audience-mapper
@@ -579,6 +591,40 @@ spec:
               included.custom.audience: social-api
               access.token.claim: "true"
               id.token.claim: "false"
+      # Service law -> economie-api + social-api + inventory-api : amendes,
+      # remboursements, réputation, notifications et zones (POI).
+      - clientId: svc-law
+        name: DyingStar law (client_credentials)
+        description: Service law -> economie-api + social-api + inventory-api.
+        enabled: true
+        protocol: openid-connect
+        publicClient: false
+        standardFlowEnabled: false
+        implicitFlowEnabled: false
+        directAccessGrantsEnabled: false
+        serviceAccountsEnabled: true
+        protocolMappers:
+          - name: economie-api-audience
+            protocol: openid-connect
+            protocolMapper: oidc-audience-mapper
+            config:
+              included.custom.audience: economie-api
+              access.token.claim: "true"
+              id.token.claim: "false"
+          - name: social-api-audience
+            protocol: openid-connect
+            protocolMapper: oidc-audience-mapper
+            config:
+              included.custom.audience: social-api
+              access.token.claim: "true"
+              id.token.claim: "false"
+          - name: inventory-api-audience
+            protocol: openid-connect
+            protocolMapper: oidc-audience-mapper
+            config:
+              included.custom.audience: inventory-api
+              access.token.claim: "true"
+              id.token.claim: "false"
       # Service universesimulator -> mission-api + inventory-api + social-api +
       # economie-api : publie les missions d'approvisionnement (séquestrées sur la
       # trésorerie de la fédération), réserve/transfère les stocks des
@@ -594,6 +640,13 @@ spec:
         directAccessGrantsEnabled: false
         serviceAccountsEnabled: true
         protocolMappers:
+          - name: law-api-audience
+            protocol: openid-connect
+            protocolMapper: oidc-audience-mapper
+            config:
+              included.custom.audience: law-api
+              access.token.claim: "true"
+              id.token.claim: "false"
           - name: mission-api-audience
             protocol: openid-connect
             protocolMapper: oidc-audience-mapper

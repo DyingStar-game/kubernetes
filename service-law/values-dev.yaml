@@ -1,0 +1,88 @@
+# Dev overrides for service-law (minikube, deployed by ArgoCD in namespace dyingstar)
+# Usage: helm upgrade --install -n dyingstar service-law ./service-law -f service-law/values-dev.yaml
+
+replicaCount: 1
+
+image:
+  repository: harbor.dyingstar-game.space/dyingstar/law
+  pullPolicy: Always
+  tag: "develop"
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 250m
+    memory: 128Mi
+
+# The database is NOT declared by this chart in dev-local: it is a CloudNativePG
+# Cluster (service-law/database/) applied as a second source by the
+# same ArgoCD app. `database.host` is the `<cluster>-rw` Service CloudNativePG
+# creates; the Secret is the one its initdb was bootstrapped with.
+# port / name / user are inherited from values.yaml.
+database:
+  host: law-db-rw
+  existingSecret: law-db-auth
+
+# Must stay false here: values.yaml defaults to true, which is what preprod and
+# prod will rely on once the chart is promoted to those environments. The rest of
+# the postgresql block is dead config in dev and is deliberately not repeated here.
+postgresql:
+  enabled: false
+
+# Issuer of the dev-local Keycloak, declared as `hostname` in
+# keycloak-managed/dev/03-keycloak.yaml — the tokens it issues carry this value, so
+# pointing anywhere else makes every JWT fail validation. It resolves through
+# the minikube tunnel (hostname registered in hosts_config.txt).
+oidc:
+  issuer: "http://auth.dyingstar.local/realms/dyingstar"
+  # Audience attendue des tokens de service (client_credentials) : le client
+  # `svc-game` doit porter `law-api` dans `aud` (mapper d'audience déclaré
+  # dans keycloak-managed/dev/04-realm-import.yaml).
+  serviceAudience: "law-api"
+
+# Clients Keycloak autorisés sur /api/internal/* (claim `azp`). Les clientIds
+# hors de cette liste sont rejetés en 403 SERVICE_FORBIDDEN.
+# Le serveur de jeu lit les lois et signale les infractions ; le simulateur
+# déclare les villages de chaque pouvoir et signale les dégâts. Le panneau
+# d'admin appelle /api/admin/* avec le jeton du joueur connecté.
+internalServiceClients: "svc-game,svc-universesimulator"
+
+# DEV ONLY: the chart creates service-law-law-client holding the client
+# secret of the `svc-law` Keycloak client, used to call the economy and
+# social internal APIs. The value MUST match `svc-law-client-secret` (key
+# `secret`) in keycloak-managed/dev/06-service-clients.yaml — same Keycloak client.
+serviceClient:
+  clientId: "svc-law"
+  create: true
+  clientSecret: "svc-law-dev-secret"
+
+# Exposed through the dev Traefik gateway (traefik/values-dev.yaml) on the shared
+# `service.dyingstar.local` host, which the minikube tunnel resolves; the hostname
+# is registered in hosts_config.txt and written to /etc/hosts by start-dev.sh.
+# The service is served under the `/law` path prefix; the URLRewrite filter
+# strips it before forwarding, so the app keeps serving at root (`/api/*`).
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: traefik-gateway
+      namespace: traefik
+      sectionName: web
+  hostnames:
+    - "services.dyingstar.local"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /law
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+
+# Wait for the CloudNativePG database before starting (see values.yaml).
+waitForDatabase:
+  enabled: true

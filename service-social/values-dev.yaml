@@ -52,7 +52,7 @@ oidc:
 # des channels DM / groupe / corporation (rôle social:authorize).
 # svc-universesimulator lit/écrit la hiérarchie politique (social:politics:*) ;
 # svc-npc-client (client PNJ du cluster) nomme le chef d'un village (social:politics:write).
-internalServiceClients: "svc-game,svc-market,svc-inventory,svc-economie,svc-mission,svc-admin,svc-chat,svc-universesimulator,svc-npc-client"
+internalServiceClients: "svc-game,svc-market,svc-inventory,svc-economie,svc-mission,svc-admin,svc-chat,svc-universesimulator,svc-npc-client,svc-law"
 
 # DEV ONLY: the chart creates service-social-internal-key from this value, the
 # way livekit creates its keys Secret when no existingKeysSecret is set. The game

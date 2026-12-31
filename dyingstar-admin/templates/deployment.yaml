@@ -81,6 +81,10 @@ spec:
             - name: MISSION_URL
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.services.lawUrl }}
+            - name: LAW_URL
+              value: {{ . | quote }}
+            {{- end }}
             {{- with .Values.oidc.issuer }}
             - name: OIDC_ISSUER
               value: {{ . | quote }}
