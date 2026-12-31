@@ -90,7 +90,8 @@ promotion PR to `main` deploys prod. See [`docs/ENVIRONMENTS.md`](docs/ENVIRONME
 
 Service repos build and push their images to Harbor (`develop` for preprod, `vX.Y.Z` release tags
 for prod), then can restart the preprod Deployment through `repository_dispatch`
-(`.github/workflows/deploy-preprod.yaml`, also runnable by hand via `workflow_dispatch`):
+(`.github/workflows/deploy-preprod.yaml`, also runnable by hand via `workflow_dispatch`).
+It runs on `dyingstar-runners`, in the cluster: the API is not reachable from GitHub's runners:
 
 ```bash
 curl -X POST \
@@ -1263,7 +1264,7 @@ helm upgrade --install --kube-context=dyingstar -n dyingstar-dev-shared \
 
 | Secret | Purpose |
 |--------|---------|
-| `KUBE_CONFIG` | Base64-encoded kubeconfig for the target cluster |
+| `KUBE_CONFIG` | Base64-encoded kubeconfig for the target cluster (its server address is replaced by `https://kubernetes.default.svc`) |
 
 Service repos also need a `KUBERNETES_REPO_TOKEN` (GitHub PAT) to trigger `repository_dispatch`.
 
