@@ -43,8 +43,10 @@ spec:
             # WebTransport first (UDP, positions as datagrams: what players use), by the
             # gateway's own Service, trusting its certificate; WebSocket after it, for
             # a network that blocks UDP and for the gateway's HTTP side.
+            # WebSocket alone when the certificate does not name that Service
+            # (gateway.webTransport.certificate.serviceNames).
             - name: NPC_GATEWAY_URL
-              {{- if .Values.gateway.webTransport.enabled }}
+              {{- if include "service-npc.clusterClientWebTransport" . }}
               value: "https://{{ include "service-npc.fullname" . }}-gateway:{{ .Values.gateway.webTransport.port }}/gateway/control,ws://{{ include "service-npc.fullname" . }}:{{ .Values.service.port }}/gateway/control"
             - name: NPC_GATEWAY_CA
               value: /gateway-tls/tls.crt
@@ -155,7 +157,7 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
-            {{- if .Values.gateway.webTransport.enabled }}
+            {{- if include "service-npc.clusterClientWebTransport" . }}
             - name: gateway-tls
               mountPath: /gateway-tls
               readOnly: true
@@ -164,7 +166,7 @@ spec:
         # The image's user owns the volume.
         fsGroup: 1001
       volumes:
-        {{- if .Values.gateway.webTransport.enabled }}
+        {{- if include "service-npc.clusterClientWebTransport" . }}
         - name: gateway-tls
           secret:
             secretName: {{ include "service-npc.gatewaySecret" . }}

@@ -11,7 +11,7 @@ spec:
   secretName: {{ include "service-npc.gatewaySecret" . }}
   dnsNames:
     {{- required "gateway.webTransport.certificate.dnsNames is required" .Values.gateway.webTransport.certificate.dnsNames | toYaml | nindent 4 }}
-    {{- if .Values.clusterClient.enabled }}
+    {{- if and .Values.clusterClient.enabled .Values.gateway.webTransport.certificate.serviceNames }}
     # The cluster client reaches the gateway by its Service, over WebTransport,
     # trusting this very certificate (NPC_GATEWAY_CA): its names too.
     - {{ include "service-npc.fullname" . }}-gateway

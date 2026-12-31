@@ -280,15 +280,6 @@ apps:
       - resource: "Deployment/service-npc"
         path: spec.template.spec.volumes*
         why: "Prod : la passerelle PNJ reste interne au cluster ; en preprod, les clients PNJ des développeurs s'y connectent (WebSocket et WebTransport)."
-      - resource: "Deployment/service-npc-cluster-client"
-        path: spec.template.spec.containers[cluster-client].env[NPC_GATEWAY_*
-        why: "Prod : la passerelle PNJ reste interne au cluster ; en preprod, les clients PNJ des développeurs s'y connectent (WebSocket et WebTransport)."
-      - resource: "Deployment/service-npc-cluster-client"
-        path: spec.template.spec.containers[cluster-client].volumeMounts*
-        why: "Prod : la passerelle PNJ reste interne au cluster ; en preprod, les clients PNJ des développeurs s'y connectent (WebSocket et WebTransport)."
-      - resource: "Deployment/service-npc-cluster-client"
-        path: spec.template.spec.volumes*
-        why: "Prod : la passerelle PNJ reste interne au cluster ; en preprod, les clients PNJ des développeurs s'y connectent (WebSocket et WebTransport)."
       - resource: "*/npc-db*"
         path: metadata.*
         why: "Base rendue par le chart en prod ; en preprod, manifestes de service-npc/database-preprod/, créés avant."

@@ -140,3 +140,5 @@ gateway:
       issuerName: letsencrypt
       dnsNames:
         - services-preprod.dyingstar-game.space
+      # Let's Encrypt refuses cluster names: the cluster client uses WebSocket, as in prod.
+      serviceNames: false

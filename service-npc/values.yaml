@@ -92,6 +92,10 @@ gateway:
       issuerName: letsencrypt
       issuerKind: ClusterIssuer
       dnsNames: []
+      # Adds the names of the gateway's Service, for the cluster client to reach it over
+      # WebTransport. Only a private issuer signs them: false with Let's Encrypt, which
+      # refuses the whole certificate; the cluster client then uses WebSocket alone.
+      serviceNames: true
 
 
 # The cluster client: the npc-client the project runs, an NPC client like any
