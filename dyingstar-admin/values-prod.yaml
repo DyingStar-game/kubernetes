@@ -31,12 +31,14 @@ panel:
   gameServerName: "Universe"
   publicUrl: "https://admin.dyingstar-game.space"
 
-# npcUrl stays empty until service-npc goes to prod (the NPC section is hidden).
 services:
   persistenceUrl: "http://service-persistence:3001"
   socialUrl: "http://service-social:3000"
   economieUrl: "http://service-economie:3000"
   universesimulatorUrl: "http://service-universesimulator:9600"
+  npcUrl: "http://service-npc:9400"
+  # Public address (service-npc/values-prod.yaml, clusterClient.studioRoute).
+  npcStudioUrl: "https://admin.dyingstar-game.space/studio-pnj"
   missionUrl: "http://service-mission:3000"
 
 # The prod Keycloak (keycloak-managed/chart/) lives in this same namespace.

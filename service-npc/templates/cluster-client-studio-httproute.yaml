@@ -20,6 +20,9 @@ spec:
             type: Exact
             value: {{ .Values.clusterClient.studioRoute.path }}
       filters:
+        {{- with .Values.clusterClient.studioRoute.filters }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
         - type: RequestRedirect
           requestRedirect:
             path:
@@ -31,6 +34,9 @@ spec:
             type: PathPrefix
             value: {{ .Values.clusterClient.studioRoute.path }}
       filters:
+        {{- with .Values.clusterClient.studioRoute.filters }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
         - type: URLRewrite
           urlRewrite:
             path:

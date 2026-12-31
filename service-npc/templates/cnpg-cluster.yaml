@@ -1,0 +1,59 @@
+{{- if .Values.cnpg.enabled }}
+# Database of service-npc, run by the CloudNativePG operator
+# (argocd/<env>/infra/cnpg-op-app.yaml). CloudNativePG creates the Service
+# `<name>-rw`: `database.host` must point at it.
+#
+# ⚠ The Secret `database.existingSecret` (keys `username` and `password`) is NOT
+# committed: it is created out of band in the release namespace BEFORE this
+# Cluster is reconciled, otherwise `initdb` fails.
+#
+# Prune=false,Delete=false: the databases hold the NPC accounts and what the NPCs
+# remember (roles, notes, what the studio wrote). Argo CD must never
+# delete it, even when this template stops rendering it.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ .Values.cnpg.name }}
+  labels:
+    {{- include "service-npc.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  instances: {{ .Values.cnpg.instances }}
+  storage:
+    size: {{ .Values.cnpg.storage.size }}
+  {{- if .Values.clusterClient.store.postgres.enabled }}
+  # The cluster client's own role and database (below): the gateway cannot read it.
+  managed:
+    roles:
+      - name: {{ .Values.clusterClient.store.postgres.user }}
+        ensure: present
+        login: true
+        passwordSecret:
+          name: {{ .Values.clusterClient.store.postgres.existingSecret }}
+  {{- end }}
+  bootstrap:
+    initdb:
+      database: {{ .Values.database.name }}
+      owner: {{ .Values.database.user }}
+      secret:
+        name: {{ required "database.existingSecret is required with cnpg.enabled" .Values.database.existingSecret }}
+{{- if .Values.clusterClient.store.postgres.enabled }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: {{ .Values.cnpg.name }}-client
+  labels:
+    {{- include "service-npc.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  name: {{ .Values.clusterClient.store.postgres.name }}
+  owner: {{ .Values.clusterClient.store.postgres.user }}
+  cluster:
+    name: {{ .Values.cnpg.name }}
+{{- end }}
+{{- end }}
