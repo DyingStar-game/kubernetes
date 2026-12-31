@@ -116,6 +116,24 @@ curl -X POST http://127.0.0.1:7788/api/action \
 
 Tokens are masked in everything the panel logs.
 
+## MCP server (assistants)
+
+Off by default. Settings > *Logs and local API* > **MCP server**, then restart the panel. It gives
+an assistant five tools: state, logs, restart a service, restart the local game server, and the
+panel's other actions. Actions that destroy data are refused unless *MCP may destroy data* is on.
+
+On Linux it listens on the Docker bridge (usually `172.17.0.1:7789`), so that an agent in a
+container reaches it as `host.docker.internal`; elsewhere on `127.0.0.1:7789`. There is no token:
+any program or container of this machine can use it, the LAN and web pages cannot. Declare it once
+where the agent runs, with the command below or a `.mcp.json` at the root of its working folder:
+
+```bash
+claude mcp add --scope user --transport http devpanel http://host.docker.internal:7789/mcp
+```
+
+A firewall on the host (ufw) may block containers: `sudo ufw allow in on docker0 to any port 7789 proto tcp`.
+The panel has to be running: the MCP server is part of it.
+
 ## Working on the panel
 
 ```
