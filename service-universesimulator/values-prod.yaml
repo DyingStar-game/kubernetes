@@ -51,7 +51,7 @@ oidc:
   issuer: "https://auth.dyingstar-game.com/realms/dyingstar"
   serviceAudience: "universesimulator-api"
 
-internalServiceClients: "svc-game,svc-admin,svc-npc"
+internalServiceClients: "svc-game,svc-admin,svc-npc,svc-npc-client"
 
 # Calls to social, inventory, mission and economie (URLs of the base values)
 # with the svc-universesimulator service account; persistence is called without

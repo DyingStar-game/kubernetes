@@ -178,7 +178,8 @@ sync with each service's `src/middleware/auth.ts` `SERVICE_ROLES`.
 > treasury), `inventory:read` + `inventory:hold` + `inventory:transfer` + `inventory:credit`
 > (warehouse stocks) and `inventory:poi:manage` (warehouse POIs, created the first time a
 > mission points at them) on `inventory-api`, `social:politics:read` + `social:politics:write`
-> (political hierarchy), `social:notify:write` (notifying the players it pays) and
+> (political hierarchy), `social:corporation:write` (founding the world's corporations and naming
+> their heads), `social:notify:write` (notifying the players it pays) and
 > `social:standing:write` (the unpaid part of a damage fine) on `social-api`, and
 > `economie:wallet:ensure` + `economie:politics:read` + `economie:politics:manage` +
 > `economie:money:issue` (treasury, minting), `economie:wallet:credit` (paying a player) and
@@ -278,6 +279,8 @@ Its machine calls go through `svc-admin` (above).
 
 - **Realm roles** `moderator` < `admin` < `supervisor`: moderation levels, checked by the services'
   Admin routes and by the panel.
+- **Realm roles** `narrator` and `narration_lead`: the NPC studio of the cluster client. A narrator
+  writes and tries characters, a lead publishes them; neither has any moderation right.
 - **Client roles** of `dyingstar-admin`, given to people (Users › Role mapping): `persistence:read`,
   `persistence:write`, `persistence:delete`, `social:corporation:write`, `social:politics:write`,
   `economie:wallet:read`, `economie:wallet:credit`, `economie:wallet:debit`,

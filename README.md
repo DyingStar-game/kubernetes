@@ -500,11 +500,11 @@ other shared secret.
 | API (`OIDC_SERVICE_AUDIENCE`) | `INTERNAL_SERVICE_CLIENTS` |
 | --- | --- |
 | `economie-api` | `svc-game,svc-market,svc-inventory,svc-mission,svc-admin,svc-universesimulator` |
-| `social-api` | `svc-game,svc-market,svc-inventory,svc-economie,svc-mission,svc-admin,svc-chat,svc-universesimulator` |
+| `social-api` | `svc-game,svc-market,svc-inventory,svc-economie,svc-mission,svc-admin,svc-chat,svc-universesimulator,svc-npc-client` |
 | `inventory-api` | `svc-game,svc-admin,svc-mission,svc-market,svc-universesimulator` |
 | `mission-api` | `svc-game,svc-admin,svc-universesimulator,svc-inventory` |
 | `market-api` | `svc-game,svc-admin` |
-| `universesimulator-api` | `svc-game,svc-admin,svc-npc` |
+| `universesimulator-api` | `svc-game,svc-admin,svc-npc,svc-npc-client` |
 
 **A clientId absent from `INTERNAL_SERVICE_CLIENTS`
 is rejected with `403 SERVICE_FORBIDDEN`**, and a token whose `aud` does not match
@@ -583,6 +583,7 @@ running Deployment to use it (`imagePullPolicy: Never`) — no registry push, no
 ./scripts_linux/build-and-deploy.sh                 # interactive menu listing every target
 ./scripts_linux/build-and-deploy.sh horizon         # a single target
 ./scripts_linux/build-and-deploy.sh all             # everything
+./scripts_linux/update-npc-world.sh                 # everything the inhabitants need (crowd, NPCs, politics), and the world file
 ```
 
 ```powershell

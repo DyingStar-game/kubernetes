@@ -280,6 +280,8 @@ spec:
       - inventory:poi:manage
       - social:politics:read
       - social:politics:write
+      # Fonder les corporations du monde et nommer leur dirigeant.
+      - social:corporation:write
       # Notifier le joueur payé par le simulateur (POST
       # /internal/players/:playerId/notifications).
       - social:notify:write
@@ -450,6 +452,38 @@ spec:
         key: secret
     serviceAccountRoles:
       - usim:read
+---
+# Client du cluster de PNJ (`npc-client`, chart service-npc) : incarne les notables
+# de universesimulator (lit et met à jour les demandes d'incarnation) et nomme le
+# chef politique d'un village dans `social`. Mappers d'audience : 04-realm-import.yaml
+# et CLIENT_AUD du job de bootstrap.
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: KeycloakOIDCClient
+metadata:
+  name: svc-npc-client
+  namespace: {{ .Values.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  keycloakCRName: keycloak
+  realm: dyingstar
+  client:
+    enabled: true
+    loginFlows:
+      - SERVICE_ACCOUNT
+    auth:
+      method: client-secret
+      secretRef:
+        name: svc-npc-client-client-secret
+        key: secret
+    serviceAccountRoles:
+      - usim:read
+      - usim:write
+      # Lire puis nommer le chef d'un village.
+      - social:politics:read
+      - social:politics:write
+      # Nommer un PNJ à la tête d'une corporation.
+      - social:corporation:write
 ---
 # Connexion des PNJ : svc-npc obtient le jeton de chaque PNJ par direct grant
 # (grant_type=password, login + mot de passe du compte Keycloak du PNJ), puis

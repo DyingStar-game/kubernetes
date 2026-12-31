@@ -28,6 +28,8 @@ services:
   economieUrl: "http://service-economie:3000"
   universesimulatorUrl: "http://service-universesimulator:9600"
   npcUrl: "http://service-npc:9400"
+  # Public address (service-npc/values-preprod.yaml, clusterClient.studioRoute).
+  npcStudioUrl: "https://admin-preprod.dyingstar-game.space/studio-pnj"
   missionUrl: "http://service-mission:3000"
 
 # The Keycloak CR (keycloak-managed/chart/) lives in this same namespace.

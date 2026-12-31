@@ -83,6 +83,8 @@ spec:
               supervisor
               leveldesigner
               creator
+              narrator
+              narration_lead
               npc
               social:profile:read
               social:profile:write
@@ -166,6 +168,7 @@ spec:
                 [svc-chat]="social-api"
                 [svc-universesimulator]="mission-api inventory-api social-api economie-api"
                 [svc-npc]="universesimulator-api"
+                [svc-npc-client]="universesimulator-api social-api"
                 [npc-login]="social-api economie-api inventory-api market-api mission-api"
               )
 
@@ -349,6 +352,7 @@ spec:
               # Le studio du client du cluster (service-npc-cluster-client:9500) fait
               # se connecter le staff ici (code + PKCE, client public, aucun secret) ;
               # le client valide le jeton : lecture avec un rôle de modération,
+              # propositions avec `narrator`, publication avec `narration_lead`,
               # modification avec `admin` / `supervisor`. fullScopeAllowed : les
               # rôles realm (realm_access) sont dans le jeton. Rejouable.
               strip_id() { { grep -o '"id" *: *"[^"]*"' || true; } | head -1 | sed 's/.*: *"//; s/"$//'; }
@@ -690,13 +694,14 @@ spec:
               value: "dyingstar"
             # Miroir de `post.logout.redirect.uris` du client `dyingstar-admin`
             # dans 04-realm-import.yaml (séparateur `##`).
-            # Client public `npc-studio` (section 5b) : le studio du client du cluster.
+            # Client public `npc-studio` (section 5b) : le studio du client du cluster,
+            # sous l'adresse du panneau d'admin (service-npc, clusterClient.studioRoute.path).
             - name: NPC_STUDIO_REDIRECTS
-              value: '["http://localhost:9500/*","http://127.0.0.1:9500/*"]'
+              value: '["https://{{ include "keycloak-managed.adminHost" . }}/studio-pnj/*","http://localhost:9500/*","http://127.0.0.1:9500/*"]'
             - name: NPC_STUDIO_ORIGINS
-              value: '["http://localhost:9500","http://127.0.0.1:9500"]'
+              value: '["https://{{ include "keycloak-managed.adminHost" . }}","http://localhost:9500","http://127.0.0.1:9500"]'
             - name: NPC_STUDIO_POST_LOGOUT
-              value: "http://localhost:9500/##http://127.0.0.1:9500/"
+              value: "https://{{ include "keycloak-managed.adminHost" . }}/studio-pnj/##http://localhost:9500/##http://127.0.0.1:9500/"
             - name: PANEL_POST_LOGOUT_URIS
               value: "https://{{ include "keycloak-managed.adminHost" . }}/"
             - name: KEYCLOAK_ADMIN

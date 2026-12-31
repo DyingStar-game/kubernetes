@@ -78,6 +78,28 @@ spec:
               value: "postgres://{{ .user }}:$(NPC_STORE_PASSWORD)@{{ .host }}:{{ .port }}/{{ .name }}"
             {{- end }}
             {{- end }}
+            {{- with .Values.clusterClient.usim }}
+            {{- if .enabled }}
+            # Embodies universesimulator's notables (see `clusterClient.usim`).
+            - name: NPC_USIM_URL
+              value: {{ $.Values.universesimulator.url | quote }}
+            - name: NPC_SOCIAL_URL
+              value: {{ $.Values.gameServices.social | quote }}
+            - name: NPC_USIM_TOKEN_URL
+              value: "{{ $.Values.keycloak.url }}/realms/{{ $.Values.keycloak.realm }}/protocol/openid-connect/token"
+            - name: NPC_USIM_CLIENT_ID
+              value: {{ .clientId | quote }}
+            - name: NPC_USIM_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .existingSecret | default (printf "%s-usim-client" (include "service-npc.fullname" $)) }}
+                  key: secret
+            {{- end }}
+            {{- end }}
+            {{- if .Values.clusterClient.weatherBody }}
+            - name: LLM_WEATHER_BODY
+              value: {{ .Values.clusterClient.weatherBody | quote }}
+            {{- end }}
             - name: RUST_LOG
               value: {{ .Values.clusterClient.rustLog | quote }}
             {{- if .Values.clusterClient.api.enabled }}
