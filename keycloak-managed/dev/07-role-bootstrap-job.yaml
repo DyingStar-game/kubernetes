@@ -655,12 +655,12 @@ spec:
               TEST_USERS=$(cat <<'EOF'
               dev-reader||Dev|Reader|staff|player|persistence:read
               dev-editor||Dev|Editor|staff|player|persistence:read persistence:write
-              dev-moderator||Dev|Moderator|staff|player moderator|
+              dev-moderator||Dev|Moderator|staff|player moderator|persistence:read social:notify:write mission:read inventory:read
               dev-leveldesigner||Dev|Leveldesigner|staff|player leveldesigner|
               dev-creator||Dev|Creator|staff|player creator|
-              dev-narrator||Dev|Narrator|staff|player narrator|
-              dev-narration-lead||Dev|Narration-lead|staff|player narration_lead|
-              dev-admin||Dev|Admin|staff|player admin|persistence:read persistence:write persistence:delete social:corporation:write social:politics:write economie:wallet:read economie:politics:read economie:corporation:manage economie:politics:manage economie:wallet:credit economie:wallet:debit economie:money:issue mission:read mission:write inventory:read
+              dev-narrator||Dev|Narrator|staff|player narrator|persistence:read
+              dev-narration-lead||Dev|Narration-lead|staff|player narration_lead|persistence:read
+              dev-admin||Dev|Admin|staff|player admin|persistence:read persistence:write persistence:delete social:corporation:write social:politics:write economie:wallet:read economie:politics:read economie:corporation:manage economie:politics:manage economie:wallet:credit economie:wallet:debit economie:money:issue mission:read mission:write inventory:read mission:complete market:read market:settle social:notify:write social:player:write inventory:poi:manage
               player-kira|4aa97da7-6ae4-44ef-9727-b0c993c268ea|Kira|Vance|players|player|
               player-orin|b91c2854-3ae4-45b8-b465-9d8cbe89c12a|Orin|Takeda|players|player|
               player-mara|c947996d-702d-480a-a08e-5f2bd48a888d|Mara|Ostrowski|players|player|

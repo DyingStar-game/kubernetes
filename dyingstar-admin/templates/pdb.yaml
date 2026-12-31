@@ -1,0 +1,14 @@
+{{- if gt (int .Values.replicaCount) 1 }}
+# Emptying a machine takes the pods one by one.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "dyingstar-admin.fullname" . }}
+  labels:
+    {{- include "dyingstar-admin.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "dyingstar-admin.selectorLabels" . | nindent 6 }}
+{{- end }}

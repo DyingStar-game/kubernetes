@@ -1,6 +1,7 @@
 # Dev overrides for dyingstar-admin (minikube, deployed by ArgoCD in namespace dyingstar)
 # Usage: helm upgrade --install -n dyingstar dyingstar-admin ./dyingstar-admin -f dyingstar-admin/values-dev.yaml
 
+# One is enough here; preprod and prod have several.
 replicaCount: 1
 
 image:
@@ -29,7 +30,12 @@ services:
   npcUrl: "http://service-npc:9400"
   npcStudioUrl: "http://admin.dyingstar.local/studio-pnj"
   missionUrl: "http://service-mission:3000"
+  inventoryUrl: "http://service-inventory:3000"
+  marketUrl: "http://service-market:3000"
   lawUrl: "http://service-law:3000"
+  terrainUrl: "https://planettech.dyingstar-game.space"
+  terrainChannel: "dev"
+  weatherUrl: "http://service-weather:9400"
 
 # Issuer of the dev-local Keycloak (`hostname` in
 # keycloak-managed/dev/03-keycloak.yaml). `auth.dyingstar.local` only exists in
@@ -70,3 +76,7 @@ httpRoute:
         - path:
             type: PathPrefix
             value: /
+
+# Sessions and journal, shared by the pods.
+database:
+  enabled: true

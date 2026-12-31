@@ -46,6 +46,10 @@ internalServiceClients: "svc-game,svc-admin,svc-npc,svc-npc-client"
 law:
   apiUrl: "http://service-law:3000"
 
+terrain:
+  url: "https://planettech.dyingstar-game.space"
+  channel: "dev"
+
 # DEV ONLY: the chart creates service-universesimulator-universesimulator-client
 # holding the client secret of the `svc-universesimulator` Keycloak client, used
 # to call the social, inventory, mission and economie internal APIs. The value

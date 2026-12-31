@@ -1,0 +1,24 @@
+{{- if .Values.database.enabled }}
+# The panel's own database (adminpanel ADR 0036): sessions of the staff, their common journal.
+# Run by the CloudNativePG operator (argocd/<env>/infra), which creates the Service `<name>-rw`
+# and the Secret `<name>-app` (keys username, password, uri): nothing to create out of band.
+#
+# Prune=false,Delete=false: Argo CD must never delete what the staff did.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ .Values.database.name }}
+  labels:
+    {{- include "dyingstar-admin.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  instances: {{ .Values.database.instances }}
+  storage:
+    size: {{ .Values.database.size }}
+  bootstrap:
+    initdb:
+      database: admin
+      owner: admin
+{{- end }}
