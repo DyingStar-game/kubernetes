@@ -20,6 +20,10 @@ postgres:
       host: keycloak-db-rw
       database: keycloak
       secretName: keycloak-db-secret
+    - name: law
+      host: law-db-rw
+      database: law
+      secretName: law-db-auth
     - name: market
       host: market-db-rw
       database: market
