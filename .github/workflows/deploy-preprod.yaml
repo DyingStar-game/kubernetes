@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       chart:
-        description: "Chart to restart (its Deployment in dyingstar-preprod; service-npc-cluster-client: the NPC cluster client of service-npc)"
+        description: "Chart to restart (its Deployment in dyingstar-preprod; service-npc-cluster-client: the NPC cluster client of service-npc; service-chatauth: textchat-chatauth; keycloak: a StatefulSet)"
         required: true
         type: choice
         options:
@@ -14,6 +14,7 @@ on:
           - horizon
           - service-resourcesdynamic
           - keycloak
+          - service-chatauth
           - livekit
           - service-persistence
           - dyingstar-admin
@@ -63,7 +64,7 @@ jobs:
         env:
           CHART: ${{ steps.inputs.outputs.chart }}
         run: |
-          if [[ ! "$CHART" =~ ^(godotserver|horizon|service-resourcesdynamic|keycloak|livekit|service-persistence|dyingstar-admin|service-universesimulator|service-npc|service-npc-cluster-client|service-social|service-economie|service-inventory|service-market|service-mission|service-law|service-monitoring|service-weather)$ ]]; then
+          if [[ ! "$CHART" =~ ^(godotserver|horizon|service-resourcesdynamic|keycloak|service-chatauth|livekit|service-persistence|dyingstar-admin|service-universesimulator|service-npc|service-npc-cluster-client|service-social|service-economie|service-inventory|service-market|service-mission|service-law|service-monitoring|service-weather)$ ]]; then
             echo "::error::Invalid chart name: $CHART"
             exit 1
           fi
@@ -92,8 +93,15 @@ jobs:
         env:
           CHART: ${{ steps.inputs.outputs.chart }}
         run: |
-          kubectl rollout restart deployment/"${CHART}" -n dyingstar-preprod
-          kubectl rollout status deployment/"${CHART}" -n dyingstar-preprod --timeout=300s
+          case "$CHART" in
+            # Run by the Keycloak operator.
+            keycloak) WORKLOAD=statefulset/keycloak ;;
+            # Part of the textchat chart.
+            service-chatauth) WORKLOAD=deployment/textchat-chatauth ;;
+            *) WORKLOAD="deployment/$CHART" ;;
+          esac
+          kubectl rollout restart "$WORKLOAD" -n dyingstar-preprod
+          kubectl rollout status "$WORKLOAD" -n dyingstar-preprod --timeout=300s
 
       - name: Restart horizon when godotserver is updated
         if: steps.inputs.outputs.chart == 'godotserver'
