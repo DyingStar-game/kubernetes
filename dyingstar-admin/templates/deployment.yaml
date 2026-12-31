@@ -6,6 +6,12 @@ metadata:
     {{- include "dyingstar-admin.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
+  # The new pod answers before an old one leaves: an update is not seen.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       {{- include "dyingstar-admin.selectorLabels" . | nindent 6 }}
@@ -81,6 +87,29 @@ spec:
             - name: MISSION_URL
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.services.inventoryUrl }}
+            - name: INVENTORY_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.services.marketUrl }}
+            - name: MARKET_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.services.terrainUrl }}
+            # The game's terrain tiles, relayed to Nebula's map.
+            - name: TERRAIN_URL
+              value: {{ . | quote }}
+            - name: TERRAIN_CHANNEL
+              value: {{ $.Values.services.terrainChannel | quote }}
+            {{- end }}
+            {{- with .Values.services.weatherUrl }}
+            - name: WEATHER_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.services.lawUrl }}
+            - name: LAW_URL
+              value: {{ . | quote }}
+            {{- end }}
             {{- with .Values.oidc.issuer }}
             - name: OIDC_ISSUER
               value: {{ . | quote }}
@@ -105,11 +134,30 @@ spec:
                   name: {{ .Values.svcAdmin.existingSecret | default (printf "%s-svc-admin-client" (include "dyingstar-admin.fullname" .)) }}
                   key: secret
             {{- end }}
+            {{- if .Values.database.enabled }}
+            # Written by CloudNativePG with the database: no password to create or copy.
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.name }}-app
+                  key: uri
+            {{- end }}
+            - name: JOURNAL_DAYS
+              value: {{ .Values.journalDays | quote }}
             {{- with .Values.env }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
           {{- with .Values.envFrom }}
           envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          # Leaves the Service before it stops answering.
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          {{- with .Values.startupProbe }}
+          startupProbe:
             {{- toYaml . | nindent 12 }}
           {{- end }}
           {{- with .Values.livenessProbe }}
@@ -124,6 +172,14 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+      # On different machines when there are several: losing one does not take the panel away.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "dyingstar-admin.selectorLabels" . | nindent 14 }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

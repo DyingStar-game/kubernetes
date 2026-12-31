@@ -82,3 +82,11 @@ panel's BFF reads it too (chart dyingstar-admin, same namespace).
 {{- define "service-npc.clusterApiSecret" -}}
 {{- default (printf "%s-cluster-client-api" (include "service-npc.fullname" .)) .Values.clusterClient.api.existingSecret }}
 {{- end }}
+
+{{/*
+Non-empty when the cluster client reaches the gateway over WebTransport: the
+certificate must name the gateway's Service.
+*/}}
+{{- define "service-npc.clusterClientWebTransport" -}}
+{{- if and .Values.gateway.webTransport.enabled .Values.gateway.webTransport.certificate.serviceNames }}true{{ end }}
+{{- end }}

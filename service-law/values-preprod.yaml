@@ -1,0 +1,68 @@
+# Preprod overrides for service-law (dyingstar-preprod, deployed by ArgoCD).
+# Usage: helm upgrade --install -n dyingstar-preprod service-law ./service-law \
+#          -f service-law/values-preprod.yaml
+
+replicaCount: 1
+
+image:
+  repository: harbor.dyingstar-game.space/dyingstar/law
+  pullPolicy: Always
+  tag: "develop"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+# The database is a CloudNativePG Cluster rendered by the chart
+# (templates/cnpg-cluster.yaml). The `law-db-auth` Secret is created out of
+# band — never committed.
+cnpg:
+  enabled: true
+
+database:
+  host: law-db-rw
+  existingSecret: law-db-auth
+
+postgresql:
+  enabled: false
+
+oidc:
+  issuer: "https://auth-preprod.dyingstar-game.com/realms/dyingstar"
+  serviceAudience: "law-api"
+
+internalServiceClients: "svc-game,svc-universesimulator"
+
+# The `svc-law` client secret is created out of band as
+# `service-law-law-client` (key `secret`); it MUST equal
+# `svc-law-client-secret` in keycloak-managed/chart/templates/06-service-clients.yaml.
+serviceClient:
+  clientId: "svc-law"
+  existingSecret: "service-law-law-client"
+  create: false
+
+# Exposed through the preprod Traefik gateway on the shared
+# `services-preprod.dyingstar-game.space` host; the `/law` prefix is stripped
+# by a URLRewrite filter so the app keeps serving at root (`/api/*`).
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: traefik-gateway
+      namespace: traefik
+      sectionName: service
+  hostnames:
+    - "services-preprod.dyingstar-game.space"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /law
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /

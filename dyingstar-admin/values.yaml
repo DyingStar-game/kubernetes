@@ -3,6 +3,7 @@
 # serving the built SPA on a single port. Every setting is an environment
 # variable of the BFF, listed in the panel's `.env.sample`.
 
+# Any number: a pod keeps nothing of its own (with `database.enabled`).
 replicaCount: 1
 
 image:
@@ -55,18 +56,25 @@ httpRoute:
 
 resources: {}
 
+# - liveness: only that the process answers. A database away for a moment restarts nothing.
+# - startup and readiness: `deep` asks the database too, a pod cut from it gets no traffic.
+startupProbe:
+  httpGet:
+    path: /health?deep=1
+    port: http
+  periodSeconds: 2
+  timeoutSeconds: 3
+  failureThreshold: 60
 livenessProbe:
   httpGet:
     path: /health
     port: http
-  initialDelaySeconds: 10
   periodSeconds: 30
   timeoutSeconds: 5
 readinessProbe:
   httpGet:
-    path: /health
+    path: /health?deep=1
     port: http
-  initialDelaySeconds: 5
   periodSeconds: 10
   timeoutSeconds: 3
 
@@ -87,6 +95,18 @@ panel:
   # (<publicUrl>/auth/callback, registered on the `dyingstar-admin` client).
   publicUrl: ""
 
+# The panel's own PostgreSQL (CloudNativePG, adminpanel ADR 0036): the sessions and the staff's
+# common journal, shared by the pods. Off, both live in the memory of the pod: keep replicaCount
+# to 1 then. `instances` above 1 adds standbys, one of which takes over when the primary is lost.
+database:
+  enabled: false
+  name: admin-db
+  instances: 1
+  size: 1Gi
+
+# How long the journal is kept.
+journalDays: 180
+
 # Internal URLs of the game services, never sent to the browser. Empty hides
 # the service in the panel. Persistence without `/items`, social without `/api`.
 services:
@@ -103,6 +123,18 @@ services:
   npcStudioUrl: ""
   # mission service API (chart service-mission, port 3000).
   missionUrl: ""
+  # inventory service API (chart service-inventory, port 3000): what players and
+  # corporations own, the names of the places of a mission.
+  inventoryUrl: ""
+  # market service API (chart service-market, port 3000): what is offered, asked and traded.
+  marketUrl: ""
+  # law service API (chart service-law, port 3000).
+  lawUrl: ""
+  # Terrain tiles of the game; without it, Nebula draws bodies plain.
+  terrainUrl: ""
+  terrainChannel: ""
+  # weather service (chart service-weather, port 9400); without it, Nebula has no weather.
+  weatherUrl: ""
 
 # Keycloak sign-in: the BFF is the OIDC client `dyingstar-admin`
 # (confidential, standard flow). The BFF does not start without it.

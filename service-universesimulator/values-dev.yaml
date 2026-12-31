@@ -39,6 +39,17 @@ postgresql:
 oidc:
   issuer: "http://auth.dyingstar.local/realms/dyingstar"
 
+# values.yaml's list plus svc-npc-client: the cluster NPC client reads and updates the
+# embodiment requests (usim:read, usim:write).
+internalServiceClients: "svc-game,svc-admin,svc-npc,svc-npc-client"
+
+law:
+  apiUrl: "http://service-law:3000"
+
+terrain:
+  url: "https://planettech.dyingstar-game.space"
+  channel: "dev"
+
 # DEV ONLY: the chart creates service-universesimulator-universesimulator-client
 # holding the client secret of the `svc-universesimulator` Keycloak client, used
 # to call the social, inventory, mission and economie internal APIs. The value

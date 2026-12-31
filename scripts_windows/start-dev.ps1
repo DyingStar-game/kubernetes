@@ -62,7 +62,7 @@ if (Get-Command telepresence -ErrorAction SilentlyContinue) {
 # 1. Démarrer le cluster k3d
 Write-Host "--- Démarrage du cluster (k3d : $K3D_CLUSTER) ---"
 # Voir start-dev.sh : Traefik est deploye par ArgoCD (on desactive celui de k3s) ; les ports
-# 80/443/8443, 30101 (UDP, horizon) et 30102 (UDP, gateway PNJ) sont publies sur localhost, donc ni tunnel ni IP de noeud.
+# 80/443/8443, 30101 (UDP, horizon) 30102 (UDP, gateway PNJ) et 30103 (UDP, voix) sont publies sur localhost, donc ni tunnel ni IP de noeud.
 # La taille du cluster est celle de Docker Desktop (Settings > Resources).
 # Le depot est monte sous /mnt/local-repo.git ; le chemin Windows (C:\x) est converti en /c/x
 # car le « : » de la lettre de lecteur gene la syntaxe --volume.
@@ -77,16 +77,21 @@ if ($LASTEXITCODE -eq 0) {
         k3d cluster edit $K3D_CLUSTER --port-add "30102:30102/udp@loadbalancer"
         if ($LASTEXITCODE -ne 0) { Write-Warning "Port 30102/udp (gateway PNJ) non publie : les clients PNJ passeront par ws://npc.dyingstar.local." }
     }
+    # De meme pour la voix.
+    if (-not ($ports -match '^30103/udp')) {
+        k3d cluster edit $K3D_CLUSTER --port-add "30103:30103/udp@loadbalancer"
+        if ($LASTEXITCODE -ne 0) { Write-Warning "Port 30103/udp (livekit) non publie : pas de voix en jeu." }
+    }
 } else {
     k3d cluster create $K3D_CLUSTER `
         --agents 0 --wait `
         --volume "${repoPath}:/mnt/local-repo.git@all" `
         -p "80:80@loadbalancer" -p "443:443@loadbalancer" `
         -p "8443:8443@loadbalancer" -p "30101:30101/udp@loadbalancer" `
-        -p "30102:30102/udp@loadbalancer" `
+        -p "30102:30102/udp@loadbalancer" -p "30103:30103/udp@loadbalancer" `
         --k3s-arg "--disable=traefik@server:*"
     if ($LASTEXITCODE -ne 0) {
-        Write-Error "Creation du cluster k3d impossible (ports 80/443/8443/30101/30102 deja pris ? voir : docker ps)."
+        Write-Error "Creation du cluster k3d impossible (ports 80/443/8443/30101/30102/30103 deja pris ? voir : docker ps)."
         exit 1
     }
 }

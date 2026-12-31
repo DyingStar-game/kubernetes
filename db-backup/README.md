@@ -10,7 +10,7 @@ written to a TrueNAS NFS dataset whose ZFS snapshots keep the history.
 
 | Release | Namespace | Deployed by | Backs up |
 |---|---|---|---|
-| `db-backup` + `values-preprod.yaml` | `dyingstar-preprod` | ArgoCD `argocd/preprod/infra/db-backup-app.yaml` | 9 CNPG clusters, `service-resourcesdynamic-postgresql`, ScyllaDB keyspace `dyingstar` |
+| `db-backup` + `values-preprod.yaml` | `dyingstar-preprod` | ArgoCD `argocd/preprod/infra/db-backup-app.yaml` | 10 CNPG clusters, `service-resourcesdynamic-postgresql`, ScyllaDB keyspace `dyingstar` |
 | `db-backup` + `values-dev-shared.yaml` | `dyingstar-dev-shared` | ArgoCD (`argocd/preprod/infra/db-backup-dev-shared-app.yaml`) | PostGIS `planets` (+ roles), Keycloak `keycloak` |
 | `db-backup` + `values-prod.yaml` (cluster `dyingstar-prod`) | `dyingstar-prod` | ArgoCD prod `argocd/prod/infra/db-backup-app.yaml` | Keycloak `keycloak`, `resourcesdynamic-db` (CNPG), ScyllaDB keyspace `dyingstar` of `service-persistence`, **SFTP** mode (§ Destination sftp) |
 

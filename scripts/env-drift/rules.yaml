@@ -104,14 +104,14 @@ apps:
   dyingstar-admin:
     ignore:
       - resource: "Deployment/dyingstar-admin"
+        path: spec.template.spec.containers[dyingstar-admin].env[LAW_URL]
+        todo: "Renseigner services.lawUrl dans values-prod.yaml quand service-law sera en prod."
+      - resource: "Deployment/dyingstar-admin"
         path: spec.template.spec.containers[dyingstar-admin].env[ENVIRONMENT].value
         why: "Un panneau par environnement (ADR 0023 d'adminpanel) : il affiche celui qu'il sert."
       - resource: "Deployment/dyingstar-admin"
         path: spec.template.spec.containers[dyingstar-admin].env[GAME_SERVER_NAME].value
         why: "Nom du serveur de jeu de l'environnement, affiché dans la barre du haut."
-      - resource: "Deployment/dyingstar-admin"
-        path: spec.template.spec.containers[dyingstar-admin].env[NPC_URL]
-        todo: "Renseigner services.npcUrl dans values-prod.yaml quand service-npc sera en prod."
       - resource: "Deployment/dyingstar-admin"
         path: spec.template.spec.containers[dyingstar-admin].env[DEFINITIONS_REF]
         why: "Définitions des objets (`*_def.json` d'horizonserver) : la preprod suit `develop` (défaut du BFF), la prod lit le tag de la release d'Horizon qu'elle fait tourner."
@@ -124,6 +124,9 @@ apps:
 
   godotserver:
     ignore:
+      - resource: "Deployment/godotserver"
+        path: spec.template.spec.containers[godotserver].env[LAW_API_URL]
+        todo: "Renseigner l'adresse du service law dans values-prod.yaml quand service-law sera en prod."
       - resource: "Deployment/godotserver"
         path: spec.template.spec.containers[godotserver].resources.*
         why: "Preprod : 12Gi réservés par serveur sur node1 (100m, plafond 10 CPU). Prod : demandes 500m/4Gi, plafond 6 CPU / 10Gi, d'après la preprod (2,2 Gio au repos, pic à 3,8 Gio et 2,2 CPU)."
@@ -236,6 +239,12 @@ apps:
       - resource: "Service/livekit"
         path: spec.ports[*].nodePort
         why: "Idem : NodePorts de la preprod seulement."
+      - resource: "Deployment/livekit"
+        path: spec.template.spec.containers[livekit].ports[rtc-*].containerPort
+        why: "LiveKit annonce aux clients le port sur lequel il écoute. Preprod : il écoute donc sur les numéros de ses NodePorts (30881/tcp, 30882/udp) ; prod : réseau de l'hôte, 7881/7882 directement."
+      - resource: "Service/livekit"
+        path: spec.ports[rtc-*].port
+        why: "Idem : le Service suit les ports du conteneur."
       - resource: "HTTPRoute/livekit"
         path: spec.parentRefs[traefik-gateway].sectionName
         why: "Preprod : ws:// sur le listener web ; prod : wss:// sur son listener HTTPS `livekit`."
@@ -260,6 +269,53 @@ apps:
         why: "Prod : node-exporter fourni par k8s-monitoring."
       - resource: "*/prometheus-prometheus-pushgateway"
         why: "Pushgateway inutile en prod."
+
+  service-npc:
+    ignore:
+      - resource: "*/service-npc-gateway"
+        why: "Prod : la passerelle PNJ reste interne au cluster ; en preprod, les clients PNJ des développeurs s'y connectent (WebSocket et WebTransport)."
+      - resource: "Deployment/service-npc"
+        path: spec.template.spec.containers[service-npc].env[GATEWAY_WT_*
+        why: "Prod : la passerelle PNJ reste interne au cluster ; en preprod, les clients PNJ des développeurs s'y connectent (WebSocket et WebTransport)."
+      - resource: "Deployment/service-npc"
+        path: spec.template.spec.containers[service-npc].ports[gateway-wt]
+        why: "Prod : la passerelle PNJ reste interne au cluster ; en preprod, les clients PNJ des développeurs s'y connectent (WebSocket et WebTransport)."
+      - resource: "Deployment/service-npc"
+        path: spec.template.spec.containers[service-npc].volumeMounts*
+        why: "Prod : la passerelle PNJ reste interne au cluster ; en preprod, les clients PNJ des développeurs s'y connectent (WebSocket et WebTransport)."
+      - resource: "Deployment/service-npc"
+        path: spec.template.spec.volumes*
+        why: "Prod : la passerelle PNJ reste interne au cluster ; en preprod, les clients PNJ des développeurs s'y connectent (WebSocket et WebTransport)."
+      - resource: "*/npc-db*"
+        path: metadata.*
+        why: "Base rendue par le chart en prod ; en preprod, manifestes de service-npc/database-preprod/, créés avant."
+      - resource: "Cluster/npc-db"
+        path: spec.affinity
+        why: "Preprod : épinglé sur dyingstarnode2, à côté de sa base (tunnel WireGuard) ; prod : nœuds équivalents."
+      - resource: "Deployment/service-npc"
+        path: spec.template.spec.nodeSelector
+        why: "Preprod : épinglé sur dyingstarnode2, à côté de sa base (tunnel WireGuard) ; prod : nœuds équivalents."
+      - resource: "Deployment/service-npc"
+        path: spec.template.spec.tolerations
+        why: "Preprod : épinglé sur dyingstarnode2, à côté de sa base (tunnel WireGuard) ; prod : nœuds équivalents."
+      - resource: "Deployment/service-npc"
+        path: spec.template.spec.initContainers
+        why: "Prod : la base CNPG est créée avec l'app, le pod attend qu'elle réponde ; en preprod, elle existait déjà."
+      - resource: "Deployment/service-npc"
+        path: spec.template.spec.containers[service-npc].env[HORIZON_*
+        why: "Ports publics propres à chaque environnement (30001 en prod, 30101 en preprod) ; l'adresse WebSocket ne sert pas, le transport est WebTransport."
+      - resource: "Deployment/service-npc"
+        path: spec.template.spec.containers[service-npc].resources.*
+        why: "Preprod : plafonds larges sur node2 ; prod : 2 CPU / 2Gi."
+      - resource: "Deployment/service-npc"
+        path: spec.template.spec.containers[service-npc].imagePullPolicy
+        why: "Preprod : tag `develop` réécrit à chaque build ; prod : tag de release fixe."
+      - resource: "Deployment/service-npc-cluster-client"
+        path: spec.template.spec.containers[cluster-client].imagePullPolicy
+        why: "Preprod : tag `develop` réécrit à chaque build ; prod : tag de release fixe."
+      - resource: "HTTPRoute/service-npc-cluster-studio"
+        path: spec.rules[*].filters*
+        why: "Prod : le studio est derrière admin-allowlist, comme le panneau ; en preprod, seule la connexion Keycloak le protège."
 
   service-social:
     ignore:
@@ -293,6 +349,9 @@ apps:
   service-economie:
     ignore:
       - resource: "Deployment/service-economie"
+        path: spec.template.spec.containers[service-economie].env[INTERNAL_SERVICE_CLIENTS].value
+        todo: "Ajouter svc-law aux clients internes de la prod quand service-law sera en prod."
+      - resource: "Deployment/service-economie"
         path: spec.template.spec.containers[service-economie].resources.limits.*
         why: "Prod : plafonds plus hauts (1 CPU, 1Gi) pour les joueurs de l'alpha."
       - resource: "Deployment/service-economie"
@@ -304,6 +363,9 @@ apps:
 
   service-inventory:
     ignore:
+      - resource: "Deployment/service-inventory"
+        path: spec.template.spec.containers[service-inventory].env[INTERNAL_SERVICE_CLIENTS].value
+        todo: "Ajouter svc-law aux clients internes de la prod quand service-law sera en prod."
       - resource: "Deployment/service-inventory"
         path: spec.template.spec.containers[service-inventory].resources.limits.*
         why: "Prod : plafonds plus hauts (1 CPU, 1Gi) pour les joueurs de l'alpha."

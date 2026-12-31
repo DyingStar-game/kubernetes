@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "service-law.fullname" . }}
+  labels:
+    {{- include "service-law.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "service-law.selectorLabels" . | nindent 4 }}
+    # Le pod Postgres du chart (postgresql.enabled) porte aussi name/instance : sans ce label, il était sélectionné.
+    app.kubernetes.io/component: server

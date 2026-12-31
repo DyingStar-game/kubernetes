@@ -68,6 +68,7 @@ const { Setup } = require('./setup');
 const { Services } = require('./services');
 const { PodLogs } = require('./podlogs');
 const { Api } = require('./api');
+const { McpServer } = require('./mcp');
 const { ConfigStore } = require('./config');
 const { detectAll, detectTools } = require('./detect');
 const { MODULES, resolveModules, loadProfiles } = require('./modules');
@@ -574,6 +575,14 @@ const api = new Api({
   doAction,
 });
 
+const mcp = new McpServer({
+  config,
+  logBus,
+  getState: () => buildState({ withProbes: true }),
+  doAction,
+  bridgeAddress: () => platformLayer.dockerBridgeAddress(),
+});
+
 // --- window -----------------------------------------------------------------
 
 // Declared here (not next to the shutdown handlers) because the window's own close
@@ -649,6 +658,7 @@ function createWindow() {
     if (probeTimer) clearInterval(probeTimer);
     relink.stop();
     api.stop();
+    mcp.stop();
 
     if (choice === 1) {                   // leave them running
       logBus.close();
@@ -689,6 +699,7 @@ async function finishSmokeTest() {
   quitting = true;
   if (probeTimer) clearInterval(probeTimer);
   api.stop();
+  mcp.stop();
   logBus.close();
   app.exit(code);
 }
@@ -746,6 +757,7 @@ app.whenReady().then(() => {
       + ' (the settings screen opens by itself).', 'WARN');
   }
   api.start();
+  mcp.start();
   createWindow();
   applyModules();
   watchRendererFiles();
@@ -912,6 +924,7 @@ ipcMain.handle('panel:restart', async () => {
   if (probeTimer) clearInterval(probeTimer);
   relink.stop();
   api.stop();
+  mcp.stop();
   podLogs.stop();
   logBus.close();
   // An AppImage must be relaunched through the image itself, not the binary mounted inside it.
@@ -932,6 +945,7 @@ app.on('window-all-closed', async () => {
   if (probeTimer) clearInterval(probeTimer);
   relink.stop();
   api.stop();
+  mcp.stop();
   podLogs.stop();
   await procs.stopAll();
   logBus.close();
@@ -947,6 +961,7 @@ app.on('before-quit', (e) => {
   if (probeTimer) clearInterval(probeTimer);
   relink.stop();
   api.stop();
+  mcp.stop();
   podLogs.stop();
   procs.stopAll().then(() => {
     logBus.close();

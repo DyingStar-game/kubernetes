@@ -237,9 +237,10 @@ oidc:
 # Comma-separated allowlist of Keycloak clientIds allowed to call /api/internal/*
 # (checked against the token's `azp`). Rendered as INTERNAL_SERVICE_CLIENTS.
 # The game server calls the simulator (deliveries, reads); svc-admin is the
-# admin console; svc-npc is the NPC service (reads only, `usim:read`). The admin
+# admin console; svc-npc is the NPC service (reads only, `usim:read`); svc-npc-client is
+# the NPC cluster client (embodiment requests: `usim:read`, `usim:write`). The admin
 # panel itself calls /api/admin/* with user tokens.
-internalServiceClients: "svc-game,svc-admin,svc-npc"
+internalServiceClients: "svc-game,svc-admin,svc-npc,svc-npc-client"
 
 # `live`: real calls to social, inventory, mission, economie and persistence.
 # `dry_run`: in-memory stand-in for every service (local development only).
@@ -254,6 +255,15 @@ inventory:
   apiUrl: "http://service-inventory:3000"
 mission:
   apiUrl: "http://service-mission:3000"
+# The laws judge the damage (ADR 0023 of the simulator). Empty: the simulator
+# fines by itself. Write the law on damage first: without one, nobody is fined.
+law:
+  apiUrl: ""
+# Terrain tiles of the game: how long its roads are (ADR 0025 of the simulator).
+# Empty: distances between villages are straight lines.
+terrain:
+  url: ""
+  channel: ""
 economie:
   apiUrl: "http://service-economie:3000"
 persistence:

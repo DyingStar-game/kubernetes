@@ -85,6 +85,19 @@ stringData:
 apiVersion: v1
 kind: Secret
 metadata:
+  name: svc-law-client-secret
+  labels:
+    # Requis par l\'opérateur >= 26.8.0 pour un Secret de `auth.secretRef`.
+    operator.keycloak.org/kind: KeycloakOIDCClient
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+type: Opaque
+stringData:
+  secret: svc-law-dev-secret
+---
+apiVersion: v1
+kind: Secret
+metadata:
   name: svc-admin-client-secret
   labels:
     # Requis par l\'opérateur >= 26.8.0 pour un Secret de `auth.secretRef`.
@@ -164,6 +177,19 @@ metadata:
 type: Opaque
 stringData:
   secret: svc-universesimulator-dev-secret
+---
+# Même valeur que `clusterClient.usim.clientSecret` de service-npc/values-dev.yaml.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: svc-npc-client-client-secret
+  labels:
+    operator.keycloak.org/kind: KeycloakOIDCClient
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+type: Opaque
+stringData:
+  secret: svc-npc-client-dev-secret
 ---
 # Même valeur que `serviceClient.clientSecret` de service-npc/values-dev.yaml
 # (le pod vit dans `dyingstar`, ce Secret dans `keycloak`).
@@ -259,6 +285,9 @@ spec:
       # entrepôt (POST /api/internal/warehouse-deliveries).
       - usim:read
       - usim:deliver
+      # Lois en vigueur et infractions constatées.
+      - law:read
+      - law:report
 ---
 apiVersion: k8s.keycloak.org/v2alpha1
 kind: KeycloakOIDCClient
@@ -410,6 +439,41 @@ spec:
 apiVersion: k8s.keycloak.org/v2alpha1
 kind: KeycloakOIDCClient
 metadata:
+  name: svc-law
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  keycloakCRName: keycloak
+  realm: dyingstar
+  client:
+    enabled: true
+    loginFlows:
+      - SERVICE_ACCOUNT
+    auth:
+      method: client-secret
+      secretRef:
+        name: svc-law-client-secret
+        key: secret
+    # Le service law prélève les amendes et rembourse une grâce, verse au
+    # trésor du pouvoir, baisse la réputation, prévient le joueur et vérifie
+    # qui est membre du pouvoir (exemptions). Il lit et dessine les zones des
+    # lois : des POI de l'inventaire.
+    serviceAccountRoles:
+      - economie:wallet:read
+      - economie:wallet:debit
+      - economie:wallet:credit
+      - economie:politics:manage
+      - social:standing:write
+      - social:notify:write
+      - social:profile:read
+      - social:corporation:read
+      - social:politics:read
+      - inventory:read
+      - inventory:poi:manage
+---
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: KeycloakOIDCClient
+metadata:
   name: svc-universesimulator
   annotations:
     argocd.argoproj.io/sync-wave: "2"
@@ -444,6 +508,8 @@ spec:
       - inventory:poi:manage
       - social:politics:read
       - social:politics:write
+      # Fonder les corporations du monde et nommer leur dirigeant.
+      - social:corporation:write
       # Notifier le joueur payé par le simulateur (POST
       # /internal/players/:playerId/notifications).
       - social:notify:write
@@ -460,6 +526,9 @@ spec:
       - economie:politics:read
       - economie:politics:manage
       - economie:money:issue
+      # Villages que gouverne chaque fédération, dégâts signalés aux lois.
+      - law:jurisdiction:write
+      - law:report
 ---
 apiVersion: k8s.keycloak.org/v2alpha1
 kind: KeycloakOIDCClient
@@ -617,6 +686,37 @@ spec:
     serviceAccountRoles:
       - usim:read
 ---
+# Client du cluster de PNJ (`npc-client`, chart service-npc) : incarne les notables
+# de universesimulator (lit et met à jour les demandes d'incarnation) et nomme le
+# chef politique d'un village dans `social`. Mappers d'audience : 04-realm-import.yaml
+# et CLIENT_AUD du job de bootstrap.
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: KeycloakOIDCClient
+metadata:
+  name: svc-npc-client
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  keycloakCRName: keycloak
+  realm: dyingstar
+  client:
+    enabled: true
+    loginFlows:
+      - SERVICE_ACCOUNT
+    auth:
+      method: client-secret
+      secretRef:
+        name: svc-npc-client-client-secret
+        key: secret
+    serviceAccountRoles:
+      - usim:read
+      - usim:write
+      # Lire puis nommer le chef d'un village.
+      - social:politics:read
+      - social:politics:write
+      # Nommer un PNJ à la tête d'une corporation.
+      - social:corporation:write
+---
 # Connexion des PNJ : svc-npc obtient le jeton de chaque PNJ par direct grant
 # (grant_type=password, login + mot de passe du compte Keycloak du PNJ), puis
 # le présente au serveur Horizon comme un joueur. Client CONFIDENTIEL, DIRECT_GRANT
@@ -698,3 +798,9 @@ spec:
       - mission:read
       - mission:write
       - inventory:read
+      - mission:complete
+      - market:read
+      - market:settle
+      - social:notify:write
+      - social:player:write
+      - inventory:poi:manage

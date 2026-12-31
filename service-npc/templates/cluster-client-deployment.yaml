@@ -43,8 +43,10 @@ spec:
             # WebTransport first (UDP, positions as datagrams: what players use), by the
             # gateway's own Service, trusting its certificate; WebSocket after it, for
             # a network that blocks UDP and for the gateway's HTTP side.
+            # WebSocket alone when the certificate does not name that Service
+            # (gateway.webTransport.certificate.serviceNames).
             - name: NPC_GATEWAY_URL
-              {{- if .Values.gateway.webTransport.enabled }}
+              {{- if include "service-npc.clusterClientWebTransport" . }}
               value: "https://{{ include "service-npc.fullname" . }}-gateway:{{ .Values.gateway.webTransport.port }}/gateway/control,ws://{{ include "service-npc.fullname" . }}:{{ .Values.service.port }}/gateway/control"
             - name: NPC_GATEWAY_CA
               value: /gateway-tls/tls.crt
@@ -77,6 +79,28 @@ spec:
             - name: NPC_STORE_URL
               value: "postgres://{{ .user }}:$(NPC_STORE_PASSWORD)@{{ .host }}:{{ .port }}/{{ .name }}"
             {{- end }}
+            {{- end }}
+            {{- with .Values.clusterClient.usim }}
+            {{- if .enabled }}
+            # Embodies universesimulator's notables (see `clusterClient.usim`).
+            - name: NPC_USIM_URL
+              value: {{ $.Values.universesimulator.url | quote }}
+            - name: NPC_SOCIAL_URL
+              value: {{ $.Values.gameServices.social | quote }}
+            - name: NPC_USIM_TOKEN_URL
+              value: "{{ $.Values.keycloak.url }}/realms/{{ $.Values.keycloak.realm }}/protocol/openid-connect/token"
+            - name: NPC_USIM_CLIENT_ID
+              value: {{ .clientId | quote }}
+            - name: NPC_USIM_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .existingSecret | default (printf "%s-usim-client" (include "service-npc.fullname" $)) }}
+                  key: secret
+            {{- end }}
+            {{- end }}
+            {{- if .Values.clusterClient.weatherBody }}
+            - name: LLM_WEATHER_BODY
+              value: {{ .Values.clusterClient.weatherBody | quote }}
             {{- end }}
             - name: RUST_LOG
               value: {{ .Values.clusterClient.rustLog | quote }}
@@ -133,7 +157,7 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
-            {{- if .Values.gateway.webTransport.enabled }}
+            {{- if include "service-npc.clusterClientWebTransport" . }}
             - name: gateway-tls
               mountPath: /gateway-tls
               readOnly: true
@@ -142,7 +166,7 @@ spec:
         # The image's user owns the volume.
         fsGroup: 1001
       volumes:
-        {{- if .Values.gateway.webTransport.enabled }}
+        {{- if include "service-npc.clusterClientWebTransport" . }}
         - name: gateway-tls
           secret:
             secretName: {{ include "service-npc.gatewaySecret" . }}

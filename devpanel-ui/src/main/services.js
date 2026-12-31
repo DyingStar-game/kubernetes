@@ -209,6 +209,7 @@ class Services extends EventEmitter {
       '--volume', repo + ':/mnt/local-repo.git@all',
       '-p', '80:80@loadbalancer', '-p', '443:443@loadbalancer',
       '-p', '8443:8443@loadbalancer', '-p', '30101:30101/udp@loadbalancer',
+      '-p', '30103:30103/udp@loadbalancer',
       '--k3s-arg', '--disable=traefik@server:*'];
   }
 

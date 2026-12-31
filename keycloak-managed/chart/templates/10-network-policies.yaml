@@ -14,7 +14,8 @@
 #   - l'opérateur Keycloak (namespace `keycloak-operator`) : réconciliation,
 #     clients `KeycloakOIDCClient` par l'API d'admin ;
 #   - les jobs de bootstrap de ce chart (07 Discord, 08 rôles) : `keycloak:8080` ;
-#   - service-npc : `KEYCLOAK_URL=http://keycloak:8080` (comptes des PNJ).
+#   - service-npc : `KEYCLOAK_URL=http://keycloak:8080` (comptes des PNJ),
+#     et son client du cluster (jetons de svc-npc-client, clés pour la connexion au studio).
 # Les sondes du kubelet viennent du nœud : toujours permises (Calico).
 #
 # Qui parle à la base : le serveur, le job d'import du realm (`dyingstar-realm`,
@@ -56,8 +57,12 @@ spec:
                   - keycloak-bootstrap-discord
                   - keycloak-bootstrap-roles
         - podSelector:
-            matchLabels:
-              app.kubernetes.io/name: service-npc
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values:
+                  - service-npc
+                  - service-npc-cluster-client
       ports:
         - protocol: TCP
           port: 8080

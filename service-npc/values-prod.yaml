@@ -1,40 +1,45 @@
-# Production overrides for service-npc
-# Usage: helm upgrade --install -n dyingstar-prod service-npc ./service-npc -f service-npc/values-prod.yaml
+# Production overrides for service-npc (dyingstar-prod, cluster-prod/), deployed by
+# ArgoCD: argocd/prod/game/service-npc-app.yaml
 #
-# ⚠ Not deployed yet: prod has no Keycloak operator instance (the svc-npc /
-# npc-login clients, the `npcs` group and the FGAP permission do not exist on
-# the prod realm) and no `npc-db` CloudNativePG Cluster. Both must exist before
-# this overlay is used.
+# Secrets created by hand in dyingstar-prod (never in git), see
+# keycloak-managed/chart/README.md:
+#   npc-db-auth                      username `npc`, password (hexadecimal)
+#   npc-db-client-auth               basic-auth, username `npc_client`, password (hexadecimal)
+#   service-npc-password-key         key: base64 of 32 bytes; losing it loses the NPC accounts
+#   service-npc-cluster-key          key: npcgw_ then 32+ random characters
+#   service-npc-cluster-client-api   token: 16+ characters
+#   svc-npc-client-secret, npc-login-client-secret, svc-npc-client-client-secret
+#                                    secret: the ones the Keycloak clients read
 
 replicaCount: 1
 
+# Both images are built by the tag `npc-v0.1.0-alpha.1` of the services repository.
 image:
   repository: harbor.dyingstar-game.space/dyingstar/npc
   pullPolicy: IfNotPresent
+  tag: "v0.1.0-alpha.1"
 
 resources:
   requests:
     cpu: 200m
     memory: 256Mi
   limits:
-    cpu: 1
-    memory: 512Mi
+    cpu: 2
+    memory: 2Gi
 
-# Same cluster as preprod (`dyingstar`): pinned on dyingstarnode2, see
-# values-preprod.yaml.
-nodeSelector:
-  kubernetes.io/hostname: dyingstarnode2
-tolerations:
-  - key: dedicated
-    operator: Equal
-    value: infra
-    effect: NoSchedule
-  - key: node.kubernetes.io/unreachable
-    operator: Exists
-    effect: NoExecute
-  - key: node.kubernetes.io/not-ready
-    operator: Exists
-    effect: NoExecute
+# CloudNativePG databases (templates/cnpg-cluster.yaml).
+cnpg:
+  enabled: true
+database:
+  host: npc-db-rw
+  existingSecret: npc-db-auth
+waitForDatabase:
+  enabled: true
+
+# Like the players: Horizon's public WebTransport (horizon/values-prod.yaml).
+horizon:
+  transport: "wt"
+  webTransportUrl: "https://server.dyingstar-game.space:30001"
 
 oidc:
   issuer: "https://auth.dyingstar-game.com/realms/dyingstar"
@@ -51,3 +56,39 @@ npcLogin:
 passwordKey:
   secretName: "service-npc-password-key"
   create: false
+
+# The cluster client plays the NPCs. The gateway is not exposed outside the
+# cluster in prod: no developer's client connects there.
+clusterClient:
+  enabled: true
+  image:
+    tag: "v0.1.0-alpha.1"
+  existingSecret: service-npc-cluster-key
+  weatherBody: "SandBox"
+  api:
+    existingSecret: service-npc-cluster-client-api
+  store:
+    postgres:
+      enabled: true
+  persistence:
+    enabled: false
+  usim:
+    enabled: true
+    existingSecret: svc-npc-client-client-secret
+  # The studio is on the panel's host (https://admin.dyingstar-game.space/studio-pnj/), and
+  # they link to each other. Only the team reaches it, like the panel: admin-allowlist (ip-allowlists/values-prod.yaml), then Keycloak.
+  adminUrl: "https://admin.dyingstar-game.space"
+  studioRoute:
+    enabled: true
+    parentRefs:
+      - name: traefik-gateway
+        namespace: traefik
+        sectionName: admin
+    hostnames:
+      - admin.dyingstar-game.space
+    filters:
+      - type: ExtensionRef
+        extensionRef:
+          group: traefik.io
+          kind: Middleware
+          name: admin-allowlist

@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const { run } = require('../util');
 
 const name = 'linux';
@@ -308,7 +309,24 @@ async function processStartTime(pid) {
   }
 }
 
+/**
+ * The host's address on Docker's default bridge: what a container reaches as
+ * host.docker.internal. Asked to `ip` because os.networkInterfaces() hides an interface that has
+ * no running container on it.
+ */
+function dockerBridgeAddress() {
+  try {
+    const out = execFileSync('ip', ['-4', '-o', 'addr', 'show', 'docker0'],
+      { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] });
+    const m = /inet (\d+\.\d+\.\d+\.\d+)\//.exec(out);
+    return m ? m[1] : null;
+  } catch {
+    return null;
+  }
+}
+
 module.exports = {
+  dockerBridgeAddress,
   name,
   killTree,
   portInfo,

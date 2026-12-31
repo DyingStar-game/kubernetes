@@ -19,6 +19,11 @@ sftp:
 
 postgres:
   targets:
+    # The admin panel's journal (dyingstar-admin/templates/cnpg-cluster.yaml).
+    - name: admin
+      host: admin-db-rw
+      database: admin
+      secretName: admin-db-app
     # Keycloak prod (keycloak-managed/chart/templates/00-cnpg-cluster.yaml): player
     # accounts. The keycloak-db NetworkPolicy lets db-backup in.
     - name: economie
@@ -44,6 +49,16 @@ postgres:
       host: mission-db-rw
       database: mission
       secretName: mission-db-auth
+    # NPC accounts (templates/cnpg-cluster.yaml of service-npc), and what the NPCs
+    # remember with what the studio wrote (its own role, its own database).
+    - name: npc
+      host: npc-db-rw
+      database: npc
+      secretName: npc-db-auth
+    - name: npc-client
+      host: npc-db-rw
+      database: npc_client
+      secretName: npc-db-client-auth
     - name: resourcesdynamic
       host: resourcesdynamic-db-rw
       database: resources_dynamic

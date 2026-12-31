@@ -92,6 +92,10 @@ gateway:
       issuerName: letsencrypt
       issuerKind: ClusterIssuer
       dnsNames: []
+      # Adds the names of the gateway's Service, for the cluster client to reach it over
+      # WebTransport. Only a private issuer signs them: false with Let's Encrypt, which
+      # refuses the whole certificate; the cluster client then uses WebSocket alone.
+      serviceNames: true
 
 
 # The cluster client: the npc-client the project runs, an NPC client like any
@@ -111,6 +115,9 @@ clusterClient:
   existingSecret: ""
   # How many NPCs it keeps for the roles (storekeepers, villagers).
   population: 40
+  # The planet's name in the weather service (`/api/v1/bodies`, one word): the NPCs then
+  # speak of the weather where they stand. Empty: they do not.
+  weatherBody: ""
   rustLog: "info,npc=info"
   # Its store on Postgres: a database of its own in npc-db (role npc_client,
   # service-npc/database*/02-client-database.yaml), so its pod keeps nothing.
@@ -124,6 +131,16 @@ clusterClient:
       user: npc_client
       # Secret with the `password` key (the role's, CloudNativePG basic-auth).
       existingSecret: npc-db-client-auth
+  # The client of universesimulator and social for the cluster client (Keycloak client
+  # `svc-npc-client`, client_credentials): it embodies the notables the simulator asks for
+  # (usim:read, usim:write) and names a village's political head (social:politics:write).
+  # Off (no secret): the cluster client embodies nothing. Same Secret shape as `serviceClient`.
+  usim:
+    enabled: false
+    clientId: "svc-npc-client"
+    existingSecret: ""
+    create: false
+    clientSecret: ""
   # Its store (client.sqlite: the NPCs it declared, the roles it gave, their notes)
   # when not on Postgres.
   persistence:
@@ -149,11 +166,16 @@ clusterClient:
   # The admin panel's public address (NPC_CLIENT_ADMIN_URL): the studio links an
   # NPC to its moderation there (/npcs/<id>?tab=moderation). Empty: no links.
   adminUrl: ""
-  # Its studio at an address of its own (Traefik), guarded by Keycloak above.
+  # Its studio under a path of the admin panel's host (Traefik), guarded by Keycloak
+  # above. The path is also in the Keycloak client `npc-studio` (keycloak-managed) and
+  # in the panel's link (dyingstar-admin, services.npcStudioUrl).
   studioRoute:
     enabled: false
     parentRefs: []
     hostnames: []
+    path: /studio-pnj
+    # More filters of its rules, e.g. an IP allowlist (ip-allowlists/).
+    filters: []
   # Recent log lines kept per NPC (GET /api/npcs/{id}/logs).
   logBufferLines: 500
   # The model the NPCs speak with (LLM_ENABLED, LLM_BASE_URL, LLM_MODEL…).
@@ -314,6 +336,7 @@ gameServices:
   inventory: "http://service-inventory:3000"
   market: "http://service-market:3000"
   mission: "http://service-mission:3000"
+  weather: "http://service-weather:9400"
 # Planet the NPCs live on (internal name in resourcesDynamic).
 planetInternalName: "tarsis_3"
 
@@ -336,3 +359,12 @@ envFrom: []
 # (preprod/prod: the database is up long before the pod); on in dev, where everything starts at once.
 waitForDatabase:
   enabled: false
+
+# CloudNativePG Cluster rendered by templates/cnpg-cluster.yaml (prod). Dev and
+# preprod keep their own in service-npc/database/ and database-preprod/.
+cnpg:
+  enabled: false
+  name: npc-db
+  instances: 1
+  storage:
+    size: 5Gi

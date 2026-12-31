@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       chart:
-        description: "Chart to restart (its Deployment in dyingstar-preprod; service-npc-cluster-client: the NPC cluster client of service-npc)"
+        description: "Chart to restart (its Deployment in dyingstar-preprod; service-npc-cluster-client: the NPC cluster client of service-npc; service-chatauth: textchat-chatauth; keycloak: a StatefulSet)"
         required: true
         type: choice
         options:
@@ -14,6 +14,7 @@ on:
           - horizon
           - service-resourcesdynamic
           - keycloak
+          - service-chatauth
           - livekit
           - service-persistence
           - dyingstar-admin
@@ -25,6 +26,7 @@ on:
           - service-inventory
           - service-market
           - service-mission
+          - service-law
           - service-monitoring
           - service-weather
 
@@ -36,39 +38,70 @@ on:
 #     }
 #   }
 
+# No use of GITHUB_TOKEN.
+permissions: {}
+
+env:
+  # The runner image has no kubectl. Same minor version as the cluster.
+  KUBECTL_VERSION: v1.36.2
+  KUBECTL_SHA256: 1e9045ec32bea85da43de85f0065358529ea7c7a152eca78154fba5b58c27d82
+
 jobs:
   deploy:
     name: Restart Preprod Deployment
-    runs-on: ubuntu-latest
+    # In the cluster: its API (6443) is not reachable from GitHub's runners. This
+    # repository is public: never give this workflow a pull_request trigger.
+    runs-on: dyingstar-runners
+    timeout-minutes: 15
     steps:
       - name: Resolve inputs
         id: inputs
-        run: |
-          if [ "${{ github.event_name }}" = "repository_dispatch" ]; then
-            echo "chart=${{ github.event.client_payload.chart }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "chart=${{ inputs.chart }}" >> "$GITHUB_OUTPUT"
-          fi
+        env:
+          CHART: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.chart || inputs.chart }}
+        run: echo "chart=$CHART" >> "$GITHUB_OUTPUT"
 
       - name: Validate chart name
+        env:
+          CHART: ${{ steps.inputs.outputs.chart }}
         run: |
-          CHART="${{ steps.inputs.outputs.chart }}"
-          if [[ ! "$CHART" =~ ^(godotserver|horizon|service-resourcesdynamic|keycloak|livekit|service-persistence|dyingstar-admin|service-universesimulator|service-npc|service-npc-cluster-client|service-social|service-economie|service-inventory|service-market|service-mission|service-monitoring|service-weather)$ ]]; then
+          if [[ ! "$CHART" =~ ^(godotserver|horizon|service-resourcesdynamic|keycloak|service-chatauth|livekit|service-persistence|dyingstar-admin|service-universesimulator|service-npc|service-npc-cluster-client|service-social|service-economie|service-inventory|service-market|service-mission|service-law|service-monitoring|service-weather)$ ]]; then
             echo "::error::Invalid chart name: $CHART"
             exit 1
           fi
 
-      - name: Set up kubeconfig
+      - name: Install kubectl
         run: |
-          mkdir -p ~/.kube
-          echo "${{ secrets.KUBE_CONFIG }}" | base64 -d > ~/.kube/config
-          chmod 600 ~/.kube/config
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/kubectl" \
+            "https://dl.k8s.io/release/$KUBECTL_VERSION/bin/linux/amd64/kubectl"
+          echo "$KUBECTL_SHA256  $RUNNER_TEMP/kubectl" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/kubectl"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Set up kubeconfig
+        env:
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+        run: |
+          umask 077
+          export KUBECONFIG="$RUNNER_TEMP/kubeconfig"
+          echo "$KUBE_CONFIG" | base64 -d > "$KUBECONFIG"
+          # The secret holds the public address, not reachable from the cluster either.
+          CLUSTER="$(kubectl config view --minify -o jsonpath='{.contexts[0].context.cluster}')"
+          kubectl config set-cluster "$CLUSTER" --server=https://kubernetes.default.svc
+          echo "KUBECONFIG=$KUBECONFIG" >> "$GITHUB_ENV"
 
       - name: Rollout restart
+        env:
+          CHART: ${{ steps.inputs.outputs.chart }}
         run: |
-          CHART="${{ steps.inputs.outputs.chart }}"
-          kubectl rollout restart deployment/"${CHART}" -n dyingstar-preprod
-          kubectl rollout status deployment/"${CHART}" -n dyingstar-preprod --timeout=300s
+          case "$CHART" in
+            # Run by the Keycloak operator.
+            keycloak) WORKLOAD=statefulset/keycloak ;;
+            # Part of the textchat chart.
+            service-chatauth) WORKLOAD=deployment/textchat-chatauth ;;
+            *) WORKLOAD="deployment/$CHART" ;;
+          esac
+          kubectl rollout restart "$WORKLOAD" -n dyingstar-preprod
+          kubectl rollout status "$WORKLOAD" -n dyingstar-preprod --timeout=300s
 
       - name: Restart horizon when godotserver is updated
         if: steps.inputs.outputs.chart == 'godotserver'

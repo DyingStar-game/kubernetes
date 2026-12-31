@@ -83,6 +83,8 @@ spec:
               supervisor
               leveldesigner
               creator
+              narrator
+              narration_lead
               npc
               social:profile:read
               social:profile:write
@@ -124,6 +126,9 @@ spec:
               usim:read
               usim:write
               usim:deliver
+              law:read
+              law:report
+              law:jurisdiction:write
               EOF
               )
 
@@ -157,15 +162,17 @@ spec:
               # token ne porte alors plus l'audience de l'API appelée (le
               # resource server répond 401 avant même la vérification de rôle).
               declare -A CLIENT_AUD=(
-                [svc-game]="economie-api social-api mission-api market-api inventory-api universesimulator-api"
+                [svc-game]="economie-api social-api mission-api market-api inventory-api universesimulator-api law-api"
                 [svc-market]="economie-api inventory-api social-api"
                 [svc-inventory]="economie-api social-api mission-api"
                 [svc-economie]="social-api"
                 [svc-mission]="economie-api social-api inventory-api"
                 [svc-admin]="economie-api social-api mission-api market-api inventory-api universesimulator-api"
                 [svc-chat]="social-api"
-                [svc-universesimulator]="mission-api inventory-api social-api economie-api"
+                [svc-universesimulator]="mission-api inventory-api social-api economie-api law-api"
+                [svc-law]="economie-api social-api inventory-api"
                 [svc-npc]="universesimulator-api"
+                [svc-npc-client]="universesimulator-api social-api"
                 [npc-login]="social-api economie-api inventory-api market-api mission-api"
               )
 
@@ -246,6 +253,9 @@ spec:
               # rôles même quand la CR a déjà « réussi ».
               declare -A CLIENT_ROLES=(
                 [svc-chat]="social:profile:read social:group:read social:corporation:read social:sanctions:read"
+                [svc-law]="economie:wallet:read economie:wallet:debit economie:wallet:credit economie:politics:manage social:standing:write social:notify:write social:profile:read social:corporation:read social:politics:read inventory:read inventory:poi:manage"
+                [svc-game]="law:read law:report"
+                [svc-universesimulator]="law:jurisdiction:write law:report"
               )
 
               aok=0
@@ -309,7 +319,7 @@ spec:
                 # que ses rôles client. Le panneau lit aussi les rôles de modération
                 # du realm (social, economie, universesimulator) : on les ajoute à son
                 # scope, et eux seuls. Rejouable (un mapping existant est ignoré).
-                for role in moderator admin supervisor; do
+                for role in moderator admin supervisor narrator narration_lead; do
                   rid=$("${KC}" get "roles/${role}" -r "${KC_REALM}" --fields id \
                         | { grep -o '"id" *: *"[^"]*"' || true; } | head -1 | sed 's/.*: *"//; s/"$//')
                   [ -z "${rid}" ] && continue
@@ -349,6 +359,7 @@ spec:
               # Le studio du client du cluster (service-npc-cluster-client:9500) fait
               # se connecter le staff ici (code + PKCE, client public, aucun secret) ;
               # le client valide le jeton : lecture avec un rôle de modération,
+              # propositions avec `narrator`, publication avec `narration_lead`,
               # modification avec `admin` / `supervisor`. fullScopeAllowed : les
               # rôles realm (realm_access) sont dans le jeton. Rejouable.
               strip_id() { { grep -o '"id" *: *"[^"]*"' || true; } | head -1 | sed 's/.*: *"//; s/"$//'; }
@@ -690,13 +701,14 @@ spec:
               value: "dyingstar"
             # Miroir de `post.logout.redirect.uris` du client `dyingstar-admin`
             # dans 04-realm-import.yaml (séparateur `##`).
-            # Client public `npc-studio` (section 5b) : le studio du client du cluster.
+            # Client public `npc-studio` (section 5b) : le studio du client du cluster,
+            # sous l'adresse du panneau d'admin (service-npc, clusterClient.studioRoute.path).
             - name: NPC_STUDIO_REDIRECTS
-              value: '["http://localhost:9500/*","http://127.0.0.1:9500/*"]'
+              value: '["https://{{ include "keycloak-managed.adminHost" . }}/studio-pnj/*","http://localhost:9500/*","http://127.0.0.1:9500/*"]'
             - name: NPC_STUDIO_ORIGINS
-              value: '["http://localhost:9500","http://127.0.0.1:9500"]'
+              value: '["https://{{ include "keycloak-managed.adminHost" . }}","http://localhost:9500","http://127.0.0.1:9500"]'
             - name: NPC_STUDIO_POST_LOGOUT
-              value: "http://localhost:9500/##http://127.0.0.1:9500/"
+              value: "https://{{ include "keycloak-managed.adminHost" . }}/studio-pnj/##http://localhost:9500/##http://127.0.0.1:9500/"
             - name: PANEL_POST_LOGOUT_URIS
               value: "https://{{ include "keycloak-managed.adminHost" . }}/"
             - name: KEYCLOAK_ADMIN

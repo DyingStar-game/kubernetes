@@ -77,7 +77,7 @@ echo "--- Starting cluster (k3d: $K3D_CLUSTER) ---"
 # k3d (k3s dans Docker) : demarrage ~15 s, pas de VM. Traefik est deploye par ArgoCD
 # (argocd/dev/infra/core/traefik-app.yaml) : on desactive celui embarque par k3s.
 # Les ports 80/443/8443 (telepresence), 30101 (horizon, UDP/QUIC) et 30102 (gateway PNJ,
-# UDP/WebTransport) sont publies sur
+# UDP/WebTransport), 30103 (livekit, voix, UDP) sont publies sur
 # localhost : ni tunnel ni sudo, /etc/hosts pointe sur 127.0.0.1.
 # Le depot est monte dans chaque noeud sur /mnt/local-repo.git : la source ArgoCD
 # file:///mnt/local-repo.git y est lue telle quelle (aucun push, aucun serveur git).
@@ -90,15 +90,20 @@ if k3d cluster list "$K3D_CLUSTER" > /dev/null 2>&1; then
         k3d cluster edit "$K3D_CLUSTER" --port-add "30102:30102/udp@loadbalancer" \
             || echo "ATTENTION : port 30102/udp (gateway PNJ) non publie ; les clients PNJ passeront par ws://npc.dyingstar.local." >&2
     fi
+    # De meme pour la voix.
+    if ! docker port "k3d-$K3D_CLUSTER-serverlb" 2>/dev/null | grep -q '^30103/udp'; then
+        k3d cluster edit "$K3D_CLUSTER" --port-add "30103:30103/udp@loadbalancer" \
+            || echo "ATTENTION : port 30103/udp (livekit) non publie ; pas de voix en jeu." >&2
+    fi
 else
     k3d cluster create "$K3D_CLUSTER" \
         --agents 0 --wait \
         --volume "$PWD:/mnt/local-repo.git@all" \
         -p "80:80@loadbalancer" -p "443:443@loadbalancer" \
         -p "8443:8443@loadbalancer" -p "30101:30101/udp@loadbalancer" \
-        -p "30102:30102/udp@loadbalancer" \
+        -p "30102:30102/udp@loadbalancer" -p "30103:30103/udp@loadbalancer" \
         --k3s-arg "--disable=traefik@server:*" \
-        || { echo "ERREUR : creation du cluster k3d impossible (port 80/443/8443/30101/30102 deja pris ? voir : docker ps)." >&2; exit 1; }
+        || { echo "ERREUR : creation du cluster k3d impossible (port 80/443/8443/30101/30102/30103 deja pris ? voir : docker ps)." >&2; exit 1; }
 fi
 kubectl config use-context "k3d-$K3D_CLUSTER"
 tick "cluster k3d pret"

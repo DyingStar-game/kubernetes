@@ -10,7 +10,7 @@
 # /health by monitoring-allowlist (Zabbix), lists in ip-allowlists/values-prod.yaml.
 # A moderator outside these addresses: add their address there, never here.
 
-replicaCount: 1
+replicaCount: 2
 
 image:
   repository: harbor.dyingstar-game.space/dyingstar/dyingstar-admin
@@ -31,13 +31,17 @@ panel:
   gameServerName: "Universe"
   publicUrl: "https://admin.dyingstar-game.space"
 
-# npcUrl stays empty until service-npc goes to prod (the NPC section is hidden).
 services:
   persistenceUrl: "http://service-persistence:3001"
   socialUrl: "http://service-social:3000"
   economieUrl: "http://service-economie:3000"
   universesimulatorUrl: "http://service-universesimulator:9600"
+  npcUrl: "http://service-npc:9400"
+  # Public address (service-npc/values-prod.yaml, clusterClient.studioRoute).
+  npcStudioUrl: "https://admin.dyingstar-game.space/studio-pnj"
   missionUrl: "http://service-mission:3000"
+  inventoryUrl: "http://service-inventory:3000"
+  marketUrl: "http://service-market:3000"
 
 # The prod Keycloak (keycloak-managed/chart/) lives in this same namespace.
 # Discovery goes through the public issuer, like the services' JWKS.
@@ -87,3 +91,9 @@ httpRoute:
             group: traefik.io
             kind: Middleware
             name: admin-allowlist
+
+# Sessions and journal, shared by the pods.
+database:
+  enabled: true
+  # A standby takes over when the primary is lost.
+  instances: 2

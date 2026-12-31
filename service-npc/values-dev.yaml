@@ -13,8 +13,8 @@ resources:
     cpu: 50m
     memory: 64Mi
   limits:
-    cpu: 500m
-    memory: 256Mi
+    cpu: "1"  # at 500m the gateway of a full world sat at its limit
+    memory: 1Gi  # 62 NPCs in a real world were OOM-killed at 256Mi
 
 # The database is a CloudNativePG Cluster (service-npc/database/) applied as a
 # second source by the same ArgoCD app; host / Secret are inherited from
@@ -90,6 +90,12 @@ gateway:
 # The cluster client plays the project's NPCs (dev key, committed).
 clusterClient:
   enabled: true
+  weatherBody: "SandBox"
+  # Embodies universesimulator's notables (DEV secret, same as keycloak-managed/dev/06-service-clients.yaml).
+  usim:
+    enabled: true
+    create: true
+    clientSecret: "svc-npc-client-dev-secret"
   # Its own database in npc-db (DEV credentials: database/01-db-secret.yaml).
   store:
     postgres:
@@ -98,7 +104,7 @@ clusterClient:
     enabled: false
   # The admin panel (chart dyingstar-admin, publicUrl), linked from the studio.
   adminUrl: "http://admin.dyingstar.local"
-  # Its studio at http://npc-studio.dyingstar.local (staff sign in with Keycloak).
+  # Its studio at http://admin.dyingstar.local/studio-pnj/ (staff sign in with Keycloak).
   studioRoute:
     enabled: true
     parentRefs:
@@ -106,11 +112,20 @@ clusterClient:
         namespace: traefik
         sectionName: web
     hostnames:
-      - npc-studio.dyingstar.local
+      - admin.dyingstar.local
   key: "npcgw_CUstuj1X_d_zkiA2_XdUXC9Fj_ThOO4yOcu9lqs-7wE"
   # DEV ONLY (for machines; the admin panel no longer reads it, ADR 0027 of the panel).
   api:
     token: "npccli_nL2Vzpdqdf9xA-slpIdPT58Wu6yl3Ui7"
   env:
+    # LM Studio on the developer's machine, listening on the network. Not running: the NPCs
+    # keep to their written dialogues.
     - name: LLM_ENABLED
-      value: "false"
+      value: "true"
+    # What the NPCs know of the world (services/npc docs/NPC_LORE.md), shipped in the image.
+    - name: LLM_LORE_DIR
+      value: "config/lore"
+    - name: LLM_BASE_URL
+      value: "http://host.k3d.internal:1234/v1"
+    - name: LLM_MODEL
+      value: "qwen/qwen3-4b"

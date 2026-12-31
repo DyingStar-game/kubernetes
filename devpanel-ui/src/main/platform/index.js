@@ -17,6 +17,7 @@
  *                       stackStartCommand, stackStopCommand, exposeHorizonCommand,
  *                       buildAndDeployCommand, checkDevCommand
  *   processCpuSeconds   CPU consumed by a pid -- the only way to tell a live process from a wedged one
+ *   dockerBridgeAddress where containers reach the host (the MCP server listens there)
  *   processStartTime    when a pid was created -- tells a live port-forward from one into a dead pod
  *
  * Adding a platform means adding one file here, not forking the tool.

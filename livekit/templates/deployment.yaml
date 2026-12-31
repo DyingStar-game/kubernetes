@@ -80,10 +80,10 @@ spec:
               containerPort: 7880
               protocol: TCP
             - name: rtc-tcp
-              containerPort: 7881
+              containerPort: {{ .Values.service.rtcTcpPort }}
               protocol: TCP
             - name: rtc-udp
-              containerPort: 7882
+              containerPort: {{ .Values.service.rtcUdpPort }}
               protocol: UDP
             {{- if .Values.livekit.turn.enabled }}
             - name: turn-udp
