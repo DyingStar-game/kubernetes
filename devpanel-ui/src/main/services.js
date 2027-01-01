@@ -632,11 +632,14 @@ class Services extends EventEmitter {
   }
 
   /**
-   * Shut down in reverse order. The cluster is left running by default: stopping it is
-   * slow to undo and rarely what you want between two work sessions.
+   * Shut down in reverse order. `stopCluster` also stops k3d (`cluster stop`: deployments and data
+   * are kept, the next start brings them back). "Stop everything" asks for it; cleanEnv does not,
+   * since it deletes the cluster right after.
    */
   async stopAll({ stopCluster = false } = {}) {
     this.log.note('=== Stopping the environment ===');
+    // A start sequence still running would bring back what is being stopped.
+    if (this.chain.running) this.abort();
     this.relink.stop();
     await this.godot.stopClients();
     await this.procs.stop('godot-editor');
@@ -644,16 +647,30 @@ class Services extends EventEmitter {
     await this.procs.stop('port-forward');
     await this.stopStack();
 
-    if (stopCluster) {
-      this.log.note('Stopping the k3d cluster...');
-      await run('k3d', ['cluster', 'stop', this.clusterName()], { timeoutMs: 180000 });
-    }
+    // A switched-off cluster module means the cluster is not the panel's to stop.
+    const stopped = stopCluster && this._on('cluster') ? await this._stopK3d() : { ok: true };
 
     this._reset();
+    if (!stopped.ok) this._set('k3d', 'error', stopped.detail);
     await sleep(200);
     this.log.note('=== Environment stopped ===');
     this.emit('change');
-    return { ok: true };
+    return stopped;
+  }
+
+  async _stopK3d() {
+    // Same rule as startK3d: no Telepresence session on a cluster that stops or restarts.
+    await run('telepresence', ['quit', '-s'], { timeoutMs: 20000 });
+    this.log.note('Stopping the k3d cluster...');
+    const res = await run('k3d', ['cluster', 'stop', this.clusterName()], { timeoutMs: 180000 });
+    this.probes.invalidate('k3d');
+    if (res.code === 0) {
+      this.log.note('k3d cluster stopped.');
+      return { ok: true };
+    }
+    const detail = (res.stderr || res.stdout).trim() || 'k3d cluster stop failed';
+    this.log.note('The k3d cluster did not stop: ' + detail, 'ERROR');
+    return { ok: false, detail };
   }
 }
 

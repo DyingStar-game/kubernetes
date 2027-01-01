@@ -166,7 +166,7 @@ pendant que ça défile ; les boutons `ERROR` et `WARN` ne gardent que les probl
 
 ## Arrêter et reprendre
 
-- **Tout arrêter** coupe ce que le panneau a lancé (serveur de jeu, clients). Le cluster, lui,
-  reste : ses données aussi.
+- **Tout arrêter** coupe ce que le panneau a lancé (serveur de jeu, clients) et le cluster k3d.
+  Rien n'est supprimé : les déploiements et les données reviennent au démarrage suivant.
 - Fermer le panneau ne supprime rien.
 - Le lendemain : lance le panneau, **Tout démarrer**. Deux minutes, pas vingt-cinq.

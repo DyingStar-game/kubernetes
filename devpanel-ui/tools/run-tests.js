@@ -25,6 +25,7 @@ const TESTS = [
   'test-devtoken.js',
   'test-server-guard.js',
   'test-relink-guard.js',
+  'test-stop-all.js',
   'test-mcp.js',
   'test-linux-platform.js',
 ];

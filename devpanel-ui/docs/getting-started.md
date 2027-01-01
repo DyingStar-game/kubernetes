@@ -165,7 +165,7 @@ lines scroll; the `ERROR` and `WARN` buttons keep only the problems.
 
 ## Stopping and coming back
 
-- **Stop everything** stops what the panel started (game server, clients). The cluster stays,
-  and so does its data.
+- **Stop everything** stops what the panel started (game server, clients) and the k3d cluster.
+  Nothing is deleted: deployments and data come back at the next start.
 - Closing the panel deletes nothing.
 - The next day: start the panel, **Start everything**. Two minutes, not twenty-five.
