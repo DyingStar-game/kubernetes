@@ -110,6 +110,7 @@ class McpServer {
           name: text('restart-deployment, delete-pod'),
           count: { type: 'integer', description: 'start-clients' },
           on: { type: 'boolean', description: 'relink-watch, port-forward' },
+          stopCluster: { type: 'boolean', description: 'stop-all: false leaves the k3d cluster running' },
           target: text('build-image'),
           set: text('set-add, set-remove'),
           source: text('clear-logs'),

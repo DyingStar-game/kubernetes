@@ -355,8 +355,8 @@ async function doAction(requested, payload = {}) {
       return { ok: true };
 
     case 'stop-all':
-      await services.stopAll({ stopCluster: !!payload.stopCluster });
-      return { ok: true };
+      // The cluster too, unless the caller says otherwise: "everything" includes k3s.
+      return services.stopAll({ stopCluster: payload.stopCluster !== false });
 
     case 'start-docker':
       return { ok: await services.startDocker() };
